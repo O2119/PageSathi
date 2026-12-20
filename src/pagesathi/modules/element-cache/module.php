@@ -82,7 +82,9 @@ class Module extends BaseModule {
 
 		add_shortcode( 'pagesathi-element', $render );
 		// Previously cached documents can contain the original shortcode.
-		add_shortcode( 'elementor-element', $render );
+		if ( ! pagesathi_isolate_builders() && ! shortcode_exists( 'elementor-element' ) ) {
+			add_shortcode( 'elementor-element', $render );
+		}
 	}
 
 	private function add_advanced_tab_actions() {

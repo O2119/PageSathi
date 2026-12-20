@@ -121,7 +121,7 @@ class Loader extends Module {
 				if ( 'scripts' === $assets_type ) {
 					wp_enqueue_script( $asset_name );
 				} else {
-					wp_enqueue_style( $asset_name );
+					wp_enqueue_style( pagesathi_widget_style_handle( $asset_name ) );
 				}
 			}
 		}

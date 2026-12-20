@@ -33,11 +33,11 @@ class Manager {
 	private $should_skip_trash_kit_confirmation = false;
 
 	public static function get_active_id() {
-		return get_option( self::OPTION_ACTIVE, null ) ?? get_option( self::LEGACY_OPTION_ACTIVE );
+		return get_option( self::OPTION_ACTIVE, null ) ?? ( pagesathi_isolate_builders() ? false : get_option( self::LEGACY_OPTION_ACTIVE ) );
 	}
 
 	public static function get_previous_id() {
-		return get_option( self::OPTION_PREVIOUS, null ) ?? get_option( self::LEGACY_OPTION_PREVIOUS );
+		return get_option( self::OPTION_PREVIOUS, null ) ?? ( pagesathi_isolate_builders() ? false : get_option( self::LEGACY_OPTION_PREVIOUS ) );
 	}
 
 	public function get_kit( $kit_id ) {
@@ -410,6 +410,9 @@ class Manager {
 	 * in order to support embedded templates.
 	 */
 	private function add_body_class() {
+		if ( pagesathi_isolate_builders() && ! wp_style_is( 'pagesathi-frontend' ) ) {
+			return;
+		}
 		$kit = $this->get_kit_for_frontend();
 
 		if ( $kit ) {

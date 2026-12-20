@@ -76,6 +76,10 @@ class Documents_Manager {
 
 	/** Read a saved builder flag under either generation of the metadata key. */
 	public function read_compatible_edit_mode( $default, $post_id, $key, $single ) {
+		if ( pagesathi_isolate_builders() ) {
+			return $default;
+		}
+
 		if ( Document::BUILT_WITH_PAGESATHI_META_KEY === $key ) {
 			$other_key = Document::LEGACY_EDIT_MODE_META_KEY;
 		} elseif ( Document::LEGACY_EDIT_MODE_META_KEY === $key ) {
@@ -89,6 +93,10 @@ class Documents_Manager {
 
 	/** Read legacy content only when the canonical metadata key is absent; never rewrite on read. */
 	public function read_compatible_document_data( $default, $post_id, $key, $single ) {
+		if ( pagesathi_isolate_builders() ) {
+			return $default;
+		}
+
 		if ( Document::PAGESATHI_DATA_META_KEY !== $key ) {
 			return $default;
 		}
@@ -97,7 +105,7 @@ class Documents_Manager {
 	}
 
 	public function retire_legacy_edit_mode( $meta_id, $post_id, $key ) {
-		if ( Document::BUILT_WITH_PAGESATHI_META_KEY === $key && metadata_exists( 'post', $post_id, Document::LEGACY_EDIT_MODE_META_KEY ) ) {
+		if ( ! pagesathi_isolate_builders() && Document::BUILT_WITH_PAGESATHI_META_KEY === $key && metadata_exists( 'post', $post_id, Document::LEGACY_EDIT_MODE_META_KEY ) ) {
 			delete_metadata( 'post', $post_id, Document::LEGACY_EDIT_MODE_META_KEY );
 		}
 	}

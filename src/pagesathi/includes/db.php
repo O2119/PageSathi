@@ -357,12 +357,12 @@ class DB {
 		$from_post_meta = get_post_meta( $from_post_id );
 		$data_key = \PageSathi\Core\Base\Document::PAGESATHI_DATA_META_KEY;
 		$legacy_data_key = \PageSathi\Core\Base\Document::LEGACY_DATA_META_KEY;
-		if ( ! isset( $from_post_meta[ $data_key ] ) && isset( $from_post_meta[ $legacy_data_key ] ) ) {
+		if ( ! pagesathi_isolate_builders() && ! isset( $from_post_meta[ $data_key ] ) && isset( $from_post_meta[ $legacy_data_key ] ) ) {
 			$from_post_meta[ $data_key ] = $from_post_meta[ $legacy_data_key ];
 		}
 		$page_settings_key = \PageSathi\Core\Settings\Page\Manager::META_KEY;
 		$legacy_settings_key = \PageSathi\Core\Settings\Page\Manager::LEGACY_META_KEY;
-		if ( ! isset( $from_post_meta[ $page_settings_key ] ) && isset( $from_post_meta[ $legacy_settings_key ] ) ) {
+		if ( ! pagesathi_isolate_builders() && ! isset( $from_post_meta[ $page_settings_key ] ) && isset( $from_post_meta[ $legacy_settings_key ] ) ) {
 			$from_post_meta[ $page_settings_key ] = $from_post_meta[ $legacy_settings_key ];
 		}
 

@@ -1,4 +1,4 @@
-"""Build PageSathi Free without any prior PageSathi archive or deployment."""
+"""Build PageSathi without any prior PageSathi archive or deployment."""
 from pathlib import Path
 import base64,collections,csv,hashlib,json,os,subprocess,sys,tarfile,zipfile,re
 root=Path(__file__).resolve().parent
@@ -20,7 +20,7 @@ require(sri=='sha512-'+base64.b64encode(hashlib.sha512(motion.read_bytes()).dige
 methods=json.loads((root/'methods.json').read_bytes())
 pairs=json.loads((root/'build-inputs.json').read_bytes())
 with open('manifest.csv',encoding='utf8',newline='') as f:files={r['path']:r for r in csv.DictReader(f)}
-require(set(methods)==set(files) and len(files)==2846,'File set mismatch')
+require(set(methods)==set(files) and len(files)==2847,'File set mismatch')
 require(set(pairs)<={n for n in methods if methods[n]=='generate'},'Build list mismatch')
 inputs={p.relative_to(root/'src').as_posix() for p in (root/'src').rglob('*') if p.is_file()}
 require(inputs=={n for n,m in methods.items() if m=='local'},'Unexpected or missing source inputs')
@@ -54,7 +54,7 @@ with zipfile.ZipFile(release) as upstream,tarfile.open(motion,'r:gz') as origina
             b=re.sub(rb'\r?\n\Z',b'',b)
             counts['widget styles']+=1
         else:raise ValueError('Missing recipe for '+n)
-        require(sha(b)==row['sha256'],'Source differs from pinned R19 content: '+n)
+        require(sha(b)==row['sha256'],'Source differs from pinned release content: '+n)
         target.write_bytes(b)
 print(dict(counts),flush=True)
 subprocess.run(['node','build.cjs','--write'],check=True)

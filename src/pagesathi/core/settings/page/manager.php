@@ -245,7 +245,7 @@ class Manager extends CSS_Manager {
 	 * @return array Saved settings.
 	 */
 	public static function read_settings_meta( $id ) {
-		$key = metadata_exists( 'post', $id, self::META_KEY ) ? self::META_KEY : self::LEGACY_META_KEY;
+		$key = pagesathi_isolate_builders() || metadata_exists( 'post', $id, self::META_KEY ) ? self::META_KEY : self::LEGACY_META_KEY;
 
 		return get_post_meta( $id, $key, true );
 	}

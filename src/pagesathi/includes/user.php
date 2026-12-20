@@ -101,6 +101,9 @@ class User {
 	 * @return bool Whether the current user can edit the post.
 	 */
 	public static function is_current_user_can_edit( $post_id = 0 ) {
+		if ( $post_id && pagesathi_isolate_builders() && metadata_exists( 'post', $post_id, '_elementor_data' ) && ! get_post_meta( $post_id, '_pagesathi_edit_mode', true ) ) {
+			return false;
+		}
 		$post = get_post( $post_id );
 
 		if ( ! $post ) {

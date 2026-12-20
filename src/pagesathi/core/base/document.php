@@ -722,6 +722,9 @@ abstract class Document extends Controls_Stack {
 	 * @access public
 	 */
 	public function is_editable_by_current_user() {
+		if ( pagesathi_isolate_builders() && metadata_exists( 'post', $this->get_main_id(), '_elementor_data' ) && ! $this->is_built_with_pagesathi() ) {
+			return false;
+		}
 		$edit_capability = static::get_property( 'edit_capability' );
 		if ( $edit_capability && ! current_user_can( $edit_capability ) ) {
 			return false;
@@ -1048,12 +1051,15 @@ abstract class Document extends Controls_Stack {
 	 */
 	public function is_built_with_pagesathi() {
 		$mode = get_metadata_raw( 'post', $this->post->ID, self::BUILT_WITH_PAGESATHI_META_KEY, true );
-		return (bool) ( $mode ?? $this->get_meta( self::LEGACY_EDIT_MODE_META_KEY ) );
+		return (bool) ( pagesathi_isolate_builders() ? $mode : $mode ?? $this->get_meta( self::LEGACY_EDIT_MODE_META_KEY ) );
 	}
 
 	/** Match the stored builder flag on both current documents and older installations. */
 	public static function builder_mode_meta_clause( $comparison = 'EXISTS' ): array {
 		$current = [ 'key' => self::BUILT_WITH_PAGESATHI_META_KEY ];
+		if ( pagesathi_isolate_builders() ) {
+			return [ $current + ( 'builder' === $comparison ? [ 'value' => 'builder' ] : [ 'compare' => $comparison ] ) ];
+		}
 		$legacy = [ 'key' => self::LEGACY_EDIT_MODE_META_KEY ];
 
 		if ( 'builder' === $comparison ) {
@@ -1076,6 +1082,9 @@ abstract class Document extends Controls_Stack {
 
 	/** Select nonempty saved content while respecting an explicitly empty current document. */
 	public static function document_data_meta_clause(): array {
+		if ( pagesathi_isolate_builders() ) {
+			return [ [ 'key' => self::PAGESATHI_DATA_META_KEY, 'value' => [ '', '[]', 'null' ], 'compare' => 'NOT IN' ] ];
+		}
 		return [
 			'relation' => 'OR',
 			[ 'key' => self::PAGESATHI_DATA_META_KEY, 'value' => [ '', '[]', 'null' ], 'compare' => 'NOT IN' ],
@@ -1097,11 +1106,13 @@ abstract class Document extends Controls_Stack {
 		if ( $is_built_with_pagesathi ) {
 			// Use the string `builder` and not a boolean for rollback compatibility
 			$this->update_meta( self::BUILT_WITH_PAGESATHI_META_KEY, 'builder' );
-			if ( metadata_exists( 'post', $this->post->ID, self::LEGACY_EDIT_MODE_META_KEY ) && 'builder' === get_metadata_raw( 'post', $this->post->ID, self::BUILT_WITH_PAGESATHI_META_KEY, true ) ) {
+			if ( ! pagesathi_isolate_builders() && metadata_exists( 'post', $this->post->ID, self::LEGACY_EDIT_MODE_META_KEY ) && 'builder' === get_metadata_raw( 'post', $this->post->ID, self::BUILT_WITH_PAGESATHI_META_KEY, true ) ) {
 				$this->delete_meta( self::LEGACY_EDIT_MODE_META_KEY );
 			}
 		} else {
-			$this->delete_meta( self::LEGACY_EDIT_MODE_META_KEY );
+			if ( ! pagesathi_isolate_builders() ) {
+				$this->delete_meta( self::LEGACY_EDIT_MODE_META_KEY );
+			}
 			$this->delete_meta( self::BUILT_WITH_PAGESATHI_META_KEY );
 		}
 
@@ -2056,7 +2067,7 @@ abstract class Document extends Controls_Stack {
 						continue;
 					}
 
-					wp_enqueue_style( $style_handle );
+					wp_enqueue_style( pagesathi_widget_style_handle( $style_handle ) );
 				}
 			}
 		}
@@ -2135,7 +2146,7 @@ abstract class Document extends Controls_Stack {
 	}
 
 	private function get_document_cache() {
-		$key = metadata_exists( 'post', $this->post->ID, static::CACHE_META_KEY ) ? static::CACHE_META_KEY : self::LEGACY_CACHE_META_KEY;
+		$key = pagesathi_isolate_builders() || metadata_exists( 'post', $this->post->ID, static::CACHE_META_KEY ) ? static::CACHE_META_KEY : self::LEGACY_CACHE_META_KEY;
 		$cache = $this->get_json_meta( $key );
 
 		if ( empty( $cache['timeout'] ) || \PageSathi\Core\Files\Manager::RENDER_CACHE_VERSION !== ( $cache['render_version'] ?? null ) ) {
@@ -2154,7 +2165,9 @@ abstract class Document extends Controls_Stack {
 	}
 
 	public function delete_cache() {
-		$this->delete_meta( self::LEGACY_CACHE_META_KEY );
+		if ( ! pagesathi_isolate_builders() ) {
+			$this->delete_meta( self::LEGACY_CACHE_META_KEY );
+		}
 		$this->delete_meta( static::CACHE_META_KEY );
 	}
 
@@ -2307,6 +2320,6 @@ abstract class Document extends Controls_Stack {
 
 	public function get_pagesathi_version() {
 		$version = $this->get_main_meta( self::VERSION_META_KEY );
-		return '' !== $version ? $version : $this->get_main_meta( self::LEGACY_VERSION_META_KEY );
+		return pagesathi_isolate_builders() || '' !== $version ? $version : $this->get_main_meta( self::LEGACY_VERSION_META_KEY );
 	}
 }

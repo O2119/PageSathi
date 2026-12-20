@@ -250,7 +250,14 @@ abstract class Base extends Base_File {
 				wp_add_inline_style( $dep, $meta['css'] );
 			}
 		} elseif ( self::CSS_STATUS_FILE === $meta['status'] ) { // Re-check if it's not empty after CSS update.
-			wp_enqueue_style( $this->get_file_handle_id(), $this->get_url(), $this->get_registered_enqueue_dependencies(), null );
+			if ( apply_filters( 'pagesathi/upgrade/inline_css', false ) ) {
+				// Keep the same cascade position without depending on the expiring file.
+				wp_register_style( $handle_id, false, $this->get_registered_enqueue_dependencies(), null );
+				wp_enqueue_style( $handle_id );
+				wp_add_inline_style( $handle_id, $this->sanitize_inline_css_output( (string) $this->get_content() ) );
+			} else {
+				wp_enqueue_style( $this->get_file_handle_id(), $this->get_url(), $this->get_registered_enqueue_dependencies(), null );
+			}
 		}
 
 		// Handle fonts.

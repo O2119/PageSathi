@@ -1,4 +1,4 @@
-PageSathi Free — third-party notices
+PageSathi — third-party notices
 ===================================
 
 This distribution is based on Elementor 4.4.1. Copyright remains with the

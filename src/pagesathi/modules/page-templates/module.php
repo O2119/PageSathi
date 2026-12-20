@@ -107,6 +107,9 @@ class Module extends BaseModule {
 	 * @return string The path of the template to include.
 	 */
 	public function template_include( $template ) {
+		if ( pagesathi_isolate_builders() && is_singular() && ! get_post_meta( get_queried_object_id(), '_pagesathi_edit_mode', true ) ) {
+			return $template;
+		}
 		if ( is_singular() ) {
 			$document = Plugin::$instance->documents->get_doc_for_frontend( get_the_ID() );
 

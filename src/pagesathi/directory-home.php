@@ -28,13 +28,14 @@ function pagesathi_directory_home() {
 	<div class="wrap" style="max-width:920px">
 		<h1>PageSathi</h1>
 		<section style="padding:clamp(18px,4vw,42px);background:#064b35;color:white;border-radius:16px;margin-top:16px">
-			<h2 style="color:#fff7e8;font-size:clamp(22px,3vw,34px);margin:0;line-height:1.3"><?php esc_html_e( 'Build your first business page', 'pagesathi' ); ?></h2>
+			<h2 style="color:#fff7e8;font-size:clamp(22px,3vw,34px);margin:0;line-height:1.3"><?php esc_html_e( 'Welcome to PageSathi', 'pagesathi' ); ?></h2>
 			<p style="font-size:16px"><?php esc_html_e( 'Start with a page, add your business details, then preview it on mobile.', 'pagesathi' ); ?></p>
 			<?php if ( current_user_can( 'edit_pages' ) ) : ?>
-				<a class="button button-hero" style="background:#fff;color:#064b35;border-color:#fff;font-weight:600;margin:4px 4px 4px 0" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Create a page', 'pagesathi' ); ?></a>
+				<a class="button button-hero" style="background:#fff;color:#064b35;border-color:#fff;font-weight:600;margin:4px 4px 4px 0" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Start fresh', 'pagesathi' ); ?></a>
 				<a class="button button-hero" style="background:#fff;color:#064b35;border-color:#fff;font-weight:600;margin:4px 4px 4px 0" href="<?php echo esc_url( admin_url( 'edit.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Edit a page', 'pagesathi' ); ?></a>
 			<?php endif; ?>
 		</section>
+		<?php PageSathi_Migration::screen(); ?>
 		<section style="padding:22px;background:#fff;border:1px solid #ddd;border-radius:14px;margin-top:20px">
 			<h2><?php esc_html_e( 'Add a Local Card', 'pagesathi' ); ?></h2>
 			<p><?php esc_html_e( 'In the WordPress editor, insert PageSathi Local Card and open its block settings. In the PageSathi visual editor, add a Shortcode widget and paste this example.', 'pagesathi' ); ?></p>

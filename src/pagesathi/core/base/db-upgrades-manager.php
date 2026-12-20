@@ -242,6 +242,8 @@ abstract class DB_Upgrades_Manager extends Background_Task_Manager {
 			return;
 		}
 
+		// Invalidation during this request can delete CSS before the browser requests it.
+		add_filter( 'pagesathi/upgrade/inline_css', '__return_true' );
 		$this->start_run();
 
 		// If queue has items but process is not locked, it's stuck - try to process on shutdown.

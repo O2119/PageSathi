@@ -2605,6 +2605,7 @@
   "pagesathi/phpcs-rules/PageSathiSniffs/Sniffs/Security/AbilityLabelTranslationSniff.php": "local",
   "pagesathi/phpcs-rules/PageSathiSniffs/ruleset.xml": "local",
   "pagesathi/readme.txt": "local",
+  "pagesathi/safe-migration.php": "local",
   "pagesathi/third-party-notices.txt": "local",
   "pagesathi/vendor_prefixed/mixpanel/LICENSE": "upstream",
   "pagesathi/vendor_prefixed/mixpanel/composer.json": "upstream",

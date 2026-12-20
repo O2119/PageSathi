@@ -4,7 +4,7 @@ Tags: page builder, local business, hindi, whatsapp, visual editor
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.4.4
+Stable tag: 4.5.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -50,7 +50,7 @@ Select Edit with PageSathi. Search for the Shortcode widget, drag it onto the pa
 
 = Can I use the visual editor without Pro? =
 
-Yes. Install and activate PageSathi Free to start building pages. Pro is an optional separate plugin.
+Yes. Install and activate PageSathi to start building pages. Pro is an optional separate plugin.
 
 = Can I use the card on a page built with the WordPress block editor? =
 
@@ -94,7 +94,7 @@ Optional account connections and remote templates can communicate with Elementor
 
 == Source ==
 
-AppSathi maintains the [PageSathi Free source code and build tools](https://github.com/O2119/PageSathi). The [build instructions](https://github.com/O2119/PageSathi/blob/main/README.md#build-from-an-empty-output-directory) list the required versions, input archives and commands for creating the plugin ZIP.
+AppSathi maintains the [PageSathi source code and build tools](https://github.com/O2119/PageSathi). The [build instructions](https://github.com/O2119/PageSathi/blob/main/README.md#build-from-an-empty-output-directory) list the required versions, input archives and commands for creating the plugin ZIP.
 
 The editor is based on [Elementor 4.4.1](https://github.com/elementor/elementor/tree/f1bfaf709b520f8306393b49e38c262843012e81). This upstream reference covers the original project. PageSathi includes separate changes by AppSathi.
 
@@ -115,6 +115,9 @@ Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled 
 Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
 
 == Changelog ==
+
+= 4.5.0 =
+* Separate Elementor pages on new installations. Check widgets and preview a private draft before switching a page. Keep Elementor installed for rollback.
 
 = 4.4.4 =
 * Use local Lucide icons for the legacy editor icon classes and inline graphics.

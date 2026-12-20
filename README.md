@@ -1,6 +1,8 @@
-# PageSathi Free 4.4.4 R19 with Lucide
+# PageSathi 4.5.0 with Lucide
 
-This is the development source for the independent PageSathi Free distribution. It uses the public Elementor 4.4.1 distribution as a base. AppSathi maintains these modifications. No affiliation or endorsement is implied. This checkout contains no prebuilt PageSathi ZIP, paid extension or hosted service.
+This is the development source for the independent PageSathi distribution. It uses the public Elementor 4.4.1 distribution as a base. AppSathi maintains these modifications. No affiliation or endorsement is implied. This checkout contains no prebuilt PageSathi ZIP, paid extension or hosted service.
+
+[Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
 ## Build from an empty output directory
 
@@ -14,17 +16,17 @@ Run these commands from the checkout root.
     npm ci --ignore-scripts
     npm run build
 
-Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.4.4-rights.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
+Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.5.0.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
 
 ## What the build does
 
-- Reads 638 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
+- Reads 639 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
 - Restores 2,059 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
 - Copies Motion's development file, production file and license from its original archive.
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.
-- Checks every output SHA-256 against manifest.csv, then packages only the 2,846 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.
+- Checks every output SHA-256 against manifest.csv, then packages only the 2,847 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.
 
-The manifest pins the review revision. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
+The manifest pins the 4.5.0 release. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
 
 ## R19 changes
 

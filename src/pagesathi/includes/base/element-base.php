@@ -178,7 +178,7 @@ abstract class Element_Base extends Controls_Stack {
 	 */
 	final public function enqueue_styles() {
 		foreach ( $this->get_style_depends() as $style ) {
-			wp_enqueue_style( $style );
+			wp_enqueue_style( pagesathi_widget_style_handle( $style ) );
 		}
 	}
 

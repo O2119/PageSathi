@@ -178,8 +178,10 @@ abstract class Background_Task extends WP_Background_Process {
 	public function dispatch() {
 		$dispatched = parent::dispatch();
 
-		if ( is_wp_error( $dispatched ) ) {
-			wp_die( esc_html( $dispatched->get_error_message() ) );
+		// A failed loopback must not interrupt the visitor who triggered an upgrade.
+		// The parent already scheduled the cron retry and checks the queue lock.
+		if ( is_wp_error( $dispatched ) && ! did_action( 'shutdown' ) && ! wp_doing_ajax() && ! wp_doing_cron() ) {
+			add_action( 'shutdown', [ $this, 'maybe_handle_on_shutdown' ], 0 );
 		}
 	}
 
