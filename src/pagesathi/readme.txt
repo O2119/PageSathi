@@ -94,6 +94,8 @@ Optional account connections and remote templates can communicate with Elementor
 
 == Source ==
 
+AppSathi maintains the [PageSathi Free source code and build tools](https://github.com/O2119/PageSathi). The [build instructions](https://github.com/O2119/PageSathi/blob/main/README.md#build-from-an-empty-output-directory) list the required versions, input archives and commands for creating the plugin ZIP.
+
 The editor is based on [Elementor 4.4.1](https://github.com/elementor/elementor/tree/f1bfaf709b520f8306393b49e38c262843012e81). This upstream reference covers the original project. PageSathi includes separate changes by AppSathi.
 
 == Software freedoms ==
