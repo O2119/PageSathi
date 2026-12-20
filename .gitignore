@@ -1,0 +1,6 @@
+/pagesathi/
+node_modules/
+*.zip
+*.tgz
+__pycache__/
+.env*

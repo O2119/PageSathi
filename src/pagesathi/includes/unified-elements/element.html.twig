@@ -1,0 +1,12 @@
+{% import 'pagesathi/macros' as m %}
+<{{ tag | e('html_tag') }} class="{{ m.render_base_classes(id, base_styles, settings, [], tag) }} {{ editor_classes | default('') }}"
+    {{- ' ' }}{{ m.render_data_attributes(id, type, interaction_id) }}
+    data-ps-target-content-classes="{{ settings['content-classes'] | default([]) | join(' ') | e('html_attr') }}"
+    {% if settings['caption-classes'] is defined %} data-ps-target-caption-classes="{{ settings['caption-classes'] | join(' ') | e('html_attr') }}"{% endif %}
+    {% if inherit_color | default(false) %} data-ps-inherit-color="true"{% endif %}
+    {% if inherit_typography | default(false) %} data-ps-inherit-typography="true"{% endif %}
+    {% if tag == 'button' %} type="button"{% endif %}
+    {{- ' ' }}{{ m.render_link_attributes(settings.link | default(null)) }}
+    {{- m.render_custom_attributes(settings, editor_attributes) }}>
+    <!-- pagesathi-children-placeholder -->
+</{{ tag | e('html_tag') }}>

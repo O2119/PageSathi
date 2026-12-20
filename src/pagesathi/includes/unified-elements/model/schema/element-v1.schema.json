@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pagesathi:unified-candidate:element:1.0.0",
+  "title": "PageSathi unified element candidate v1",
+  "description": "JSON view of an immutable PHP-array projection. Native PHP value equality is the authoritative round-trip contract. No runtime feature parity is implied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "family", "provenance", "common", "channels", "references", "capabilities", "native", "unmapped"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "family": {"enum": ["heading", "button", "image", "container"]},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "native_type", "source"],
+      "properties": {
+        "engine": {"enum": ["classic", "atomic"]},
+        "native_type": {"enum": ["heading", "button", "image", "container", "e-heading", "e-button", "e-image", "e-div-block", "e-flexbox", "e-grid"]},
+        "source": {"type": ["object", "array"]}
+      }
+    },
+    "common": {
+      "type": "object",
+      "propertyNames": {"enum": ["content", "tag", "link.url", "link.new_window", "image.url", "image.attachment_id", "image.alt", "image.size", "css.id", "classes"]},
+      "additionalProperties": {"$ref": "#/$defs/field"}
+    },
+    "channels": {
+      "type": ["object", "array"],
+      "additionalProperties": {"$ref": "#/$defs/channel"}
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind", "native"],
+        "properties": {
+          "path": {"$ref": "#/$defs/path"},
+          "kind": {"type": "string"},
+          "native": {}
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["round_trip", "canonical_read", "canonical_write", "preserved_channels", "cross_engine_write", "runtime_feature_union"],
+      "properties": {
+        "round_trip": {"const": "strict-php-array-value"},
+        "canonical_read": {"$ref": "#/$defs/names"},
+        "canonical_write": {"$ref": "#/$defs/names"},
+        "preserved_channels": {"$ref": "#/$defs/names"},
+        "cross_engine_write": {"const": false},
+        "runtime_feature_union": {"const": false}
+      }
+    },
+    "native": {"type": "object"},
+    "unmapped": {"type": "object"}
+  },
+  "$defs": {
+    "path": {"type": "array", "items": {"type": ["string", "integer"]}},
+    "names": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "channel": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "native"],
+      "properties": {"path": {"$ref": "#/$defs/path"}, "native": {}}
+    },
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["state", "value", "path", "format", "writable", "allowed_values"],
+      "properties": {
+        "state": {"enum": ["literal", "bound", "opaque", "absent"]},
+        "value": {},
+        "path": {"$ref": "#/$defs/path"},
+        "format": {"enum": ["string", "boolean", "attachment-id", "class-list", "class-tokens"]},
+        "writable": {"type": "boolean"},
+        "allowed_values": {"type": ["array", "null"], "items": {"type": "string"}},
+        "reason": {"type": "string"}
+      },
+      "allOf": [{
+        "if": {"properties": {"state": {"enum": ["bound", "opaque", "absent"]}}},
+        "then": {"properties": {"value": {"type": "null"}, "writable": {"const": false}}}
+      }]
+    }
+  }
+}

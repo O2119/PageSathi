@@ -1,0 +1,13 @@
+:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]){
+		text-align:center
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) a{
+		display:inline-block
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) a img[src$=".svg"]{
+		width:48px
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) img{
+		display:inline-block;
+		vertical-align:middle
+	}

@@ -1,0 +1,7 @@
+name,repository,commit,file URL,local file,SHA256
+@alpinejs/csp,alpinejs/alpine,901933b12e72b8e2b4d76a81e3931282eb568f69,https://raw.githubusercontent.com/alpinejs/alpine/901933b12e72b8e2b4d76a81e3931282eb568f69/LICENSE.md,@alpinejs-csp-repo-notice.txt,08b7502da6e7aa1d0bbdc97d220fbf669b9366c61bd0f072238283c89bc4773a
+@elementor/angie-sdk,elementor/angie-sdk,e933129a07d1f500b4ee90832026ae76731af8c4,no license path,,
+micromark,micromark/micromark,94b7679646bc0221899bba034f52f4abb3700f81,https://raw.githubusercontent.com/micromark/micromark/94b7679646bc0221899bba034f52f4abb3700f81/license,micromark-repo-notice.txt,536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61
+gud,jamiebuilds/global-unique-id,51f5b138b22c1af5db764289805d38847691dc79,no license path,,
+inline-style-parser,remarkablemark/inline-style-parser,f9a2d42e2e519b0453cfebbe18b463610ef1a7e5,no license path,,
+reach-router-hash-history,j3l11234/reach-router-hash-history,739d999e3fc23c9471c1de78e73054e8ed818b8c,no license path,,

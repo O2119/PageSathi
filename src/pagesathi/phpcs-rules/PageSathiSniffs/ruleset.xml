@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<ruleset name="PageSathiSniffs">
+	<description>PageSathi-specific PHPCS sniffs</description>
+	<rule ref="PageSathiSniffs.Security.AbilityLabelTranslation"/>
+</ruleset>

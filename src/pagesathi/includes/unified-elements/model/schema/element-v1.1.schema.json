@@ -1,0 +1,483 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pagesathi:unified-elements:element:1.1.0",
+  "title": "PageSathi explicit native-family and style-target DTO v1.1",
+  "description": "JSON view of an immutable PHP-array projection. Native PHP value equality is the authoritative round-trip contract. No runtime feature parity is implied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "family",
+    "provenance",
+    "common",
+    "channels",
+    "references",
+    "capabilities",
+    "native",
+    "unmapped"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "family": {
+      "enum": [
+        "heading",
+        "button",
+        "image",
+        "container",
+        "map",
+        "divider",
+        "video",
+        "icon",
+        "tabs",
+        "accordion"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "native_type",
+        "source",
+        "variant"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "classic",
+            "atomic"
+          ]
+        },
+        "native_type": {
+          "enum": [
+            "heading",
+            "button",
+            "image",
+            "container",
+            "e-heading",
+            "e-button",
+            "e-image",
+            "e-div-block",
+            "e-flexbox",
+            "e-grid",
+            "google_maps",
+            "divider",
+            "video",
+            "icon",
+            "tabs",
+            "nested-tabs",
+            "accordion",
+            "nested-accordion",
+            "e-google-maps",
+            "e-divider",
+            "e-youtube",
+            "e-self-hosted-video",
+            "e-svg",
+            "e-tabs",
+            "e-accordion"
+          ]
+        },
+        "source": {
+          "type": [
+            "object",
+            "array"
+          ]
+        },
+        "variant": {
+          "type": "string"
+        }
+      }
+    },
+    "common": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "content",
+          "tag",
+          "link.url",
+          "link.new_window",
+          "image.url",
+          "image.attachment_id",
+          "image.alt",
+          "image.size",
+          "css.id",
+          "classes",
+          "map.location",
+          "map.zoom.native",
+          "divider.style.native",
+          "divider.content_variant",
+          "divider.text",
+          "divider.text_tag",
+          "divider.icon.library",
+          "divider.icon.selection",
+          "divider.color.native",
+          "divider.weight.size",
+          "divider.weight.unit",
+          "divider.width.size",
+          "divider.width.unit",
+          "divider.gap.size",
+          "divider.gap.unit",
+          "video.provider",
+          "video.source.url",
+          "video.source.attachment_id",
+          "playback.start.native",
+          "playback.end.native",
+          "playback.autoplay.native",
+          "playback.mute.native",
+          "playback.loop.native",
+          "playback.controls.native",
+          "youtube.captions.native",
+          "youtube.privacy.native",
+          "youtube.lazyload.native",
+          "youtube.related.native",
+          "hosted.preload.native",
+          "hosted.download.native",
+          "hosted.poster.enabled.native",
+          "hosted.poster.url",
+          "hosted.poster.attachment_id",
+          "symbol.library",
+          "symbol.selection",
+          "symbol.asset.url",
+          "symbol.asset.attachment_id",
+          "icon.view.native",
+          "icon.shape.native"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/field"
+      }
+    },
+    "channels": {
+      "type": [
+        "object",
+        "array"
+      ],
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/channel"
+          },
+          {
+            "$ref": "#/$defs/targetChannel"
+          }
+        ]
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind",
+          "native"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "native": {}
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "round_trip",
+        "canonical_read",
+        "canonical_write",
+        "preserved_channels",
+        "cross_engine_write",
+        "runtime_feature_union",
+        "native_profile",
+        "target_channels"
+      ],
+      "properties": {
+        "round_trip": {
+          "const": "strict-php-array-value"
+        },
+        "canonical_read": {
+          "$ref": "#/$defs/names"
+        },
+        "canonical_write": {
+          "$ref": "#/$defs/names"
+        },
+        "preserved_channels": {
+          "$ref": "#/$defs/names"
+        },
+        "cross_engine_write": {
+          "const": false
+        },
+        "runtime_feature_union": {
+          "const": false
+        },
+        "native_profile": {
+          "type": "object",
+          "required": [
+            "family",
+            "variant",
+            "collection_read_only",
+            "structure_model",
+            "write_policy",
+            "preservation"
+          ],
+          "properties": {
+            "family": {
+              "enum": [
+                "heading",
+                "button",
+                "image",
+                "container",
+                "map",
+                "divider",
+                "video",
+                "icon",
+                "tabs",
+                "accordion"
+              ]
+            },
+            "variant": {
+              "type": "string"
+            },
+            "collection_read_only": {
+              "type": "boolean"
+            },
+            "native_creation": {
+              "const": false
+            },
+            "structural_rewrite": {
+              "const": false
+            },
+            "cross_engine_conversion": {
+              "const": false
+            },
+            "write_policy": {
+              "enum": [
+                "existing-literal-string-leaves-only",
+                "read-only-native-preservation"
+              ]
+            },
+            "structure_model": {
+              "type": "string"
+            },
+            "preservation": {
+              "type": "string"
+            }
+          }
+        },
+        "target_channels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "content-classes",
+              "caption-classes"
+            ]
+          }
+        }
+      }
+    },
+    "native": {
+      "type": "object"
+    },
+    "unmapped": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "integer"
+        ]
+      }
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "native"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "native": {}
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "path",
+        "format",
+        "writable",
+        "allowed_values"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "literal",
+            "bound",
+            "opaque",
+            "absent"
+          ]
+        },
+        "value": {},
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "format": {
+          "enum": [
+            "string",
+            "boolean",
+            "attachment-id",
+            "class-list",
+            "class-tokens",
+            "native-number",
+            "native-switcher"
+          ]
+        },
+        "writable": {
+          "type": "boolean"
+        },
+        "allowed_values": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "bound",
+                  "opaque",
+                  "absent"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "writable": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "targetChannel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "native",
+        "storage_scope",
+        "render_scope",
+        "provenance",
+        "state",
+        "resolution",
+        "resolved_classnames",
+        "writable"
+      ],
+      "properties": {
+        "path": {
+          "enum": [
+            [
+              "settings",
+              "content-classes"
+            ],
+            [
+              "settings",
+              "caption-classes"
+            ]
+          ]
+        },
+        "native": {},
+        "storage_scope": {
+          "const": "shell"
+        },
+        "render_scope": {
+          "enum": [
+            "content",
+            "caption"
+          ]
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine",
+            "native_type",
+            "native_prop",
+            "element_id"
+          ],
+          "properties": {
+            "engine": {
+              "const": "atomic"
+            },
+            "native_type": {
+              "type": "string"
+            },
+            "native_prop": {
+              "enum": [
+                "content-classes",
+                "caption-classes"
+              ]
+            },
+            "element_id": {}
+          }
+        },
+        "state": {
+          "enum": [
+            "literal",
+            "bound",
+            "opaque"
+          ]
+        },
+        "resolution": {
+          "const": "unresolved-native-class-ids"
+        },
+        "resolved_classnames": {
+          "type": "null"
+        },
+        "writable": {
+          "const": false
+        }
+      }
+    }
+  }
+}

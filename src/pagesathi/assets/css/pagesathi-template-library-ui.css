@@ -1,0 +1,135 @@
+#pagesathi-template-library-modal {
+    --ps-library-accent: rgb(230, 106, 44);
+    --ps-library-accent-ink: #9d421a;
+    --ps-library-on-accent: #26170e;
+    --ps-library-ink: #292522;
+    --ps-library-muted: #827469;
+    --ps-library-border: #e8dfd7;
+    --e-a-bg-default: #fff;
+    --e-a-bg-hover: #fff4eb;
+    --e-a-bg-active: #fff0e3;
+    --e-a-color-txt: #594c42;
+    --e-a-color-txt-active: #292522;
+    --e-a-color-txt-accent: #9d421a;
+    --e-a-border-color: #e8dfd7;
+    --e-a-border-color-accent: rgb(230, 106, 44);
+    --e-a-border-color-focus: #bd511e;
+    --e-a-btn-bg-primary: rgb(230, 106, 44);
+    --e-a-btn-color: #26170e;
+}
+#pagesathi-template-library-modal .dialog-widget-content {
+    width: min(1280px, calc(100vw - 48px));
+    max-width: calc(100vw - 48px);
+    border: 1px solid var(--ps-library-border);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 24px 90px #281a1538;
+}
+#pagesathi-template-library-modal .dialog-header { padding: 0; border-bottom: 1px solid var(--ps-library-border); border-radius: 16px 16px 0 0; background: #fff; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header { height: 72px; padding: 0 22px; gap: 16px; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo-area { padding: 0; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo { text-transform: none; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__title { color: var(--ps-library-ink); font-size: 18px; font-weight: 650; letter-spacing: -.3px; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__icon-wrapper { display: inline-block; inline-size: 36px; block-size: 36px; margin-inline-end: 12px; background: url('../images/pagesathi-library-mark.svg') center / contain no-repeat; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__icon-wrapper > * { visibility: hidden; }
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__icon-wrapper::before { content: none; }
+#pagesathi-template-library-modal .pagesathi-template-library-menu-item { padding: 10px 20px; margin: 0; border: 1px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 550; color: #77695e; }
+#pagesathi-template-library-modal .pagesathi-template-library-menu-item.pagesathi-active,
+#pagesathi-template-library-modal .pagesathi-template-library-menu-item[aria-selected='true'] { background: #fff0e3; color: var(--ps-library-accent-ink); border: 1px solid #f0c9ad; }
+#pagesathi-template-library-modal #pagesathi-template-library-header-actions { gap: 8px; }
+#pagesathi-template-library-modal #pagesathi-template-library-header-actions > button,
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__close { box-sizing: border-box; width: 36px; height: 36px; padding: 0; margin: 0; border: 1px solid var(--ps-library-border); border-radius: 9px; background: #fff; color: #7e7166; }
+#pagesathi-template-library-modal #pagesathi-template-library-header-actions > button:hover,
+#pagesathi-template-library-modal .pagesathi-templates-modal__header__close:hover { color: var(--ps-library-accent-ink); background: #fff4eb; border-color: #edc5a7; }
+#pagesathi-template-library-modal #pagesathi-template-library-header-actions > button i { font-size: 18px; }
+#pagesathi-template-library-modal .dialog-message { background: #faf8f6; padding: 24px; height: min(680px, calc(100vh - 170px)); max-height: calc(100vh - 170px); overflow-y: auto; }
+#pagesathi-template-library-modal .dialog-content { color: var(--ps-library-ink); }
+#pagesathi-template-library-modal #pagesathi-template-library-templates { gap: 16px; }
+#pagesathi-template-library-modal #pagesathi-template-library-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 0; min-height: 44px; }
+#pagesathi-template-library-modal .pagesathi-template-library-filter-toolbar-side-actions { margin-inline-start: auto; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-toolbar-local { flex: 0 1 auto; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter { width: auto; }
+#pagesathi-template-library-modal .pagesathi-template-library-filter-select-source { display: inline-flex; width: auto; border: 1px solid #efc7a9; border-radius: 9px; background: #fff; }
+#pagesathi-template-library-modal .pagesathi-template-library-filter-select-source .source-option { min-width: 160px; width: auto; padding: 11px 18px; border: 0; border-radius: 8px; font-size: 13px; gap: 9px; }
+#pagesathi-template-library-modal .pagesathi-template-library-filter-select-source .source-option.selected { color: var(--ps-library-accent-ink); background: #fff0e3; font-weight: 600; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-text-wrapper { width: 280px; max-width: 100%; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-text { width: 100%; height: 42px; padding: 10px 38px 10px 14px; border: 1px solid #e4d7cb; border-radius: 9px; background: #fff; color: var(--ps-library-ink); font-size: 13px; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-text::placeholder { text-transform: none; font-weight: 400; color: #9b8d80; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-text-wrapper i { inset-inline-end: 14px; color: #998575; }
+#pagesathi-template-library-modal #pagesathi-template-library-filter-text:focus { border-color: var(--ps-library-accent); box-shadow: 0 0 0 3px #e66a2c15; }
+#pagesathi-template-library-modal #pagesathi-template-library-templates .toolbar-container { height: auto; min-height: 0; }
+#pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local,
+#pagesathi-template-library-modal .pagesathi-template-library-template-local { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(70px, .65fr) minmax(100px, 1fr) minmax(125px, 1fr) minmax(230px, 1.45fr); gap: 16px; align-items: center; padding-inline: 18px; }
+#pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local { min-height: 48px; padding-block: 12px; background: #f1eae3; border: 1px solid var(--ps-library-border); border-radius: 10px; }
+#pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local .pagesathi-template-library-order-label { font-size: 11px; font-weight: 650; color: #8c7664; text-transform: uppercase; letter-spacing: .35px; padding: 0; }
+#pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local .pagesathi-template-library-order-input:checked + .pagesathi-template-library-order-label { color: var(--ps-library-accent-ink); }
+#pagesathi-template-library-modal #pagesathi-template-library-templates[data-template-source='local'] #pagesathi-template-library-templates-container { border: 0; gap: 10px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local { min-height: 76px; height: auto; margin: 0; padding-block: 16px; border: 1px solid var(--ps-library-border); border-radius: 11px; background: #fff; box-shadow: 0 2px 7px #33221103; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local:first-child,
+#pagesathi-template-library-modal .pagesathi-template-library-template-local:last-child { border-radius: 11px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local:hover { background: #fffaf5; border-color: #ebbf9e; }
+#pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local [class*='pagesathi-template-library-local-column-'],
+#pagesathi-template-library-modal .pagesathi-template-library-template-local [class*='pagesathi-template-library-local-column-'] { width: auto; min-width: 0; padding-inline-end: 0; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-template-name { color: #3b2d22; font-size: 14px; font-weight: 600; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-template-meta { color: var(--ps-library-muted); font-size: 12px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-template-type { justify-self: start; padding: 5px 9px; background: #f7eee7; border-radius: 6px; color: #9c6040; font-size: 11px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-controls { position: relative; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-controls .pagesathi-template-library-template-preview { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; border: 1px solid #e4d8ce; border-radius: 8px; color: #78695d; background: #fff; font-size: 12px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-controls .pagesathi-template-library-template-preview:hover { border-color: #e8b693; color: var(--ps-library-accent-ink); background: #fff4eb; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-insert,
+#pagesathi-template-library-modal #pagesathi-template-library-save-template-submit,
+#pagesathi-template-library-modal #pagesathi-template-library-import-form-label { display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 10px 14px; border: 1px solid var(--ps-library-accent); border-radius: 8px; background: var(--ps-library-accent); color: var(--ps-library-on-accent); font-size: 12px; font-weight: 600; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-insert:hover,
+#pagesathi-template-library-modal #pagesathi-template-library-save-template-submit:hover,
+#pagesathi-template-library-modal #pagesathi-template-library-import-form-label:hover { background: #d45d25; border-color: #d45d25; color: var(--ps-library-on-accent); }
+#pagesathi-template-library-modal .pagesathi-template-library-template-insert.disabled,
+#pagesathi-template-library-modal button:disabled { opacity: .45; cursor: not-allowed; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-more-toggle { flex-shrink: 0; width: 34px; height: 34px; padding: 0; margin-inline-start: 0; color: #8a7565; border: 1px solid #e7dace; border-radius: 8px; background: #fff; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-more-toggle:hover,
+#pagesathi-template-library-modal .pagesathi-template-library-template-more-toggle[aria-expanded='true'] { color: var(--ps-library-accent-ink); border-color: #e7b08a; background: #fff0e3; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-more { min-width: 175px; padding: 5px; margin-top: 7px; border: 1px solid var(--ps-library-border); border-radius: 10px; background: #fff; box-shadow: 0 8px 26px #35231322; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-more > li button,
+#pagesathi-template-library-modal .pagesathi-template-library-template-more > li a { padding: 11px 12px; border-radius: 7px; font-size: 12px; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-more > li button:hover,
+#pagesathi-template-library-modal .pagesathi-template-library-template-more > li a:hover { background: #fff1e6; }
+#pagesathi-template-library-modal .bulk-selection-action-bar { border: 1px solid #efc6a8; border-radius: 9px; background: #fff0e3; color: #9d421a; }
+#pagesathi-template-library-modal input[type='checkbox'] { accent-color: var(--ps-library-accent); }
+#pagesathi-template-library-modal .pagesathi-template-library-template-view-grid { border: 1px solid var(--ps-library-border); border-radius: 12px; background: #fff; box-shadow: 0 2px 7px #33221103; }
+#pagesathi-template-library-modal .pagesathi-template-library-template-view-grid:hover { border-color: #edc2a1; }
+#pagesathi-template-library-modal .pagesathi-template-library-blank-title { font-size: 27px; line-height: 1.35; font-weight: 650; color: var(--ps-library-ink); letter-spacing: -.5px; }
+#pagesathi-template-library-modal .pagesathi-template-library-blank-message { color: var(--ps-library-muted); font-size: 14px; line-height: 1.7; }
+#pagesathi-template-library-modal .pagesathi-template-library-blank-icon { color: var(--ps-library-accent); }
+#pagesathi-template-library-modal #pagesathi-template-library-import-form { border: 1.5px dashed #edc5a6; border-radius: 14px; padding: 45px 22px; background: #fffaf5; }
+#pagesathi-template-library-modal #pagesathi-template-library-import-form-or { color: #9c8b7c; font-size: 12px; }
+#pagesathi-template-library-modal #pagesathi-template-library-save-template-form { gap: 12px; }
+#pagesathi-template-library-modal #pagesathi-template-library-save-template-name { padding: 12px 14px; border: 1px solid #e4d5c8; border-radius: 9px; background: #fff; color: var(--ps-library-ink); font-size: 14px; }
+#pagesathi-template-library-modal .pagesathi-template-library-header-back-button { padding: 9px 12px; border: 1px solid var(--ps-library-border); border-radius: 8px; color: var(--ps-library-accent-ink); background: #fff; }
+#pagesathi-template-library-modal .pagesathi-library-loader > img { content: url('../images/pagesathi-library-mark.svg'); }
+#pagesathi-template-library-modal .pagesathi-editor-loader__spinner { border-top-color: var(--ps-library-accent); }
+#pagesathi-template-library-modal :is(button,a,input,select,[tabindex='0']):focus-visible { outline: 2px solid #bd511e; outline-offset: 3px; }
+@media (max-width: 1100px) {
+    #pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local,
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local { grid-template-columns: minmax(160px, 1.6fr) minmax(65px, .6fr) minmax(115px, 1fr) minmax(220px, 1.45fr); gap: 12px; padding-inline: 14px; }
+    #pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local .pagesathi-template-library-local-column-3,
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-local-column-3 { display: none; }
+}
+@media (max-width: 700px) {
+    #pagesathi-template-library-modal .dialog-widget-content { width: calc(100vw - 20px); max-width: calc(100vw - 20px); }
+    #pagesathi-template-library-modal .pagesathi-templates-modal__header { height: 64px; padding-inline: 12px; gap: 6px; flex-wrap: wrap; }
+    #pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__title { font-size: 15px; }
+    #pagesathi-template-library-modal .pagesathi-templates-modal__header__logo__icon-wrapper { inline-size: 30px; block-size: 30px; margin-inline-end: 8px; }
+    #pagesathi-template-library-modal .pagesathi-template-library-menu-item { font-size: 12px; padding: 8px 10px; }
+    #pagesathi-template-library-modal #pagesathi-template-library-header-actions { gap: 4px; }
+    #pagesathi-template-library-modal #pagesathi-template-library-header-actions > button,
+    #pagesathi-template-library-modal .pagesathi-templates-modal__header__close { width: 30px; height: 30px; }
+    #pagesathi-template-library-modal .dialog-message { padding: 16px; }
+    #pagesathi-template-library-modal .pagesathi-template-library-filter-toolbar-side-actions,
+    #pagesathi-template-library-modal #pagesathi-template-library-filter-text-wrapper { width: 100%; }
+    #pagesathi-template-library-modal #pagesathi-template-library-order-toolbar-local { display: none; }
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px; }
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-local-column-1,
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-local-column-5 { grid-column: 1 / -1; }
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-local-column-3 { display: block; }
+    #pagesathi-template-library-modal .pagesathi-template-library-template-local .pagesathi-template-library-template-controls { justify-content: flex-start; }
+    #pagesathi-template-library-modal .pagesathi-template-library-blank-title { font-size: 22px; }
+}

@@ -1,0 +1,90 @@
+<?php
+
+namespace PageSathi\Modules\DesignSystemSync;
+
+use PageSathi\Core\Base\Module as BaseModule;
+use PageSathi\Core\Kits\Manager as Kits_Manager;
+use PageSathi\Modules\DesignSystemSync\Classes\Stylesheet_Manager;
+use PageSathi\Modules\DesignSystemSync\Classes\Controller;
+use PageSathi\Modules\GlobalClasses\Global_Classes_Repository;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Module extends BaseModule {
+	const MODULE_NAME = 'design-system-sync';
+	public static function get_v3_sync_id( string $label ): string {
+		return 'v4-' . strtolower( $label );
+	}
+
+	public function get_name() {
+		return self::MODULE_NAME;
+	}
+
+	public function __construct() {
+		parent::__construct();
+
+		$this->register_hooks();
+	}
+
+	private function register_hooks() {
+		( new Classes\Global_Colors_Extension() )->register_hooks();
+		( new Classes\Global_Typography_Extension() )->register_hooks();
+		( new Controller() )->register_hooks();
+
+		add_action( 'pagesathi/controls/register', [ $this, 'register_controls' ] );
+		add_action( 'pagesathi/editor/after_enqueue_scripts', [ $this, 'enqueue_editor_scripts' ] );
+		add_action( 'pagesathi/editor/after_enqueue_styles', [ $this, 'enqueue_editor_styles' ] );
+		add_action( 'pagesathi/global_classes/update', [ $this, 'clear_classes_cache' ] );
+		add_action( 'pagesathi/global_classes/update', [ $this, 'invalidate_sync_stylesheet' ] );
+		add_action( 'pagesathi/core/files/clear_cache', [ $this, 'invalidate_sync_stylesheet' ] );
+		add_action( 'pagesathi/kit/after_new_kit_created', [ $this, 'invalidate_sync_stylesheet' ] );
+		add_action( 'update_option_' . Kits_Manager::OPTION_ACTIVE, [ $this, 'invalidate_sync_stylesheet' ] );
+		add_action( 'add_option_' . Kits_Manager::OPTION_ACTIVE, [ $this, 'invalidate_sync_stylesheet' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_sync_stylesheet' ] );
+	}
+
+	public function register_controls( $controls_manager ) {
+		require_once __DIR__ . '/controls/v4-color-variable-list.php';
+		require_once __DIR__ . '/controls/v4-typography-list.php';
+
+		$controls_manager->register( new Controls\V4_Color_Variable_List() );
+		$controls_manager->register( new Controls\V4_Typography_List() );
+	}
+
+	public function enqueue_editor_scripts() {
+		wp_enqueue_script(
+			'pagesathi-design-system-sync-editor',
+			$this->get_js_assets_url( 'design-system-sync' ),
+			[],
+			PAGESATHI_VERSION,
+			true
+		);
+	}
+
+	public function enqueue_editor_styles() {
+		wp_enqueue_style(
+			'pagesathi-design-system-sync-editor',
+			$this->get_css_assets_url( 'modules/design-system-sync/design-system-sync' ),
+			[],
+			PAGESATHI_VERSION
+		);
+	}
+
+	public function clear_classes_cache() {
+		Classes\Classes_Provider::clear_cache();
+	}
+
+	public function invalidate_sync_stylesheet( $context = null ) {
+		if ( Global_Classes_Repository::CONTEXT_PREVIEW === $context ) {
+			return;
+		}
+
+		( new Stylesheet_Manager() )->delete();
+	}
+
+	public function enqueue_sync_stylesheet() {
+		( new Stylesheet_Manager() )->enqueue();
+	}
+}

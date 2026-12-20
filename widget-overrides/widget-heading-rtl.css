@@ -1,0 +1,20 @@
+:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title[class*=pagesathi-size-]>a{
+		color:inherit;
+		font-size:inherit;
+		line-height:inherit
+	}
+	:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title.pagesathi-size-small{
+		font-size:15px
+	}
+	:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title.pagesathi-size-medium{
+		font-size:19px
+	}
+	:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title.pagesathi-size-large{
+		font-size:29px
+	}
+	:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title.pagesathi-size-xl{
+		font-size:39px
+	}
+	:is([data-widget_type^="heading."],[data-widget_type^="theme-site-title."],[data-widget_type^="theme-page-title."],[data-widget_type^="theme-post-title."],[data-widget_type^="theme-archive-title."]) .pagesathi-heading-title.pagesathi-size-xxl{
+		font-size:59px
+	}

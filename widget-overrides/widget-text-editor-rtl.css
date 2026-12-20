@@ -1,0 +1,25 @@
+:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor).pagesathi-drop-cap-view-stacked .pagesathi-drop-cap{
+		background-color:#69727d;
+		color:#fff
+	}
+	:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor).pagesathi-drop-cap-view-framed .pagesathi-drop-cap{
+		background-color:transparent;
+		border:3px solid;
+		color:#69727d
+	}
+	:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor):not(.pagesathi-drop-cap-view-default) .pagesathi-drop-cap{
+		margin-block-start:8px
+	}
+	:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor):not(.pagesathi-drop-cap-view-default) .pagesathi-drop-cap-letter{
+		height:1em;
+		width:1em
+	}
+	:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor) .pagesathi-drop-cap{
+		float:inline-start;
+		font-size:50px;
+		line-height:1;
+		text-align:center
+	}
+	:is(.pagesathi-widget-text-editor,.pagesathi-widget-text-editor) .pagesathi-drop-cap-letter{
+		display:inline-block
+	}

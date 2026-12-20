@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pagesathi:unified-composite:1.0.0",
+  "title": "PageSathi Atomic shell and native Classic content composition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "family", "provenance", "contentSlot", "scopes", "raw_children", "references", "capabilities", "native", "unmapped"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "kind": {"const": "unified-composite"},
+    "family": {"enum": ["heading", "button", "image", "container"]},
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["engine", "native_type", "source"],
+      "properties": {
+        "engine": {"const": "unified-composite"},
+        "native_type": {"enum": ["ps-heading", "ps-button", "ps-image", "ps-container"]},
+        "source": {"type": ["array", "object"]}
+      }
+    },
+    "contentSlot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "id"],
+      "properties": {"path": {"const": ["elements", 0]}, "id": {"type": "string", "minLength": 1}}
+    },
+    "scopes": {
+      "type": "object", "additionalProperties": false,
+      "required": ["shell", "content"],
+      "properties": {
+        "content": {"allOf": [
+          {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0"},
+          {"properties": {"provenance": {"properties": {"engine": {"const": "classic"}}}}}
+        ]},
+        "shell": {
+          "type": "object", "additionalProperties": false,
+          "required": ["common", "channels", "provenance", "capabilities"],
+          "properties": {
+            "common": {
+              "type": "object",
+              "propertyNames": {"enum": ["tag", "link.url", "link.new_window", "css.id", "classes"]},
+              "additionalProperties": {"allOf": [
+                {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/field"},
+                {"properties": {"writable": {"const": false}}}
+              ]}
+            },
+            "channels": {
+              "type": ["object", "array"],
+              "additionalProperties": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/channel"}
+            },
+            "provenance": {
+              "type": "object", "additionalProperties": false,
+              "required": ["engine", "native_type", "source"],
+              "properties": {
+                "engine": {"const": "atomic"},
+                "native_type": {"enum": ["ps-heading", "ps-button", "ps-image", "ps-container"]},
+                "source": {"type": ["object", "array"]}
+              }
+            },
+            "capabilities": {
+              "type": "object", "additionalProperties": false,
+              "required": ["canonical_read", "canonical_write", "preserved_channels", "schema_validation"],
+              "properties": {
+                "canonical_read": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/names"},
+                "canonical_write": {"const": []},
+                "preserved_channels": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/names"},
+                "schema_validation": {"const": "recognized-envelope-shapes-only"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "raw_children": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/channel"},
+    "references": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/properties/references"},
+    "capabilities": {
+      "type": "object", "additionalProperties": false,
+      "required": ["round_trip", "canonical_write", "id_generation", "native_child_creation", "runtime_feature_union"],
+      "properties": {
+        "round_trip": {"const": "strict-php-array-value"},
+        "canonical_write": {
+          "type": "object", "additionalProperties": false, "required": ["shell", "content"],
+          "properties": {"shell": {"const": []}, "content": {"$ref": "urn:pagesathi:unified-candidate:element:1.0.0#/$defs/names"}}
+        },
+        "id_generation": {"const": false},
+        "native_child_creation": {"const": false},
+        "runtime_feature_union": {"const": false}
+      }
+    },
+    "native": {"type": "object"},
+    "unmapped": {"type": "object"}
+  }
+}

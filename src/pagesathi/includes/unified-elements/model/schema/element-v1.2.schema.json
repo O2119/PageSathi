@@ -1,0 +1,446 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pagesathi:unified-elements:element:1.2.0",
+  "title": "PageSathi read-only native structural observation DTO v1.2",
+  "description": "Stored native observation only; no defaults, execution, structure creation, conversion or runtime parity. Existing families retain v1.0/v1.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "family",
+    "provenance",
+    "common",
+    "channels",
+    "references",
+    "capabilities",
+    "native",
+    "unmapped"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.2.0"
+    },
+    "family": {
+      "enum": [
+        "list",
+        "carousel",
+        "form",
+        "background-video",
+        "collection-loop",
+        "component",
+        "rich-text"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "native_type",
+        "source",
+        "variant"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "classic",
+            "atomic"
+          ]
+        },
+        "native_type": {
+          "enum": [
+            "icon-list",
+            "image-carousel",
+            "nested-carousel",
+            "form",
+            "loop-grid",
+            "loop-carousel",
+            "text-editor",
+            "e-list",
+            "e-carousel",
+            "e-form",
+            "e-background-video",
+            "e-collection-loop",
+            "e-component",
+            "e-paragraph"
+          ]
+        },
+        "source": {
+          "type": [
+            "object",
+            "array"
+          ]
+        },
+        "variant": {
+          "type": "string"
+        }
+      }
+    },
+    "common": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "css.id",
+          "classes",
+          "text.html",
+          "tag",
+          "link.url",
+          "form.name",
+          "form.state.native",
+          "carousel.accessible_name",
+          "collection.template_reference.native",
+          "list.tag.native",
+          "list.show_markers",
+          "carousel.transition.native",
+          "carousel.autoplay.native",
+          "carousel.loop.native",
+          "playback.start.native",
+          "playback.end.native",
+          "playback.autoplay.native",
+          "playback.mute.native",
+          "playback.loop.native",
+          "playback.show_controls.native",
+          "playback.state.native",
+          "video.source.url",
+          "video.source.attachment_id",
+          "component.reference.id.native",
+          "collection.pagination.native",
+          "collection.pagination_type.native",
+          "collection.pagination_load_type.native"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/field"
+      }
+    },
+    "channels": {
+      "type": [
+        "object",
+        "array"
+      ],
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/channel"
+          },
+          {
+            "$ref": "#/$defs/targetChannel"
+          }
+        ]
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind",
+          "native"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "native": {}
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "round_trip",
+        "canonical_read",
+        "canonical_write",
+        "preserved_channels",
+        "cross_engine_write",
+        "runtime_feature_union",
+        "native_profile",
+        "target_channels"
+      ],
+      "properties": {
+        "round_trip": {
+          "const": "strict-php-array-value"
+        },
+        "canonical_read": {
+          "$ref": "#/$defs/names"
+        },
+        "canonical_write": {
+          "$ref": "#/$defs/names",
+          "maxItems": 0
+        },
+        "preserved_channels": {
+          "$ref": "#/$defs/names"
+        },
+        "cross_engine_write": {
+          "const": false
+        },
+        "runtime_feature_union": {
+          "const": false
+        },
+        "native_profile": {
+          "type": "object",
+          "required": [
+            "family",
+            "variant",
+            "collection_read_only",
+            "structure_model",
+            "write_policy",
+            "preservation"
+          ],
+          "properties": {
+            "family": {
+              "enum": [
+                "list",
+                "carousel",
+                "form",
+                "background-video",
+                "collection-loop",
+                "component",
+                "rich-text"
+              ]
+            },
+            "variant": {
+              "type": "string"
+            },
+            "collection_read_only": {
+              "type": "boolean"
+            },
+            "native_creation": {
+              "const": false
+            },
+            "structural_rewrite": {
+              "const": false
+            },
+            "cross_engine_conversion": {
+              "const": false
+            },
+            "write_policy": {
+              "enum": [
+                "existing-literal-string-leaves-only",
+                "read-only-native-preservation"
+              ]
+            },
+            "structure_model": {
+              "type": "string"
+            },
+            "preservation": {
+              "type": "string"
+            }
+          }
+        },
+        "target_channels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "content-classes",
+              "caption-classes"
+            ]
+          },
+          "maxItems": 0
+        }
+      }
+    },
+    "native": {
+      "type": "object"
+    },
+    "unmapped": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "integer"
+        ]
+      }
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "native"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "native": {}
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "path",
+        "format",
+        "writable",
+        "allowed_values"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "literal",
+            "bound",
+            "opaque",
+            "absent"
+          ]
+        },
+        "value": {},
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "format": {
+          "enum": [
+            "string",
+            "boolean",
+            "attachment-id",
+            "class-list",
+            "class-tokens",
+            "native-number",
+            "native-switcher"
+          ]
+        },
+        "writable": {
+          "const": false
+        },
+        "allowed_values": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "bound",
+                  "opaque",
+                  "absent"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "writable": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "targetChannel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "native",
+        "storage_scope",
+        "render_scope",
+        "provenance",
+        "state",
+        "resolution",
+        "resolved_classnames",
+        "writable"
+      ],
+      "properties": {
+        "path": {
+          "enum": [
+            [
+              "settings",
+              "content-classes"
+            ],
+            [
+              "settings",
+              "caption-classes"
+            ]
+          ]
+        },
+        "native": {},
+        "storage_scope": {
+          "const": "shell"
+        },
+        "render_scope": {
+          "enum": [
+            "content",
+            "caption"
+          ]
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine",
+            "native_type",
+            "native_prop",
+            "element_id"
+          ],
+          "properties": {
+            "engine": {
+              "const": "atomic"
+            },
+            "native_type": {
+              "type": "string"
+            },
+            "native_prop": {
+              "enum": [
+                "content-classes",
+                "caption-classes"
+              ]
+            },
+            "element_id": {}
+          }
+        },
+        "state": {
+          "enum": [
+            "literal",
+            "bound",
+            "opaque"
+          ]
+        },
+        "resolution": {
+          "const": "unresolved-native-class-ids"
+        },
+        "resolved_classnames": {
+          "type": "null"
+        },
+        "writable": {
+          "const": false
+        }
+      }
+    }
+  }
+}

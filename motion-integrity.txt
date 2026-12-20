@@ -1,0 +1,2 @@
+https://registry.npmjs.org/motion/-/motion-12.34.0.tgz
+sha512-01Sfa/zgsD/di8zA/uFW5Eb7/SPXoGyUfy+uMRMW5Spa8j0z/UbfQewAYvPMYFCXRlyD6e5aLHh76TxeeJD+RA==

@@ -1,0 +1,133 @@
+=== PageSathi ===
+Contributors: omprakash32254
+Tags: page builder, local business, hindi, whatsapp, visual editor
+Requires at least: 6.8
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: 4.4.4
+License: GPLv3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Build responsive WordPress pages and add a bilingual business card with Hindi and English text, hours, phone and WhatsApp links.
+
+== Description ==
+
+PageSathi is an independent modification of the Elementor website builder. It is maintained by AppSathi and is not affiliated with or endorsed by Elementor.
+
+Create a service page for a local business, then add a contact card that visitors can use from their phone. Use the visual page builder for the layout or add the card directly in the WordPress block editor.
+
+**Local Card**
+
+* Insert PageSathi Local Card in the WordPress block editor. Enter a business name in English, Hindi or both.
+* Add your service area and working hours. The card works without a phone number.
+* Add a public WhatsApp business number to show Call and WhatsApp buttons. For a ten-digit Indian mobile number starting with 6, 7, 8 or 9, PageSathi adds +91. For other numbers, start with + and the country code.
+* Use the same card in the visual builder with a Shortcode widget. No API key, remote script or account is needed for the card.
+
+Try this shortcode in a Shortcode widget. Replace both names, the area and the hours with your own details.
+
+`[pagesathi_local_card name="Lotus Studio" hindi="कमल स्टूडियो" area="Jaipur" hours="Mon–Sat 10 am–6 pm"]`
+
+**Page editor**
+
+Create responsive layouts with containers, widgets and reusable templates. The Free editor works independently. PageSathi Pro is a separate optional plugin.
+
+== Installation ==
+
+1. Back up your site. If you already use another page builder, try PageSathi on a staging site first.
+2. In your WordPress dashboard, open Plugins, choose Add New Plugin and search for PageSathi. Select Install Now, then Activate.
+3. Open a page and choose one of the two editing methods below.
+4. Preview your page on desktop and mobile. Check the name, hours and contact links before you publish.
+
+**WordPress block editor**
+
+Open the block inserter and search for PageSathi Local Card. Select the block, open its settings and enter the business name in English, Hindi or both. Add the area, hours and a public number if you want contact buttons.
+
+**PageSathi visual editor**
+
+Select Edit with PageSathi. Search for the Shortcode widget, drag it onto the page and paste the example from the description. Change the sample details. Add a phone attribute with your public number in international format to display the Call and WhatsApp buttons.
+
+== Frequently Asked Questions ==
+
+= Can I use the visual editor without Pro? =
+
+Yes. Install and activate PageSathi Free to start building pages. Pro is an optional separate plugin.
+
+= Can I use the card on a page built with the WordPress block editor? =
+
+Yes. Insert the PageSathi Local Card block. You can keep editing that page in the block editor.
+
+= Why are the contact buttons missing? =
+
+Enter a name in at least one language and add a number in the Public phone and WhatsApp number field. For international numbers, include the plus sign and country code. The complete number must contain 8 to 15 digits. Leaving the number blank hides both buttons.
+
+= Does this migrate pages from another builder? =
+
+No automatic migration is promised. Test existing content on a separate site before changing builders.
+
+= Can I show only Hindi or only English? =
+
+Yes. Fill in either business name or use both. The two name fields let you write the wording yourself.
+
+= Does the card need a WhatsApp API key? =
+
+No. The link opens WhatsApp when a visitor chooses it. Leave the phone field blank to hide both contact buttons.
+
+== Screenshots ==
+
+1. The PageSathi getting-started screen with bilingual instructions.
+2. A Local Card on a WordPress page with opening hours and contact links.
+3. The same page in a narrow mobile layout.
+
+== External services ==
+
+The editor includes optional integrations for browser model context and the Angie SDK. The editor entry point does not start these adapters automatically. Other installed code can explicitly start them. Review that integration before enabling it.
+
+Optional AI drafting sends a prompt, the chosen model and API authentication to OpenAI when you request a draft. Testing a configured key contacts the model endpoint. An OpenAI account and usage charges may apply. Avoid putting sensitive content in prompts.
+[OpenAI terms](https://openai.com/policies/services-agreement/) and [privacy](https://openai.com/policies/privacy-policy/).
+
+The Local Card generates ordinary links. Visitors who choose WhatsApp open wa.me with the public number and any suggested message. The visitor decides whether to send it. Avoid private data in the message.
+[WhatsApp terms](https://www.whatsapp.com/legal/terms-of-service) and [privacy](https://www.whatsapp.com/legal/privacy-policy).
+
+Optional Google Fonts can request styles and font files from Google, including the visitor IP address. [Google terms](https://policies.google.com/terms) and [privacy](https://policies.google.com/privacy).
+
+Optional account connections and remote templates can communicate with Elementor services using the site address, connection identifiers and requested resource. If an administrator submits the beta signup, the submitted email address, site language and plugin version are sent to Elementor. If you choose to submit the deactivation form, Elementor receives the selected reason, any feedback text, the site language and the plugin version. Avoid including private information. [Elementor terms](https://elementor.com/terms/) and [privacy](https://elementor.com/about/privacy/).
+
+== Source ==
+
+The editor is based on [Elementor 4.4.1](https://github.com/elementor/elementor/tree/f1bfaf709b520f8306393b49e38c262843012e81). This upstream reference covers the original project. PageSathi includes separate changes by AppSathi.
+
+== Software freedoms ==
+
+AppSathi modified this distribution on 20 December 2026. The original Elementor software is by Elementor and its contributors.
+
+You may use, study, modify and redistribute the GPL-covered code under the GNU General Public License, version 3 or any later version. This includes sharing and selling copies under the GPL. Keep the applicable notices, mark changes and their dates, and provide the corresponding source as required by the GPL.
+
+Your subscription status does not limit these GPL permissions. Access to hosted services, update delivery and support may require a separate account or subscription. Do not include account credentials, private keys or subscription tokens when sharing code. Third-party components retain their own licenses.
+
+See license.txt for the full GPL and third-party-notices.txt for additional notices.
+
+== Credits ==
+
+Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled license includes ISC and MIT notices.
+
+Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
+
+== Changelog ==
+
+= 4.4.4 =
+* Use local Lucide icons for the legacy editor icon classes and inline graphics.
+* Defer the editor MCP readiness signal until an integration explicitly starts the adapter.
+* Limit diagnostic output and keep exception details out of component responses and import summaries.
+* Remove the inherited Pro installer and related setup screens from the directory edition.
+* Isolate connection attempts by session and expire unused authorization links after ten minutes.
+* Added the bilingual Local Card block and shortcode.
+* Added a local getting-started screen.
+* Improved the narrow-screen toolbar and panel, and removed the automatic Angie promotion in widget creation.
+* Use public React root APIs for the editor and related tools.
+* Automatic MCP adapter startup is disabled in the editor entry point.
+* Improved document access checks, background queue handling and multisite isolation.
+* Bundled Ace 1.43.2 locally. See assets/lib/ace/LICENSE.txt for its license.
+* Removed the AppSathi updater and automatic product news requests from the directory edition.
+* Changed remote font defaults for new installations.
+* Disabled the inherited usage-reporting service and editor analytics proxy in this edition.
+* Improved permissions for floating elements, AI preference checks and React ref handling.

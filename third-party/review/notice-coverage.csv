@@ -1,0 +1,189 @@
+component,version,declaration,evidence,references
+@alpinejs/csp,3.15.0,MIT,matching git commit,1
+@babel/runtime,7.28.4,MIT,npm file,52
+@dnd-kit/accessibility,3.1.1,MIT,npm file,1
+@dnd-kit/core,6.3.1,MIT,npm file,1
+@dnd-kit/modifiers,9.0.0,MIT,npm file,1
+@dnd-kit/sortable,10.0.0,MIT,npm file,1
+@dnd-kit/utilities,3.2.2,MIT,npm file,1
+@elementor/angie-sdk,1.7.1,MIT,"author metadata and MIT text only, confirm attribution",1
+@elementor/design-tokens,1.1.4,GPL-3.0-or-later,GPL declaration only,1
+@elementor/elementor-one-assets,0.4.44,GPL-3.0-or-later,GPL declaration only,1
+@elementor/icons,1.78.1,GPL-3.0-or-later,GPL declaration only,511
+@elementor/ui,1.41.4,GPL-3.0-or-later,GPL declaration only,267
+@emotion/cache,11.13.0,MIT,npm file,1
+@emotion/cache,11.14.0,MIT,npm file,1
+@emotion/hash,0.9.2,MIT,npm file,1
+@emotion/is-prop-valid,1.2.2,MIT,npm file,1
+@emotion/is-prop-valid,1.4.0,MIT,npm file,1
+@emotion/memoize,0.8.1,MIT,npm file,1
+@emotion/memoize,0.9.0,MIT,npm file,1
+@emotion/react,11.13.0,MIT,npm file,2
+@emotion/serialize,1.3.3,MIT,npm file,1
+@emotion/sheet,1.4.0,MIT,npm file,1
+@emotion/styled,11.13.0,MIT,npm file,2
+@emotion/unitless,0.10.0,MIT,npm file,1
+@emotion/unitless,0.8.1,MIT,npm file,1
+@emotion/use-insertion-effect-with-fallbacks,1.2.0,MIT,npm file,1
+@emotion/utils,1.4.2,MIT,npm file,1
+@floating-ui/core,1.7.5,MIT,npm file,1
+@floating-ui/dom,1.7.6,MIT,npm file,1
+@floating-ui/react,0.27.19,MIT,npm file,2
+@floating-ui/react-dom,2.1.8,MIT,npm file,1
+@floating-ui/utils,0.2.11,MIT,npm file,2
+@modelcontextprotocol/sdk,1.27.1,MIT,npm file,14
+@mui/base,5.0.0-beta.40,MIT,npm file,24
+@mui/material,5.15.17,MIT,npm file,357
+@mui/private-theming,5.17.1,MIT,npm file,4
+@mui/styled-engine,5.18.0,MIT,npm file,5
+@mui/system,5.17.1,MIT,npm file,45
+@mui/utils,5.16.14,MIT,npm file,37
+@mui/utils,5.17.1,MIT,npm file,17
+@mui/x-date-pickers,6.18.1,MIT,npm file,111
+@popperjs/core,2.11.8,MIT,npm file,54
+@reach/router,1.3.4,MIT,npm file,3
+@reduxjs/toolkit,1.9.7,MIT,npm file,1
+@tanstack/query-core,5.90.14,MIT,npm file,18
+@tanstack/react-query,5.90.14,MIT,npm file,10
+@tanstack/react-virtual,3.13.24,MIT,npm file,1
+@tanstack/virtual-core,3.14.0,MIT,npm file,2
+@tiptap/core,3.20.0,MIT,npm file,2
+@tiptap/extension-bold,3.20.0,MIT,npm file,1
+@tiptap/extension-document,3.20.0,MIT,npm file,1
+@tiptap/extension-hard-break,3.20.0,MIT,npm file,1
+@tiptap/extension-heading,3.20.0,MIT,npm file,1
+@tiptap/extension-italic,3.20.0,MIT,npm file,1
+@tiptap/extension-link,3.20.0,MIT,npm file,1
+@tiptap/extension-paragraph,3.20.0,MIT,npm file,1
+@tiptap/extension-strike,3.20.0,MIT,npm file,1
+@tiptap/extension-subscript,3.20.0,MIT,npm file,1
+@tiptap/extension-superscript,3.20.0,MIT,npm file,1
+@tiptap/extension-text,3.20.0,MIT,npm file,1
+@tiptap/extension-underline,3.20.0,MIT,npm file,1
+@tiptap/react,3.20.0,MIT,npm file,1
+@wordpress/element,5.35.0,GPL-2.0-or-later,npm file,1
+ajv,8.18.0,MIT,npm file,63
+ajv-formats,3.0.1,MIT,npm file,3
+axios,1.13.2,MIT,npm file,49
+bail,2.0.2,MIT,npm file,1
+clsx,1.2.1,MIT,npm file,1
+clsx,2.1.0,MIT,npm file,1
+clsx,2.1.1,MIT,npm file,2
+colord,2.9.3,MIT,npm file,1
+comma-separated-tokens,2.0.3,MIT,npm file,1
+core-js,3.46.0,MIT,npm file,123
+create-react-context,0.3.0,MIT,npm file,2
+cssjanus,2.3.0,Apache-2.0,npm file,1
+dayjs,1.11.19,MIT,npm file,5
+decode-named-character-reference,1.2.0,MIT,npm file,1
+dom-helpers,5.2.1,MIT,npm file,3
+dompurify,3.3.0,(MPL-2.0 OR Apache-2.0),npm file,2
+extend,3.0.2,MIT,npm file,1
+fast-deep-equal,3.1.3,MIT,npm file,1
+fast-equals,5.4.0,MIT,npm file,1
+fast-uri,3.1.0,BSD-3-Clause,npm file,3
+goober,2.1.18,MIT,npm file,1
+gud,1.0.0,MIT,"author metadata and MIT text only, confirm attribution",1
+hast-util-whitespace,2.0.1,MIT,npm file,1
+hoist-non-react-statics,3.3.2,BSD-3-Clause,npm file,1
+html-to-image,1.11.13,MIT,npm file,10
+immer,9.0.21,MIT,npm file,1
+inline-style-parser,0.1.1,MIT,original project MIT notice linked by package readme,1
+invariant,2.2.4,MIT,npm file,1
+is-buffer,2.0.5,MIT,npm file,2
+is-plain-obj,4.1.0,MIT,npm file,1
+json-schema-traverse,1.0.0,MIT,npm file,1
+jsonschema,1.5.0,MIT,npm file,5
+linkifyjs,4.3.2,MIT,npm file,1
+lodash,4.18.1,MIT,npm file,1
+lottie-react,2.4.1,MIT,npm file,1
+lottie-web,5.13.0,MIT,npm file,1
+match-sorter,6.3.4,MIT,npm file,1
+material-ui-popup-state,5.0.11,MIT,npm file,2
+mdast-util-definitions,5.1.2,MIT,npm file,2
+mdast-util-from-markdown,1.3.1,MIT,npm file,2
+mdast-util-to-hast,12.3.0,MIT,npm file,30
+mdast-util-to-string,3.2.0,MIT,npm file,2
+micromark,3.2.0,MIT,matching git commit,9
+micromark-core-commonmark,1.1.0,MIT,matching git commit,23
+micromark-factory-destination,1.1.0,MIT,matching git commit,1
+micromark-factory-label,1.1.0,MIT,matching git commit,1
+micromark-factory-space,1.1.0,MIT,matching git commit,1
+micromark-factory-title,1.1.0,MIT,matching git commit,1
+micromark-factory-whitespace,1.1.0,MIT,matching git commit,1
+micromark-util-character,1.2.0,MIT,matching git commit,2
+micromark-util-chunked,1.1.0,MIT,matching git commit,1
+micromark-util-classify-character,1.1.0,MIT,matching git commit,1
+micromark-util-combine-extensions,1.1.0,MIT,matching git commit,1
+micromark-util-decode-numeric-character-reference,1.1.0,MIT,matching git commit,1
+micromark-util-decode-string,1.1.0,MIT,matching git commit,1
+micromark-util-html-tag-name,1.2.0,MIT,matching git commit,1
+micromark-util-normalize-identifier,1.1.0,MIT,matching git commit,1
+micromark-util-resolve-all,1.1.0,MIT,matching git commit,1
+micromark-util-sanitize-uri,1.2.0,MIT,matching git commit,1
+micromark-util-subtokenize,1.1.0,MIT,matching git commit,1
+mime,3.0.0,MIT,npm file,4
+mixpanel-browser,2.71.1,Apache-2.0,npm file,1
+notistack,3.0.2,MIT,npm file,1
+object-assign,4.1.1,MIT,npm file,1
+orderedmap,2.1.1,MIT,npm file,1
+primereact,10.9.7,MIT,npm file,11
+prop-types,15.8.1,MIT,npm file,5
+property-information,6.5.0,MIT,npm file,18
+prosemirror-commands,1.7.1,MIT,npm file,1
+prosemirror-keymap,1.2.3,MIT,npm file,1
+prosemirror-model,1.25.4,MIT,npm file,1
+prosemirror-schema-list,1.5.1,MIT,npm file,1
+prosemirror-state,1.4.4,MIT,npm file,1
+prosemirror-transform,1.11.0,MIT,npm file,1
+prosemirror-view,1.41.6,MIT,npm file,1
+reach-router-hash-history,0.0.3,MIT,"author metadata and MIT text only, confirm attribution",1
+react-avatar-editor,13.0.2,MIT,npm file,1
+react-colorful,5.6.1,MIT,npm file,1
+react-dom,18.3.1,MIT,npm file,1
+react-draggable,4.5.0,MIT,npm file,8
+react-infinite-scroller,1.2.6,MIT,npm file,1
+react-is,16.13.1,MIT,npm file,4
+react-is,18.3.1,MIT,npm file,2
+react-is,19.2.0,MIT,npm file,2
+react-lifecycles-compat,3.0.4,MIT,npm file,1
+react-markdown,8.0.7,MIT,npm file,5
+react-query,3.39.3,MIT,npm file,40
+react-redux,8.1.3,MIT,npm file,25
+react-sketch-canvas,6.2.0,MIT,npm file,1
+react-transition-group,4.4.5,BSD-3-Clause,npm file,8
+redux,4.2.1,MIT,npm file,1
+redux-thunk,2.4.2,MIT,npm file,1
+remark-parse,10.0.2,MIT,npm file,2
+remark-rehype,10.1.0,MIT,npm file,2
+remove-accents,0.5.0,MIT,npm file,1
+reselect,4.1.8,MIT,npm file,2
+shallowequal,1.1.0,MIT,npm file,1
+space-separated-tokens,2.0.2,MIT,npm file,1
+style-to-object,0.4.4,MIT,npm file,2
+styled-components,6.1.19,MIT,npm file,1
+stylis,4.1.3,MIT,npm file,7
+stylis,4.2.0,MIT,npm file,16
+stylis,4.3.2,MIT,npm file,8
+stylis-plugin-rtl,2.1.1,MIT,npm file,1
+tabbable,6.4.0,MIT,npm file,1
+trim-lines,3.0.1,MIT,npm file,1
+trough,2.2.0,MIT,npm file,2
+tslib,2.6.2,0BSD,npm file,1
+twing,7.0.0,BSD-2-Clause,npm file,1
+unified,10.1.2,MIT,npm file,2
+unist-util-generated,2.0.1,MIT,npm file,2
+unist-util-is,5.2.1,MIT,npm file,2
+unist-util-position,4.0.4,MIT,npm file,2
+unist-util-stringify-position,3.0.3,MIT,npm file,2
+unist-util-visit,4.1.2,MIT,npm file,2
+unist-util-visit-parents,5.1.3,MIT,npm file,3
+use-sync-external-store,1.6.0,MIT,npm file,4
+validator,13.15.23,MIT,npm file,7
+vfile,5.3.7,MIT,npm file,6
+vfile-message,3.1.4,MIT,npm file,2
+w3c-keyname,2.2.8,MIT,npm file,1
+warning,4.0.3,MIT,npm file,1
+zod,3.25.76,MIT,npm file,71
+zod-to-json-schema,3.24.6,ISC,npm file,37
+zod-to-json-schema,3.25.1,ISC,npm file,37

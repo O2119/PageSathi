@@ -1,0 +1,51 @@
+:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]){
+		text-align:center
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) a{
+		display:inline-block
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) a img[src$=".svg"]{
+		width:48px
+	}
+	:is([data-widget_type^="image."],[data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) img{
+		display:inline-block;
+		vertical-align:middle
+	}
+	
+/* Preserve inherited image decoration from the active theme. */
+	
+.e-con.hostinger-ai-card-with-image :is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]),.e-con.hostinger-ai-card-with-image :is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]) img{
+		border-radius:0!important
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-image img{
+		display:block;
+		height:auto;
+		-o-object-fit:cover;
+		object-fit:cover;
+		width:100%
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-aspect-square img{
+		aspect-ratio:1/1
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-aspect-portrait img{
+		aspect-ratio:4/5
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-aspect-landscape img{
+		aspect-ratio:4/3
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-aspect-wide img{
+		aspect-ratio:16/9
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-image.hostinger-ai-radius-none img{
+		border-radius:0
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-image.hostinger-ai-radius-small img{
+		border-radius:8px
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-image.hostinger-ai-radius-medium img{
+		border-radius:16px
+	}
+	:is([data-widget_type^="theme-site-logo."],[data-widget_type^="theme-post-featured-image."]).hostinger-ai-image.hostinger-ai-radius-large img{
+		border-radius:28px
+	}
+

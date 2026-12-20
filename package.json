@@ -1,0 +1,15 @@
+{
+  "name": "pagesathi-free-asset-build",
+  "private": true,
+  "version": "4.4.4",
+  "scripts": {
+    "build": "python assemble.py",
+    "verify": "python package.py",
+    "test": "node test-mcp.cjs && php test-privacy.php && node test-motion.cjs && php test-input.php && node test-directory.cjs && php test-diagnostics.php"
+  },
+  "dependencies": {
+    "acorn": "8.15.0",
+    "postcss": "8.5.24",
+    "terser": "5.44.1"
+  }
+}

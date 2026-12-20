@@ -1,0 +1,444 @@
+.pagesathi-edit-button-icon {
+    vertical-align: middle;
+    flex: none;
+}
+
+#pagesathi-switch-mode,
+#pagesathi-edit-button-gutenberg {
+    min-inline-size: 0;
+}
+
+body:not(.pagesathi-editor-active) #pagesathi-switch-mode-button.button,
+#pagesathi-edit-mode-button.button,
+#pagesathi-editor-button.button {
+    background: #E66A2C;
+    border-color: #E66A2C;
+    color: #171717;
+    block-size: auto;
+    min-block-size: 36px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 6px clamp(8px, 1vw, 16px);
+    line-height: 1.25;
+    white-space: normal;
+    text-shadow: none;
+}
+
+body:not(.pagesathi-editor-active) #pagesathi-switch-mode-button.button:hover,
+#pagesathi-edit-mode-button.button:hover,
+#pagesathi-editor-button.button:hover {
+    background: #D85B22;
+    border-color: #D85B22;
+    color: #171717;
+}
+
+body:not(.pagesathi-editor-active) #pagesathi-switch-mode-button.button:focus-visible,
+#pagesathi-edit-mode-button.button:focus-visible,
+#pagesathi-editor-button.button:focus-visible {
+    outline: 2px solid #171717;
+    outline-offset: 2px;
+}
+
+body:not(.pagesathi-editor-active) #pagesathi-switch-mode-button .pagesathi-switch-mode-off,
+#pagesathi-edit-mode-button .pagesathi-edit-mode-gutenberg,
+#pagesathi-editor-button.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.pagesathi-edit-button-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.edit-post-header-toolbar #pagesathi-switch-mode,
+.edit-post-header-toolbar #pagesathi-edit-button-gutenberg {
+    margin-inline: 0 8px;
+    flex: none;
+}
+
+.edit-post-header-toolbar #pagesathi-switch-mode-button.button,
+.edit-post-header-toolbar #pagesathi-edit-mode-button.button {
+    margin: 0;
+    block-size: auto;
+    min-block-size: 36px;
+    max-inline-size: none;
+    padding: 6px clamp(8px, 1vw, 16px);
+    white-space: nowrap;
+    line-height: 1.25;
+}
+
+body.pagesathi-editor-active .edit-post-header-toolbar #pagesathi-switch-mode-button .pagesathi-switch-mode-on {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.edit-post-header-toolbar #pagesathi-switch-mode-button .pagesathi-switch-mode-on i {
+    flex: none;
+    margin: 0;
+    padding: 0;
+}
+
+.pagesathi-edit-button-short-label {
+    display: none;
+}
+
+@media (max-width: 1119px) {
+    body .block-editor .edit-post-header-toolbar #pagesathi-switch-mode,
+    .edit-post-header-toolbar #pagesathi-edit-button-gutenberg {
+        margin-inline: 0 4px;
+    }
+    .edit-post-header-toolbar #pagesathi-switch-mode-button.button,
+    .edit-post-header-toolbar #pagesathi-edit-mode-button.button {
+        padding-inline: 6px;
+    }
+    .edit-post-header-toolbar .pagesathi-edit-button-label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .edit-post-header-toolbar .pagesathi-edit-button-short-label {
+        display: inline;
+    }
+}
+
+@media (max-width: 479px) {
+    .editor-header:has(.edit-post-header-toolbar #pagesathi-switch-mode) {
+        height: auto;
+        grid-template-rows: minmax(44px, auto) minmax(44px, auto);
+    }
+
+    .editor-header:has(.edit-post-header-toolbar #pagesathi-switch-mode) > :is(.editor-header__center, .editor-header__settings) {
+        grid-row: 1;
+    }
+
+    .editor-header:has(.edit-post-header-toolbar #pagesathi-switch-mode) > .editor-header__toolbar {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        padding-inline: 8px;
+    }
+}
+
+#adminmenu :is(#toplevel_page_pagesathi-home, #toplevel_page_pagesathi-dashboard) .wp-menu-image {
+    background: center / 20px 20px no-repeat;
+    background-image: url("../images/pagesathi-monogram.svg") !important;
+}
+
+#adminmenu :is(#toplevel_page_pagesathi-home, #toplevel_page_pagesathi-dashboard) .wp-menu-image::before {
+    content: none;
+}
+
+#adminmenu :is(#toplevel_page_pagesathi-home, #toplevel_page_pagesathi-dashboard) .wp-menu-image > img,
+#adminmenu :is(#toplevel_page_pagesathi-home, #toplevel_page_pagesathi-dashboard) .wp-menu-image > svg {
+    visibility: hidden;
+}
+
+#wpadminbar #wp-admin-bar-pagesathi_edit_page > .ab-item::before {
+    content: "";
+    inline-size: 20px;
+    block-size: 20px;
+    inset-block-start: 6px;
+    padding: 0;
+    background: center / contain no-repeat;
+    background-image: url("../images/pagesathi-monogram.svg") !important;
+}
+
+.pagesathi-brand-icon::before {
+    content: "";
+    display: inline-block;
+    inline-size: 1em;
+    block-size: 1em;
+    vertical-align: -0.1em;
+    background: url("../images/pagesathi-monogram.svg") center / contain no-repeat;
+}
+
+#pagesathi-editor-wrapper-v2 button > svg[viewBox="0 0 32 32"]:has(> title):has(> g > circle[r="16"]) {
+    background: url("../images/pagesathi-monogram.svg") center / contain no-repeat;
+}
+
+#pagesathi-editor-wrapper-v2 button > svg[viewBox="0 0 32 32"]:has(> title):has(> g > circle[r="16"]) > g {
+    visibility: hidden;
+}
+
+#e-app .eps-app__header .eps-app__logo {
+    background: url("../images/pagesathi-monogram.svg") center / contain no-repeat;
+    border-radius: 0;
+}
+
+#e-app .eps-app__header .eps-app__logo::before {
+    content: none;
+}
+
+.pagesathi-editor-loader {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    padding: 1.5rem;
+    color: var(--e-a-color-txt-default, #17241e);
+    background: var(--e-a-bg-default, #faf9f5);
+    background: color-mix(in srgb, var(--e-a-bg-default, #faf9f5) 96%, #e4efe6);
+}
+
+.pagesathi-editor-loader__name {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.pagesathi-editor-loader__status {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.pagesathi-editor-loader__spinner {
+    width: .875rem;
+    height: .875rem;
+    box-sizing: border-box;
+    border: 2px solid #b8d1c4;
+    border-top-color: #16826b;
+    border-radius: 50%;
+    animation: pagesathi-editor-spin .85s linear infinite;
+}
+
+.pagesathi-templates-modal__header__logo__icon-wrapper > img {
+    display: block;
+}
+
+.pagesathi-loader-wrapper.pagesathi-library-loader {
+    width: max-content;
+    max-width: 100%;
+    gap: .875rem;
+}
+
+@keyframes pagesathi-editor-spin {
+    to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pagesathi-editor-loader__spinner {
+        animation: none;
+    }
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) {
+    width: min(100% - 2rem, 32rem);
+    max-width: 32rem;
+    max-height: calc(100% - 2rem);
+    margin: 1rem;
+    border-radius: 1rem;
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) .MuiDialogTitle-root {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) .MuiDialogTitle-root::before {
+    content: "";
+    flex: 0 0 1.5rem;
+    height: 1.5rem;
+    background: url("../images/pagesathi-monogram.svg") center / contain no-repeat;
+}
+
+.pagesathi-class-intro {
+    display: grid;
+    gap: .875rem;
+    padding: .5rem 1.5rem 1rem;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.pagesathi-class-intro p {
+    margin: 0;
+}
+
+.pagesathi-class-intro__examples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    padding: .625rem;
+    border-radius: .75rem;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.pagesathi-class-intro__example {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .5rem;
+    min-width: 0;
+}
+
+.pagesathi-class-intro__swatch {
+    flex: 0 0 .875rem;
+    height: .875rem;
+    border-radius: .25rem;
+    background: #16826b;
+}
+
+.pagesathi-class-intro__example code {
+    background: transparent;
+    color: inherit;
+    overflow-wrap: anywhere;
+    padding: 0;
+    font-size: .8125rem;
+}
+
+.pagesathi-class-intro__hint {
+    padding-inline-start: .625rem;
+    border-inline-start: 2px solid #16826b;
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) > .MuiDialogActions-root {
+    gap: .75rem;
+    flex-wrap: wrap;
+    padding: .75rem 1.5rem 1.125rem;
+    border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) > .MuiDialogActions-root .MuiButton-contained {
+    min-width: 6rem;
+    background: #064b35;
+    color: #fff;
+}
+
+.MuiDialog-paper:has(> .pagesathi-class-intro) > .MuiDialogActions-root .MuiButton-contained:hover {
+    background: #096549;
+}
+
+@media (max-width: 400px) {
+    .pagesathi-class-intro__examples {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Keep failed Elements controls blocked while providing keyboard-accessible recovery. */
+#pagesathi-panel-state-loading.ps-elements-load-failed { background: var(--e-a-bg-default, #fff); padding: 20px; }
+#pagesathi-panel-state-loading.ps-elements-load-failed > .eicon-loading { display: none; }
+.ps-elements-load-error { width: 100%; padding: 20px 16px; border: 1px solid var(--e-a-border-color, #ddd); border-radius: 8px; color: var(--e-a-color-txt, #292522); text-align: center; }
+.ps-elements-load-error strong { display: block; font-size: 14px; line-height: 1.5; }
+.ps-elements-load-error p { margin: 10px 0 16px; font-size: 12px; line-height: 1.6; }
+.ps-elements-load-retry { border: 0; border-radius: 6px; padding: 10px 16px; background: #E66A2C; color: #26170e; font: inherit; cursor: pointer; }
+.ps-elements-load-retry:hover { background: #cf5822; }
+.ps-elements-load-retry:focus-visible { outline: 2px solid #E66A2C; outline-offset: 3px; }
+.ps-elements-load-retry:disabled { opacity: .6; cursor: wait; }
+
+/* Keep the document controls and canvas usable when the editor itself is narrow. */
+@media (max-width: 799px) {
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div {
+        min-width: 100%;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(2) {
+        min-width: 0;
+        justify-content: flex-start;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: thin;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(2) > * {
+        flex-shrink: 0;
+    }
+    body.pagesathi-device-desktop #pagesathi-preview-responsive-wrapper {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+@media (max-width: 640px) {
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(2) {
+        grid-area: 2 / 1 / 3 / 3;
+        border-top: 1px solid #444;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(3) {
+        grid-area: 1 / 2;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiButtonGroup-root .MuiButtonGroup-grouped:first-child {
+        min-width: 0;
+        padding-inline: 10px;
+    }
+    body #pagesathi-editor-wrapper {
+        display: flex;
+        flex-direction: column-reverse;
+        height: calc(100vh - 96px);
+        height: calc(100dvh - 96px);
+    }
+    #pagesathi-editor-wrapper #pagesathi-panel {
+        width: 100% !important;
+        margin-inline-start: 0;
+        flex: 0 0 44%;
+        min-height: 0;
+        height: auto;
+        border-block-start: 1px solid var(--e-a-border-color, #ccc);
+    }
+    .pagesathi-editor-preview #pagesathi-editor-wrapper #pagesathi-panel {
+        flex-basis: 0;
+        height: 0;
+        border: 0;
+    }
+    #pagesathi-editor-wrapper #pagesathi-panel > .ui-resizable-handle {
+        display: none;
+    }
+    #pagesathi-editor-wrapper #pagesathi-mode-switcher {
+        inset-block-start: 0;
+        inset-inline-start: 50%;
+        transform: translate(-50%, -100%);
+        --e-a-mode-switcher-width: 52px;
+        --e-a-mode-switcher-height: 32px;
+        border-radius: 8px 8px 0 0;
+        box-shadow: 0 -2px 6px #0002;
+    }
+    #pagesathi-editor-wrapper #pagesathi-mode-switcher-preview i {
+        align-items: center;
+        scale: 1;
+    }
+    #pagesathi-mode-switcher-preview i::before {
+        rotate: -90deg;
+    }
+    .pagesathi-editor-preview #pagesathi-mode-switcher-preview i::before {
+        rotate: 90deg;
+    }
+    #pagesathi-editor-wrapper #pagesathi-preview {
+        width: 100%;
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: auto;
+    }
+    #pagesathi-editor-wrapper #pagesathi-preview-responsive-wrapper {
+        max-width: 100%;
+        margin: 0;
+    }
+}
+
+@media (max-width: 389px) {
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(2) .MuiTab-root {
+        min-width: 44px;
+        padding-inline: 8px;
+    }
+    #pagesathi-editor-wrapper-v2 .MuiToolbar-root > div > :nth-child(2) .MuiStack-root {
+        padding-inline: 0;
+        gap: 4px;
+    }
+}

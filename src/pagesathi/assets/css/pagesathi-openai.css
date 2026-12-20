@@ -1,0 +1,32 @@
+.pagesathi-editor-active .pagesathi-add-section .pagesathi-openai-trigger {
+    background: #e66a2c;
+    color: #151110;
+}
+
+.pagesathi-openai-dialog {
+    width: min(92vw, 520px);
+    max-height: 86vh;
+    padding: 22px;
+    overflow: auto;
+    border: 1px solid #d7dfe8;
+    border-radius: 12px;
+    color: #182539;
+    background: #fff;
+    font: 14px/1.5 system-ui, sans-serif;
+}
+
+.pagesathi-openai-dialog::backdrop { background: #17233385; }
+.pagesathi-openai-dialog form { display: grid; gap: 12px; }
+.pagesathi-openai-dialog h2 { margin: 0; font-size: 20px; }
+.pagesathi-openai-dialog textarea { min-height: 100px; padding: 8px; resize: vertical; font: inherit; }
+.pagesathi-openai-dialog__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pagesathi-openai-dialog__actions button {
+    padding: 7px 11px;
+    border: 1px solid #a63f17;
+    border-radius: 5px;
+    background: #fff1e9;
+    color: #56210d;
+    cursor: pointer;
+}
+.pagesathi-openai-dialog__actions button:disabled { opacity: .5; cursor: default; }
+.pagesathi-openai-dialog__preview { padding: 10px; border: 1px solid #d7dfe8; border-radius: 6px; white-space: pre-wrap; }

@@ -1,0 +1,56 @@
+/* Only new unified roots: legacy documents retain their existing CSS cascade. */
+.pagesathi .ps-heading-base { color: var(--pagesathi-global-color-primary, var(--e-global-color-primary, #E66A2C)); }
+.pagesathi .ps-button-base { color: #fff; font-size: 15px; }
+.pagesathi :where([data-e-type="ps-heading"], [data-e-type="ps-button"], [data-e-type="ps-image"], [data-e-type="ps-container"]) > .pagesathi-element {
+    max-width: 100%;
+}
+.pagesathi :is([data-e-type="ps-heading"], [data-e-type="ps-button"]):where([data-ps-inherit-color]) > :where([data-widget_type]) :is(.pagesathi-heading-title, .pagesathi-button),
+.pagesathi [data-e-type="ps-heading"]:where([data-ps-inherit-color]) > .pagesathi-heading-title {
+    color: inherit;
+}
+.pagesathi :is([data-e-type="ps-heading"], [data-e-type="ps-button"]):where([data-ps-inherit-typography]) > :where([data-widget_type]) :is(.pagesathi-heading-title, .pagesathi-button),
+.pagesathi [data-e-type="ps-heading"]:where([data-ps-inherit-typography]) > .pagesathi-heading-title {
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+}
+.ps-unified-content-editor { min-width: 0; width: 100%; }
+.ps-unified-content-editor > .pagesathi-panel-navigation,
+.ps-unified-content-editor .ps-inspector-navigation,
+.ps-unified-content-editor .ps-inspector-context { display: none; }
+/* Scoped equivalents of native ID-based spacing; no legacy cards are hidden. */
+.ps-unified-native-controls { padding-block-start: 15px; }
+.ps-unified-native-controls .pagesathi-control-type-section:first-child .pagesathi-panel-heading { border-block-start: 0; }
+.ps-unified-content-label { margin-block: 10px 4px; font-weight: 600; }
+.ps-unified-content-status { margin: 10px; }
+/* Editor-only empty state. Public empty maps retain their native empty output. */
+.pagesathi-element-edit-mode.ps-unified-map-empty {
+    min-height: 80px;
+    outline: 1px dashed #cbd2d9;
+}
+.pagesathi-element-edit-mode.ps-unified-map-empty::after {
+    content: "Map · Add a location";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #6b7280;
+    font: 12px/1.4 Arial, sans-serif;
+    pointer-events: none;
+}
+/* A removed icon or video source keeps its new editor root selectable. */
+.pagesathi-element-edit-mode.ps-unified-content-empty {
+    min-height: 80px;
+    outline: 1px dashed #cbd2d9;
+}
+.pagesathi-element-edit-mode.ps-unified-content-empty::after {
+    content: attr(data-ps-empty-label);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #6b7280;
+    font: 12px/1.4 Arial, sans-serif;
+    pointer-events: none;
+}

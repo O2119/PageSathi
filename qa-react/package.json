@@ -1,0 +1,1 @@
+{"name":"pagesathi-free-react-check","private":true,"version":"4.4.4","scripts":{"test":"node verify.cjs && node shell.cjs && node roots.cjs"},"dependencies":{"jsdom":"26.1.0","react":"19.3.1","react-dom":"19.3.1"}}
