@@ -66,6 +66,9 @@ function pagesathi_admin_route_keys($screen) {
 }
 
 function pagesathi_branded_admin_url($url, $nested = false) {
+    if (defined('ELEMENTOR_VERSION')) {
+        return $url;
+    }
     if (!is_string($url) || strpos($url, '?') === false) {
         return $url;
     }
@@ -142,6 +145,10 @@ function pagesathi_route_query() {
 }
 
 add_action('plugins_loaded', static function () {
+    // The upstream plugin owns its editor, admin routes and preview iframe.
+    if (defined('ELEMENTOR_VERSION')) {
+        return;
+    }
     $query = pagesathi_route_query();
     // Reject legacy editor and preview URLs.
     $legacy_component_path = preg_match('~(?:^|/)elementor_component(?:/|$)~', (string) wp_parse_url(isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '', PHP_URL_PATH)) === 1;
@@ -177,6 +184,10 @@ function pagesathi_legacy_url_not_found() {
 }
 
 add_action('plugins_loaded', static function () {
+    // The upstream plugin owns its editor, admin routes and preview iframe.
+    if (defined('ELEMENTOR_VERSION')) {
+        return;
+    }
     $query = pagesathi_route_query();
     if (!is_admin()) {
         return;
@@ -227,6 +238,9 @@ add_action('plugins_loaded', static function () {
 }, -100);
 
 function pagesathi_enqueue_admin_slug_links() {
+    if (defined('ELEMENTOR_VERSION')) {
+        return;
+    }
     $file = 'assets/js/pagesathi-admin-slugs.js';
     wp_enqueue_script('pagesathi-admin-slugs', plugins_url($file, PAGESATHI__FILE__), [], (string) filemtime(PAGESATHI_PATH . $file), true);
     // The static legacy-input contract lives with its only client consumer.

@@ -34,6 +34,13 @@ abstract class Background_Task_Manager extends BaseModule {
 
 	/** Never adopt a genuine upstream installation's queues or flags while it is active. */
 	public static function can_read_legacy_state() {
+		// Activation loads the plugin before WordPress updates active_plugins.
+		// Reserve its PHP namespace and state even during that first request.
+		if ( defined( 'ELEMENTOR_VERSION' ) || defined( 'ELEMENTOR_PRO_VERSION' )
+			|| is_file( WP_PLUGIN_DIR . '/elementor/elementor.php' )
+			|| is_file( WP_PLUGIN_DIR . '/elementor-pro/elementor-pro.php' ) ) {
+			return false;
+		}
 		$upstream = [ 'elementor/elementor.php', 'elementor-pro/elementor-pro.php' ];
 		$active = (array) get_option( 'active_plugins', [] );
 		if ( array_intersect( $upstream, $active ) ) {

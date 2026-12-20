@@ -255,7 +255,12 @@ class Menu_Data_Provider {
 	}
 
 	public function is_editor_one_admin_page(): bool {
-		return $this->is_pagesathi_editor_page() || $this->is_editor_one_post_edit_screen();
+		return ! $this->is_license_screen() && ( $this->is_pagesathi_editor_page() || $this->is_editor_one_post_edit_screen() );
+	}
+
+	private function is_license_screen(): bool {
+		$screen = get_current_screen();
+		return $screen && (bool) preg_match( '/_page_pagesathi-license$/D', $screen->id );
 	}
 
 	private function is_pagesathi_post_type( string $post_type ): bool {
