@@ -11,7 +11,7 @@ for n,p in actual.items():
  b=p.read_bytes()
  if hashlib.sha256(b).hexdigest()!=expected[n]:raise SystemExit(n)
  data[n]=b
-output=root/'pagesathi-4.5.3.zip'
+output=root/'pagesathi-4.5.4.zip'
 with zipfile.ZipFile(output,'w') as z:
  for n,b in sorted(data.items()):
   z.writestr(zipfile.ZipInfo(n,(2026,12,20,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)

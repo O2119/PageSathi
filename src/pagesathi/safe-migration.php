@@ -30,6 +30,9 @@ final class PageSathi_Migration {
 
 	// Mask only the builder flag on a switched page. Deactivation reveals the original.
 	public static function owner( $value, $id, $key ) {
+		if ( self::$original && self::$original === (int) $id ) {
+			return in_array( $key, self::KEYS, true ) ? '' : $value;
+		}
 		if ( '_elementor_edit_mode' === $key && metadata_exists( 'post', $id, self::BACKUP ) && 'builder' === self::read( $id, '_pagesathi_edit_mode' ) ) {
 			return '';
 		}
@@ -107,7 +110,7 @@ final class PageSathi_Migration {
 
 	public static function queue_base_style() {
 		$id = get_queried_object_id();
-		if ( is_singular( 'page' ) && ( metadata_exists( 'post', $id, self::LINK ) || metadata_exists( 'post', $id, self::BACKUP ) ) ) {
+		if ( ! self::$original && is_singular( 'page' ) && ( metadata_exists( 'post', $id, self::LINK ) || metadata_exists( 'post', $id, self::BACKUP ) ) ) {
 			// Let the theme's later global link rules keep their original precedence.
 			wp_enqueue_style( 'pagesathi-frontend' );
 		}
@@ -181,7 +184,7 @@ final class PageSathi_Migration {
 	}
 
 	public static function styles() {
-		if ( ! is_singular( 'page' ) ) {
+		if ( self::$original || ! is_singular( 'page' ) ) {
 			return;
 		}
 		$id = get_queried_object_id();
@@ -260,33 +263,245 @@ final class PageSathi_Migration {
 		return true;
 	}
 
-	private static function restore( $id, $backup, $partial = false ) {
-		if ( ! is_array( $backup ) || empty( $backup['state'] ) || ! defined( 'ELEMENTOR_VERSION' ) ) {
-			throw new RuntimeException( 'Restore stopped. Check for later edits and keep Elementor active.' );
+	const HISTORY = '_pagesathi_design_history';
+	private static $original = 0;
+
+	// Reveal the retained Elementor layout for this signed admin request only.
+	public static function original_preview() {
+		$id = absint( $_GET['ps_original'] ?? 0 );
+		if ( ! $id || is_admin() ) {
+			return;
 		}
-		$now = self::snapshot( $id );
-		$now['_elementor_edit_mode'] = get_post_meta( $id )['_elementor_edit_mode'] ?? [];
-		if ( $now !== $backup['state'] || ! isset( $backup['payload'] ) || ! is_array( $backup['payload'] ) || array_diff( self::KEYS, array_keys( $backup['payload'] ) ) ) {
-			throw new RuntimeException( 'Restore stopped. Check for later edits and keep Elementor active.' );
+		if ( ! defined( 'ELEMENTOR_VERSION' ) || ! self::allowed( $id ) || ! self::read( $id, self::BACKUP )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['ps_token'] ?? '' ) ), 'ps_original_' . $id ) ) {
+			wp_die( 'Preview expired or unavailable.', '', [ 'response' => 403 ] );
 		}
+		self::$original = $id;
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		add_action( 'template_redirect', static function () use ( $id ) {
+			nocache_headers();
+			header( 'Referrer-Policy: no-referrer' );
+			header( 'X-Robots-Tag: noindex' );
+			if ( ! is_page( $id ) ) {
+				wp_die( 'Preview unavailable.' );
+			}
+		}, 0 );
+	}
+
+	private static function original_state( $id ) {
+		$state = self::snapshot( $id );
+		$state['_elementor_edit_mode'] = get_post_meta( $id )['_elementor_edit_mode'] ?? [];
+		return $state;
+	}
+
+	private static function layout( $id ) {
+		$data = [];
 		foreach ( self::KEYS as $key ) {
-			if ( ( ! $partial || metadata_exists( 'post', $id, $key ) ) && [ $backup['payload'][ $key ] ] !== get_post_meta( $id, $key, false ) ) {
-				throw new RuntimeException( 'Restore stopped. Check for later edits and keep Elementor active.' );
+			$values = get_post_meta( $id, $key, false );
+			if ( count( $values ) > 1 ) {
+				throw new RuntimeException( 'Duplicate design fields. Review the page manually.' );
+			}
+			if ( $values ) {
+				$data[ $key ] = $values[0];
 			}
 		}
-		foreach ( array_reverse( self::KEYS ) as $key ) {
-			delete_post_meta( $id, $key, wp_slash( $backup['payload'][ $key ] ) );
-			if ( metadata_exists( 'post', $id, $key ) ) {
-				throw new RuntimeException( 'Restore stopped. Check for later edits and keep Elementor active.' );
+		return $data;
+	}
+
+	private static function save_design( $id, $state, $data, $edited ) {
+		$item = [
+			'id' => wp_generate_uuid4(), 'time' => time(), 'user' => get_current_user_id(),
+			'edited' => $edited, 'state' => $state, 'payload' => $data,
+		];
+		$item['digest'] = self::fingerprint( [ $id, $item ] );
+		$mid = add_post_meta( $id, self::HISTORY, wp_slash( $item ) );
+		$stored = $mid ? get_metadata_by_mid( 'post', $mid ) : false;
+		if ( ! $stored || $stored->meta_value !== $item ) {
+			throw new RuntimeException( 'Backup verification failed. Restore cancelled.' );
+		}
+	}
+
+	private static function saved( $id, $version ) {
+		foreach ( get_post_meta( $id, self::HISTORY, false ) as $item ) {
+			if ( $version === ( $item['id'] ?? '' ) ) {
+				$digest = $item['digest'] ?? '';
+				unset( $item['digest'] );
+				if ( self::fingerprint( [ $id, $item ] ) === $digest && ! array_diff( array_keys( $item['payload'] ), self::KEYS ) ) {
+					return $item;
+				}
 			}
 		}
-		delete_post_meta( $id, self::BACKUP );
+		throw new RuntimeException( 'Backup missing or damaged.' );
+	}
+
+	private static function return_design( $id, $version ) {
+		$item = self::saved( $id, $version );
+		if ( ! defined( 'ELEMENTOR_VERSION' ) || metadata_exists( 'post', $id, self::BACKUP )
+			|| self::layout( $id ) || self::snapshot( $id ) !== $item['state'] ) {
+			throw new RuntimeException( 'Page changed since restore. Keep Elementor active and review manually.' );
+		}
+		$backup = [ 'state' => $item['state'], 'payload' => $item['payload'] ];
+		if ( ! self::write( $id, [ self::BACKUP => $backup ] ) ) {
+			throw new RuntimeException( 'Could not protect the Elementor layout.' );
+		}
+		if ( ! self::write( $id, $backup['payload'] ) ) {
+			self::restore( $id, $backup, true );
+			throw new RuntimeException( 'Could not return to PageSathi. Saved design retained.' );
+		}
+		self::clear_styles( $id );
+		update_post_meta( $id, '_pagesathi_migrated_at', time() );
+	}
+
+	private static function recovery_url( $id ) {
+		return add_query_arg( [ 'page'=>self::SLUG, 'recovery'=>$id ], admin_url( 'admin.php' ) );
+	}
+
+	private static function recovery_form( $id, $version, $label ) {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="pagesathi_recover">
+			<input type="hidden" name="source" value="<?php echo absint( $id ); ?>">
+			<input type="hidden" name="version" value="<?php echo esc_attr( $version ); ?>">
+			<?php wp_nonce_field( 'ps_recover_' . $id . '_' . $version . '_' . self::revision( $id ) ); ?>
+			<p><label><input type="checkbox" required name="confirmed" value="yes"> I want to change the live design of this page.</label></p>
+			<button class="button button-primary"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	public static function recover() {
+		$id = absint( $_POST['source'] ?? 0 );
+		$version = sanitize_key( wp_unslash( $_POST['version'] ?? '' ) );
+		if ( ! self::allowed( $id ) || 'yes' !== ( $_POST['confirmed'] ?? '' ) || ! $version ) {
+			self::stop();
+		}
+		$revision = self::revision( $id );
+		check_admin_referer( 'ps_recover_' . $id . '_' . $version . '_' . $revision );
+		$op = 'original' === $version ? 'recover' : 'return';
+		$result = self::run( $id, $op, 0, true, $revision, $version );
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ), '', [ 'response' => 409, 'back_link'=>true ] );
+		}
+		wp_safe_redirect( self::recovery_url( $id ) );
+		exit;
+	}
+
+
+	private static function recovery_screen( $id ) {
+		if ( ! self::allowed( $id ) ) {
+			self::stop();
+		}
+		$backup = self::read( $id, self::BACKUP );
+		$history = array_reverse( get_post_meta( $id, self::HISTORY, false ) );
+		$state = self::original_state( $id );
+		$active = defined( 'ELEMENTOR_VERSION' );
+		?>
+		<div class="wrap" style="max-width:1100px">
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ); ?>">&larr; Migration Manager</a>
+		<h1><?php echo esc_html( get_the_title( $id ) ); ?></h1>
+		<p>Live design <strong><?php echo $backup ? 'PageSathi' : 'Elementor'; ?></strong> &middot; <a href="<?php echo esc_url( get_permalink( $id ) ); ?>" target="_blank" rel="noopener">View live page ↗</a></p>
+		<?php if ( ! $active ) : ?><p>Activate Elementor to preview or switch designs.</p><?php endif; ?>
+		<?php if ( $backup && $active ) :
+			$url = add_query_arg( [ 'ps_original'=>$id, 'ps_token'=>wp_create_nonce( 'ps_original_' . $id ) ], get_permalink( $id ) );
+			?>
+			<div style="padding:20px;background:white;border-radius:12px">
+			<h2>Review the Elementor design</h2>
+			<p>Your live page stays on PageSathi until you confirm. The URL stays the same.</p>
+			<iframe title="Elementor preview" sandbox="allow-scripts allow-same-origin" style="width:100%;height:50vh;border:1px solid #ccd9eb" src="<?php echo esc_url( $url ); ?>"></iframe>
+			<?php try {
+				$data = self::layout( $id );
+				self::check_original( $state, $backup, $data );
+				if ( $state !== $backup['state'] || $data !== $backup['payload'] ) {
+					echo '<p class="notice notice-warning inline" style="padding:12px">Edits detected. Your PageSathi design will be saved separately. These edits will not appear in Elementor. Shared page title and content stay as they are.</p>';
+				}
+				echo '<p>We save your PageSathi design first. You can return from Backup history until you edit this page in Elementor.</p>';
+				self::recovery_form( $id, 'original', 'Save backup and restore Elementor' );
+			} catch ( RuntimeException $e ) {
+				echo '<p>' . esc_html( $e->getMessage() ) . '</p>';
+			} ?>
+			</div>
+		<?php endif; ?>
+		<h2>Backup history</h2>
+		<?php if ( ! $history ) : ?><p>Your first PageSathi backup will appear here after restore.</p><?php endif; ?>
+		<?php foreach ( $history as $item ) :
+			if ( empty( $item['id'] ) || empty( $item['time'] ) ) {
+				continue;
+			}
+			?>
+			<div style="padding:16px;background:white;border-radius:10px;margin-bottom:12px">
+			<strong><?php echo esc_html( wp_date( 'M j, Y H:i:s', $item['time'] ) . ' · PageSathi ' . ( empty( $item['edited'] ) ? 'design' : 'with edits' ) . ' · ' . substr( $item['id'], 0, 8 ) ); ?></strong>
+			<?php if ( $backup ) : ?>
+				<p>Restore Elementor first to save the current version before choosing another.</p>
+			<?php elseif ( $active && $state === ( $item['state'] ?? null ) ) :
+				self::recovery_form( $id, $item['id'], 'Return to this PageSathi design' );
+			elseif ( $active ) : ?>
+				<p>This page has changed. Automatic return is blocked to protect newer edits.</p>
+			<?php endif; ?>
+			</div>
+		<?php endforeach; ?>
+		</div>
+		<?php
+	}
+
+	private static function check_original( $now, $backup, $data ) {
+		$original = $backup['state'] ?? [];
+		foreach ( [ 'modified', 'content', 'title' ] as $field ) {
+			unset( $original[ $field ], $now[ $field ] );
+		}
+		if ( $now !== $original || 'builder' !== ( $data['_pagesathi_edit_mode'] ?? '' )
+			|| ! is_string( $data['_pagesathi_data'] ?? null ) || ! is_array( json_decode( $data['_pagesathi_data'], true ) ) ) {
+			throw new RuntimeException( 'Design data, template or original Elementor settings changed. Review manually before restoring.' );
+		}
+	}
+
+	private static function restore( $id, $backup, $partial = false, $accept_edits = false ) {
+		if ( empty( $backup['state'] ) || ! is_array( $backup['payload'] ?? null ) || ! defined( 'ELEMENTOR_VERSION' ) ) {
+			throw new RuntimeException( 'Check the backup and keep Elementor active.' );
+		}
+		$now = self::original_state( $id );
+		$data = self::layout( $id );
+		$edited = $now !== $backup['state'] || $data !== $backup['payload'];
+		if ( $partial ) {
+			foreach ( $data as $key => $value ) {
+				if ( ! array_key_exists( $key, $backup['payload'] ) || $value !== $backup['payload'][ $key ] ) {
+					throw new RuntimeException( 'Unexpected changes. Check the saved backup.' );
+				}
+			}
+		} else {
+			self::check_original( $now, $backup, $data );
+			if ( $edited && ! $accept_edits ) {
+				throw new RuntimeException( 'Edits detected. Use Preview and restore to save a separate backup.' );
+			}
+			self::save_design( $id, $now, $data, $edited );
+		}
+		if ( self::original_state( $id ) !== $now || self::layout( $id ) !== $data || self::read( $id, self::BACKUP ) !== $backup ) {
+			throw new RuntimeException( 'Page changed. Review again.' );
+		}
+		$removed = [];
+		try {
+			foreach ( array_reverse( $data, true ) as $key => $value ) {
+				if ( ! delete_post_meta( $id, $key, wp_slash( $value ) ) ) {
+					throw new RuntimeException( 'Could not clear the design. Check Backup history.' );
+				}
+				$removed[ $key ] = $value;
+			}
+			if ( self::layout( $id ) || ! delete_post_meta( $id, self::BACKUP, wp_slash( $backup ) ) ) {
+				throw new RuntimeException( 'Restore interrupted. Check Backup history.' );
+			}
+		} catch ( Throwable $e ) {
+			foreach ( $removed as $key => $value ) {
+				add_post_meta( $id, $key, wp_slash( $value ), true );
+			}
+			throw $e;
+		}
 		self::clear_styles( $id );
 	}
 
 
 	// Both dashboard paths share the same page-level checks and backup.
-	private static function process( $id, $op, $draft = 0, $reviewed = false, $expected = '' ) {
+	private static function process( $id, $op, $draft = 0, $reviewed = false, $expected = '', $version = '' ) {
 		if ( ! self::allowed( $id ) || metadata_exists( 'post', $id, self::LINK ) ) {
 			throw new RuntimeException( 'Permission denied or page no longer published.' );
 		}
@@ -302,8 +517,12 @@ final class PageSathi_Migration {
 			if ( $expected && $expected !== self::revision( $id ) ) {
 				throw new RuntimeException( 'Page changed since selection. Review again.' );
 			}
-			if ( 'rollback' === $op ) {
-				self::restore( $id, self::read( $id, self::BACKUP ) );
+			if ( 'return' === $op && $reviewed && $expected ) {
+				self::return_design( $id, $version );
+				return 0;
+			}
+			if ( 'rollback' === $op || ( 'recover' === $op && $reviewed && $expected ) ) {
+				self::restore( $id, self::read( $id, self::BACKUP ), false, 'recover' === $op );
 				if ( metadata_exists( 'post', $id, self::BACKUP ) ) {
 					throw new RuntimeException( 'Backup could not be cleared.' );
 				}
@@ -357,7 +576,7 @@ final class PageSathi_Migration {
 	}
 
 	private static function revision( $id ) {
-		return self::fingerprint( [ self::snapshot( $id ), self::read( $id, self::BACKUP ), self::read( $id, '_pagesathi_migrated_at' ) ] );
+		return self::fingerprint( [ self::original_state( $id ), array_intersect_key( get_post_meta( $id ), array_flip( self::KEYS ) ), self::read( $id, self::BACKUP ), self::read( $id, '_pagesathi_migrated_at' ) ] );
 	}
 
 	private static function acquire( $key ) {
@@ -375,10 +594,10 @@ final class PageSathi_Migration {
 		update_post_meta( $id, '_pagesathi_migration_log', wp_slash( array_slice( $log, 0, 20 ) ) );
 	}
 
-	private static function run( $id, $op, $draft, $reviewed, $expected = '' ) {
-		$messages = [ 'preview' => 'Preview ready', 'apply' => 'Migrated', 'rollback' => 'Restored to Elementor', 'check' => 'Compatible' ];
+	private static function run( $id, $op, $draft, $reviewed, $expected = '', $version = '' ) {
+		$messages = [ 'preview' => 'Preview ready', 'apply' => 'Migrated', 'return'=>'Returned to PageSathi', 'recover'=>'Saved design and restored Elementor', 'rollback' => 'Restored to Elementor', 'check' => 'Compatible' ];
 		try {
-			$value = self::process( $id, $op, $draft, $reviewed, $expected );
+			$value = self::process( $id, $op, $draft, $reviewed, $expected, $version );
 			if ( 'check' === $op ) {
 				$messages['check'] .= ' · ' . $value . ' widgets';
 			}
@@ -525,6 +744,10 @@ final class PageSathi_Migration {
 		if ( ! self::permitted() ) {
 			wp_die( esc_html__( 'Migration requires permission to publish pages and edit unfiltered HTML.', 'pagesathi' ) );
 		}
+		if ( ! empty( $_GET['recovery'] ) ) {
+			self::recovery_screen( absint( $_GET['recovery'] ) );
+			return;
+		}
 		$job = get_option( self::JOB . get_current_user_id() );
 		$busy = $job && $job['done'] < count( $job['items'] );
 		$number = max( 1, absint( $_GET['paged'] ?? 1 ) );
@@ -639,10 +862,14 @@ final class PageSathi_Migration {
 			<td class="mm-links"><a class="mm-original" target="_blank" rel="noopener" href="<?php echo esc_url( get_permalink( $id ) ); ?>">View page</a>
 			<?php if ( $migrated ) : ?>
 				<a href="<?php echo esc_url( admin_url( "post.php?post=$id&action=pagesathi" ) ); ?>">Edit with PageSathi</a>
-				<button type="button" class="button-link mm-restore">Restore Elementor</button>
+				<a class="button" href="<?php echo esc_url( self::recovery_url( $id ) ); ?>">Preview and restore</a>
+				<button type="button" class="button-link mm-restore">Quick restore</button>
 			<?php elseif ( $draft ) : ?>
 				<a class="mm-preview" href="<?php echo esc_url( get_preview_post_link( $draft ) ); ?>" target="_blank" rel="noopener">Preview draft</a>
 				<button type="button" class="button mm-open">Compare designs</button>
+			<?php endif; ?>
+			<?php if ( metadata_exists( 'post', $id, self::HISTORY ) ) : ?>
+				<a href="<?php echo esc_url( self::recovery_url( $id ) ); ?>"><?php echo $migrated ? 'Backup history' : 'Backup history · Return to PageSathi'; ?></a>
 			<?php endif; ?>
 			<?php if ( ! empty( $latest ) ) : ?>
 			<details><summary>Migration history</summary>
@@ -686,10 +913,10 @@ final class PageSathi_Migration {
 			const modes={
 				choose:['Which pages do you want to move?','Select up to 50 published Elementor pages. We check compatibility automatically. Creating previews does not change your live site.','Create previews'],
 				review:['Compare the two designs','Open Compare designs for each page. Select only the previews you like. Nothing changes on your site yet.','Continue to confirmation'],
-				finish:['Ready to switch these pages?','Only the pages below will switch to PageSathi. Their URLs stay the same. A backup is saved for each page. Restore before making new edits.','Switch to PageSathi'],
+				finish:['Ready to switch these pages?','Only the pages below will switch to PageSathi. Their URLs stay the same. Each page keeps its Elementor design. Use Preview and restore to switch back.','Switch to PageSathi'],
 				done:['These pages already use PageSathi','You’re done. Choose Edit with PageSathi to make changes. No need to import these pages again.',''],
 				issues:['These pages need attention','Check the reason shown for each page. Fix unsupported widgets in Elementor, then check again. A failed restore leaves your changes intact.','Check again'],
-				undo:['Restore the original Elementor design','This switches the selected pages back to Elementor. Keep Elementor active. Pages edited after migration will be skipped.','Restore selected pages']
+				undo:['Restore the original Elementor design','This switches the selected pages back to Elementor. Keep Elementor active. Each design is backed up first. Edited pages are skipped. Use Preview and restore for edited pages.','Restore selected pages']
 			};
 			let mode, current;
 			const state=(r,m)=>m==='issues'?r.dataset.state==='failed'||r.dataset.error==='1':
@@ -893,8 +1120,8 @@ final class PageSathi_Migration {
 			<?php if ( $id && self::allowed( $id ) ) : ?>
 				<h3><?php echo esc_html( get_the_title( $id ) ); ?></h3>
 				<?php if ( metadata_exists( 'post', $id, self::BACKUP ) ) : ?>
-					<p><?php esc_html_e( 'PageSathi backup saved. Restore before making further edits. Elementor must remain active. Later changes are protected from automatic overwrite.', 'pagesathi' ); ?></p>
-					<?php self::button( 'rollback', $id, 0, __( 'Restore Elementor design', 'pagesathi' ) ); ?>
+					<p><?php esc_html_e( 'PageSathi backup saved. Review your design before restoring. Elementor must remain active. Later changes are protected from automatic overwrite.', 'pagesathi' ); ?></p>
+					<a class="button" href="<?php echo esc_url( self::recovery_url( $id ) ); ?>">Preview and restore Elementor</a>
 				<?php else : ?>
 					<?php list( $count, $issues ) = self::report( $id ); ?>
 					<p><?php esc_html_e( 'Widgets checked', 'pagesathi' ); ?> &middot; <?php echo absint( $count ); ?></p>
@@ -930,6 +1157,8 @@ unset( $pagesathi_prefix, $pagesathi_form_action );
 add_action( 'wp_enqueue_scripts', [ 'PageSathi_Migration', 'queue_base_style' ], 8 );
 add_action( 'wp_enqueue_scripts', [ 'PageSathi_Migration', 'styles' ], 100 );
 add_filter( 'get_post_metadata', [ 'PageSathi_Migration', 'owner' ], 10, 3 );
+add_action( 'init', [ 'PageSathi_Migration', 'original_preview' ], 1 );
+add_action( 'admin_post_pagesathi_recover', [ 'PageSathi_Migration', 'recover' ] );
 add_action( 'admin_post_pagesathi_switch', [ 'PageSathi_Migration', 'handle' ] );
 
 add_action( 'admin_menu', [ 'PageSathi_Migration', 'menu' ], 999 );

@@ -71,5 +71,36 @@ verify_bulk(count($errors)===1 && get_post_meta($b,'_pagesathi_data',true)==='Ed
 verify_bulk(get_post_meta($a,'_elementor_edit_mode',true)==='builder' && !metadata_exists('post',$a,M::BACKUP),'safe page restored');
 verify_bulk(!finish_batch(batch('preview',[$a,$c]))&&!finish_batch(batch('apply',[$a,$c]))&&!finish_batch(batch('rollback',[$a,$c])),'two-page rollback');
 verify_bulk(!get_post_meta($bad,'_pagesathi_edit_mode',true),'incompatible page unchanged');
+verify_bulk(count(get_post_meta($a,M::HISTORY,false))===2,'two independent backups');
+function recovery_html($id){
+ $_GET['recovery']=$id;
+ try{return manager_html();}finally{unset($_GET['recovery']);}
+}
+function recovery_request($id,$html,$confirmed=true){
+ preg_match('~name="version" value="([^"]+)"~',$html,$v);
+ preg_match('~name="_wpnonce" value="([^"]+)"~',$html,$n);
+ if(empty($v[1])||empty($n[1]))throw new Exception('missing recovery form');
+ $_REQUEST=$_POST=['source'=>$id,'version'=>$v[1],'_wpnonce'=>$n[1],'confirmed'=>$confirmed?'yes':'no'];
+ try{M::recover();}catch(BatchRejected $e){return false;}catch(BatchRedirect $e){return true;}
+}
+$original=get_post_meta($b,'_elementor_data',true);
+$edit=str_replace('Sample 1','PageSathi changed',$original);
+update_post_meta($b,'_pagesathi_data',wp_slash($edit));
+$html=recovery_html($b);
+verify_bulk(str_contains($html,'Edits detected')&&str_contains($html,'ps_original='),'warning and original preview');
+verify_bulk(!recovery_request($b,$html,false),'explicit confirmation required');
+update_post_meta($b,'_pagesathi_page_settings',['hide_title'=>'yes']);
+verify_bulk(!recovery_request($b,$html),'stale recovery ticket rejected');
+$deny=function($value,$id,$key){return $key===M::HISTORY?false:$value;};
+add_filter('add_post_metadata',$deny,10,3);
+verify_bulk(!recovery_request($b,recovery_html($b))&&get_post_meta($b,'_pagesathi_data',true)===$edit,'backup failure stops restore');
+remove_filter('add_post_metadata',$deny,10);
+verify_bulk(recovery_request($b,recovery_html($b))&&get_post_meta($b,'_elementor_data',true)===$original&&!metadata_exists('post',$b,M::BACKUP),'restore edited layout with verified backup');
+verify_bulk(recovery_request($b,recovery_html($b))&&get_post_meta($b,'_pagesathi_data',true)===$edit&&get_post_meta($b,'_pagesathi_page_settings',true)===['hide_title'=>'yes'],'return exact PageSathi edits');
+verify_bulk(recovery_request($b,recovery_html($b)),'second restore');
+$html=recovery_html($b);
+update_post_meta($b,'_elementor_page_settings',['hide_title'=>'yes']);
+verify_bulk(!recovery_request($b,$html)&&str_contains(recovery_html($b),'Automatic return is blocked')&&!metadata_exists('post',$b,M::BACKUP),'later Elementor changes protected');
+
 wp_set_current_user(0);
 verify_bulk(!M::allowed($a),'guest blocked');
