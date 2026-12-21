@@ -68,7 +68,8 @@ abstract class Settings_Page {
 	 * @return string Settings page URL.
 	 */
 	final public static function get_url() {
-		return admin_url( 'admin.php?page=' . static::PAGE_ID );
+		$slug = static::PAGE_ID === Settings::PAGE_ID ? 'pagesathi-settings' : static::PAGE_ID;
+		return admin_url( 'admin.php?page=' . $slug );
 	}
 
 	/**
@@ -85,7 +86,7 @@ abstract class Settings_Page {
 	 * @return string Settings tab URL.
 	 */
 	final public static function get_settings_tab_url( $tab_id ): string {
-		return admin_url( "admin.php?page=pagesathi-settings#tab-$tab_id" );
+		return admin_url( 'admin.php?page=pagesathi-settings#tab-' . sanitize_key( $tab_id ) );
 	}
 
 	/**
@@ -250,8 +251,13 @@ abstract class Settings_Page {
 		$tabs = $this->get_tabs();
 
 		foreach ( $tabs as $tab_id => $tab ) {
-
+			if ( static::PAGE_ID === Settings::PAGE_ID && ! $this->should_render_tab( $tab ) ) {
+				continue;
+			}
 			foreach ( $tab['sections'] as $section_id => $section ) {
+				if ( static::PAGE_ID === Settings::PAGE_ID && ! $this->should_render_section( $section ) ) {
+					continue;
+				}
 				$full_section_id = 'pagesathi_' . $section_id . '_section';
 
 				$label = isset( $section['label'] ) ? $section['label'] : '';
@@ -275,7 +281,7 @@ abstract class Settings_Page {
 
 					$field_classes = [ $full_field_id ];
 
-					if ( ! empty( $field['class'] ) ) {
+					if ( ! empty( $field['field_args']['class'] ) && is_string( $field['field_args']['class'] ) ) {
 						$field_classes[] = $field['field_args']['class'];
 					}
 
@@ -300,6 +306,17 @@ abstract class Settings_Page {
 						$setting_args = $field['setting_args'];
 					}
 
+					if ( static::PAGE_ID === Settings::PAGE_ID && empty( $setting_args ) && in_array( $tab_id, [ 'advanced', 'performance' ], true )
+						&& 'select' === ( $field['field_args']['type'] ?? '' ) && ! empty( $field['field_args']['options'] ) ) {
+						$options = $field['field_args']['options'];
+						$setting_args['sanitize_callback'] = static function ( $value ) use ( $full_field_id, $options ) {
+							if ( is_string( $value ) && array_key_exists( $value, $options ) ) {
+								return $value;
+							}
+							add_settings_error( $full_field_id, 'invalid_choice', __( 'An unsupported selection was ignored. Check your settings.', 'pagesathi' ) );
+							return get_option( $full_field_id, null );
+						};
+					}
 					register_setting( static::PAGE_ID, $full_field_id, $setting_args );
 				}
 			}
@@ -319,8 +336,17 @@ abstract class Settings_Page {
 
 		$tabs = $this->get_tabs();
 		?>
-		<div class="wrap">
-			<h1 class="wp-heading-inline"><?php echo esc_html( $this->get_page_title() ); ?></h1>
+		<div class="wrap" <?php if ( static::PAGE_ID === Settings::PAGE_ID ) : ?>id="ps-preferences"<?php endif; ?>>
+			<?php if ( static::PAGE_ID === Settings::PAGE_ID ) : ?>
+				<?php
+				if ( isset( $_GET['settings-updated'] ) ) {
+					settings_errors();
+				}
+				require __DIR__ . '/settings-ui.php';
+				?>
+			<?php else : ?>
+				<h1 class="wp-heading-inline"><?php echo esc_html( $this->get_page_title() ); ?></h1>
+			<?php endif; ?>
 			<div id="pagesathi-settings-tabs-wrapper" class="nav-tab-wrapper">
 				<?php
 				foreach ( $tabs as $tab_id => $tab ) {

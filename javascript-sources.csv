@@ -15,8 +15,8 @@ pagesathi/assets/js/admin-notifications.strings.js,elementor.4.4.1.zip/elementor
 pagesathi/assets/js/admin-top-bar.js,src/pagesathi/assets/js/admin-top-bar.js,copy,5efaf11b4a6e33ad997b193b86602a0632081b3eefd24336ec302fa61d92c96d
 pagesathi/assets/js/admin-top-bar.min.js,src/pagesathi/assets/js/admin-top-bar.js,build.cjs,bae43b453e136aabbbf84513a19ce90fd4bd0e0b60ef47426df2ac1073f3e7e8
 pagesathi/assets/js/admin-top-bar.strings.js,src/pagesathi/assets/js/admin-top-bar.strings.js,copy,01a6316a4b69506693d7f10a11023f55172e75abf2f9e4fde0eb332c21cc5217
-pagesathi/assets/js/admin.js,src/pagesathi/assets/js/admin.js,copy,49f67cf65422ca7dfa4814c3da7b29640495be43bf0711d8a3a89e9e9705f615
-pagesathi/assets/js/admin.min.js,src/pagesathi/assets/js/admin.js,build.cjs,4498adefade9567f08eb2c385d8378fab5c93e0625438464eda472c3b0812600
+pagesathi/assets/js/admin.js,src/pagesathi/assets/js/admin.js,copy,b97093a2e0740875de53db265f7b76abae4f9c05a3490ebe95fb374a3f50f67f
+pagesathi/assets/js/admin.min.js,src/pagesathi/assets/js/admin.js,build.cjs,2f3a9bc3afa17cb0421ce8e02e4db6f4279dc342d24977e806d023a5dbcab396
 pagesathi/assets/js/admin.strings.js,elementor.4.4.1.zip/elementor/assets/js/admin.strings.js,name substitutions only,4ac37cb2c048559027d9ef2047c94fbb2d8d608793a6550ab261db985c8ce848
 pagesathi/assets/js/agents-ready.js,src/pagesathi/assets/js/agents-ready.js,copy,7f3e8a11daf33ecbb5ca4de04b79ff0b160b8b3b28ef640bfb84b893ce7b8a36
 pagesathi/assets/js/agents-ready.min.js,src/pagesathi/assets/js/agents-ready.js,build.cjs,5ea6844a7f7cedb813acb155019315559e86b7d93e4cb860fb198d8284c76cb7
@@ -140,8 +140,8 @@ pagesathi/assets/js/dev-tools.strings.js,elementor.4.4.1.zip/elementor/assets/js
 pagesathi/assets/js/e-conversion-banner.js,elementor.4.4.1.zip/elementor/assets/js/e-conversion-banner.js,identical,559efc7987484bb70706b92588475262ebaa6ec69c5ae52f6cbcd4a47e021a97
 pagesathi/assets/js/e-conversion-banner.min.js,elementor.4.4.1.zip/elementor/assets/js/e-conversion-banner.min.js,identical,6d0e14a55d7cc33c9ff7eabb4d7ad9057ad96ec532abd51443ebea632f08a9f1
 pagesathi/assets/js/e-conversion-banner.strings.js,elementor.4.4.1.zip/elementor/assets/js/e-conversion-banner.strings.js,identical,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-pagesathi/assets/js/e-home-screen.js,src/pagesathi/assets/js/e-home-screen.js,copy,44f411e74205805184780a5ddb0f0a99a0df74251e2e6d2b1a114d9a0578a60d
-pagesathi/assets/js/e-home-screen.min.js,src/pagesathi/assets/js/e-home-screen.js,build.cjs,38fe30f7c58e200c263ab18cd470e892137c8f51d504aaf5ad95ab4c8fa8c2a6
+pagesathi/assets/js/e-home-screen.js,src/pagesathi/assets/js/e-home-screen.js,copy,d971d2cc65d9d16bad2f4dd18b78b9158fabbdddab374562b2afa10b9abe425c
+pagesathi/assets/js/e-home-screen.min.js,src/pagesathi/assets/js/e-home-screen.js,build.cjs,419852c9ea6681a6a4ca4f4435592622c59c2379f6693d005024876f76dc75cb
 pagesathi/assets/js/e-home-screen.strings.js,elementor.4.4.1.zip/elementor/assets/js/e-home-screen.strings.js,name substitutions only,0d4fe7d266e8277893e3f932459f96accf2919ddca7b18ba14c465eeec46e56d
 pagesathi/assets/js/e-react-promotions.js,src/pagesathi/assets/js/e-react-promotions.js,copy,4cb58a26cb6be9276a9986689896a7d24a90513b58a6e680ac14ef236d69d727
 pagesathi/assets/js/e-react-promotions.min.js,src/pagesathi/assets/js/e-react-promotions.js,build.cjs,c55bac31de54fa99110e5947056e99bb1f01697d79bece5218e3af048ef6066b

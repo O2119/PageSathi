@@ -170,8 +170,8 @@ class Settings extends Settings_Page {
 						'label' => esc_html__( 'General', 'pagesathi' ),
 						'callback' => function() {
 							printf(
-								'<p>%s</p><br><hr><br>',
-								esc_html__( 'Tailor how PageSathi enhances your site, from post types to other functions.', 'pagesathi' )
+								'<p>%s</p>',
+								esc_html__( 'Choose which content you can edit with PageSathi and whether to inherit your theme’s colors and fonts.', 'pagesathi' )
 							);
 						},
 						'fields' => [
@@ -232,9 +232,11 @@ class Settings extends Settings_Page {
 						'fields' => [
 							'google_maps_api_key' => [
 								'full_field_id' => 'pagesathi_google_maps_api_key',
+								'setting_args' => [ 'sanitize_callback' => 'sanitize_text_field' ],
 								'label' => esc_html__( 'API Key', 'pagesathi' ),
 								'field_args' => [
-									'type' => 'text',
+									'type' => 'password',
+									'attributes' => [ 'autocomplete' => 'off', 'spellcheck' => 'false' ],
 								],
 							],
 						],
@@ -248,7 +250,7 @@ class Settings extends Settings_Page {
 						'label' => esc_html__( 'Advanced', 'pagesathi' ),
 						'callback' => function() {
 							printf(
-								'<p>%s</p><br><hr><br>',
+								'<p>%s</p>',
 								esc_html__( 'Personalize the way PageSathi works on your website by choosing the advanced features and how they operate.', 'pagesathi' )
 							);
 						},
@@ -324,7 +326,7 @@ class Settings extends Settings_Page {
 						'label' => esc_html__( 'Performance', 'pagesathi' ),
 						'callback' => function() {
 							printf(
-								'<p>%s</p><br><hr><br>',
+								'<p>%s</p>',
 								esc_html__( 'Improve loading times on your site by selecting the optimization tools that best fit your requirements.', 'pagesathi' )
 							);
 						},
@@ -401,7 +403,7 @@ class Settings extends Settings_Page {
 										'1' => esc_html__( 'Enable', 'pagesathi' ),
 										'0' => esc_html__( 'Disable', 'pagesathi' ),
 									],
-									'desc' => esc_html__( 'Load Google fonts locally to benefit from faster performance and ensure GDPR compliance. Fonts will be served from your own server instead of Google’s. Only the very first load (in the editor and on the front end) may take slightly longer.', 'pagesathi' ),
+									'desc' => esc_html__( 'Download Google Fonts to this server and serve them locally. The first request may take longer.', 'pagesathi' ),
 								],
 							],
 						],

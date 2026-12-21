@@ -2989,9 +2989,9 @@ var import_regenerator = /* @__PURE__ */ __toESM(require_regenerator());
 					};
 					var handleFormSubmit = function handleFormSubmit(event) {
 						var form = event.target;
-						if (form.action) {
-							if (!_this2.sessionEnded && _this2.isNavigatingAwayFromPageSathi(form.action)) _this2.trackSessionEnd("navigate_away");
-							else if (_this2.isPageSathiPage(form.action)) _this2.isNavigatingToPageSathi = true;
+						if (form.getAttribute("action")) {
+							if (!_this2.sessionEnded && _this2.isNavigatingAwayFromPageSathi(form.getAttribute("action"))) _this2.trackSessionEnd("navigate_away");
+							else if (_this2.isPageSathiPage(form.getAttribute("action"))) _this2.isNavigatingToPageSathi = true;
 						}
 					};
 					document.addEventListener("click", handleLinkClick, true);
