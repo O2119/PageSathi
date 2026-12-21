@@ -1645,6 +1645,7 @@
   "pagesathi/includes/pagesathi-class-selectors.php": "local",
   "pagesathi/includes/pagesathi-code-view.php": "local",
   "pagesathi/includes/pagesathi-inspector.php": "local",
+  "pagesathi/includes/pagesathi-mcp.php": "local",
   "pagesathi/includes/pagesathi-openai.php": "local",
   "pagesathi/includes/pagesathi-theme-class-adapter.php": "local",
   "pagesathi/includes/pagesathi-unified-elements.php": "local",
