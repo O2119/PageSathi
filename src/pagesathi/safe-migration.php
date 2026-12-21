@@ -612,6 +612,27 @@ final class PageSathi_Migration {
 		}
 	}
 
+	// The Pro site workflow uses the same locks, snapshots and backup checks as single pages.
+	public static function site_step( $id, $step, $draft = 0, $expected = '' ) {
+		if ( ! self::allowed( $id ) ) {
+			throw new RuntimeException( 'Page unavailable.' );
+		}
+		if ( 'revision' === $step ) {
+			return self::revision( $id );
+		}
+		if ( 'verify' === $step ) {
+			return $draft && self::preview_id( $id ) === $draft && self::revision( $id ) === $expected;
+		}
+		if ( ! in_array( $step, [ 'preview','apply','rollback' ], true ) || ! $expected ) {
+			throw new RuntimeException( 'Missing page review.' );
+		}
+		$result = self::run( $id, $step, $draft, true, $expected );
+		if ( is_wp_error( $result ) ) {
+			throw new RuntimeException( $result->get_error_message() );
+		}
+		return $result;
+	}
+
 	public static function handle() {
 		$id = absint( $_POST['source'] ?? 0 );
 		$draft = absint( $_POST['draft'] ?? 0 );
