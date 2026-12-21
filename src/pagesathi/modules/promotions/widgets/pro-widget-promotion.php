@@ -61,7 +61,7 @@ class Pro_Widget_Promotion extends Widget_Base {
 					esc_html__( 'This result includes the PageSathi Pro %s widget. Upgrade now to unlock it and grow your web creation toolkit.', 'pagesathi' ),
 					esc_html( $this->widget_data['widget_title'] )
 				),
-				'upgrade_url' => esc_url( ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ) ),
+				'upgrade_url' => esc_url( pagesathi_upgrade_url() ),
 			],
 			'pagesathi/pro-widget/promotion',
 			'upgrade_url'

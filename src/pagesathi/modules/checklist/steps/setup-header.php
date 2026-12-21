@@ -91,7 +91,7 @@ class Setup_Header extends Step_Base {
 
 			return Filtered_Promotions_Manager::get_filtered_promotion_data(
 				[
-					'url' => 'https://go.elementor.com/go-pro-website-checklist-header',
+					'url' => PAGESATHI_PLANS_URL,
 					'text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
 					'icon' => 'default',
 				],

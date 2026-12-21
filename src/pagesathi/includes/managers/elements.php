@@ -308,7 +308,7 @@ class Elements_Manager {
 			self::CATEGORY_PRO_ELEMENTS => [
 				'title' => esc_html__( 'Pro', 'pagesathi' ),
 				'promotion' => class_exists( '\AppSathi_PageSathi_Activation', false ) ? \PageSathi\Core\Utils\Promotions\Local_License_Action::category() : [
-					'url' => esc_url( 'https://go.elementor.com/go-pro-section-pro-widget-panel/' ),
+					'url' => esc_url( PAGESATHI_PLANS_URL ),
 				],
 			],
 			'helloplus' => [
@@ -327,14 +327,14 @@ class Elements_Manager {
 				'title' => esc_html__( 'Site', 'pagesathi' ),
 				'active' => false,
 				'promotion' => class_exists( '\AppSathi_PageSathi_Activation', false ) ? \PageSathi\Core\Utils\Promotions\Local_License_Action::category() : [
-					'url' => esc_url( 'https://go.elementor.com/go-pro-section-site-widget-panel/' ),
+					'url' => esc_url( PAGESATHI_PLANS_URL ),
 				],
 			],
 			'woocommerce-elements' => [
 				'title' => esc_html__( 'WooCommerce', 'pagesathi' ),
 				'active' => false,
 				'promotion' => class_exists( '\AppSathi_PageSathi_Activation', false ) ? \PageSathi\Core\Utils\Promotions\Local_License_Action::category() : [
-					'url' => esc_url( 'https://go.elementor.com/go-pro-section-woocommerce-widget-panel/' ),
+					'url' => esc_url( PAGESATHI_PLANS_URL ),
 				],
 			],
 		];
@@ -349,7 +349,7 @@ class Elements_Manager {
 			} elseif ( ! Utils::has_pro() ) {
 				$atomic_form_category['hideIfEmpty'] = false;
 				$atomic_form_category['promotion'] = class_exists( '\AppSathi_PageSathi_Activation', false ) ? \PageSathi\Core\Utils\Promotions\Local_License_Action::category() : [
-					'url' => esc_url( 'https://go.elementor.com/go-pro-atomic-form-section/' ),
+					'url' => esc_url( PAGESATHI_PLANS_URL ),
 				];
 			} else {
 				$atomic_form_category['hideIfEmpty'] = true;

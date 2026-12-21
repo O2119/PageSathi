@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Sidebar_Navigation_Handler {
 
-	private const PROMOTION_URL = 'https://go.elementor.com/go-pro-upgrade-wp-editor-inner-menu/';
+	private const PROMOTION_URL = PAGESATHI_PLANS_URL;
 
 	private Menu_Data_Provider $menu_data_provider;
 

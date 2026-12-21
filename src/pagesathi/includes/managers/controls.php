@@ -1092,7 +1092,7 @@ class Controls_Manager {
 				'raw' => $this->get_teaser_template( [
 					'title' => esc_html__( 'Meet Our Custom CSS', 'pagesathi' ),
 					'messages' => $messages,
-					'link' => 'https://go.elementor.com/go-pro-custom-css/',
+					'link' => PAGESATHI_PLANS_URL,
 				] ),
 			]
 		);
@@ -1137,7 +1137,7 @@ class Controls_Manager {
 				'raw' => $this->get_teaser_template( [
 					'title' => esc_html__( 'Meet Page Transitions', 'pagesathi' ),
 					'messages' => $messages,
-					'link' => 'https://go.elementor.com/go-pro-page-transitions/',
+					'link' => PAGESATHI_PLANS_URL,
 				] ),
 			]
 		);
@@ -1219,7 +1219,7 @@ class Controls_Manager {
 					'messages' => [
 						esc_html__( 'Attributes lets you add custom HTML attributes to any element.', 'pagesathi' ),
 					],
-					'link' => 'https://go.elementor.com/go-pro-custom-attributes/',
+					'link' => PAGESATHI_PLANS_URL,
 				] ),
 			]
 		);

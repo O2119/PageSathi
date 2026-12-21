@@ -3,8 +3,6 @@ namespace PageSathi;
 
 use PageSathi\Core\Utils\Hints;
 use PageSathi\Core\Utils\Promotions\Filtered_Promotions_Manager;
-use PageSathi\Modules\Promotions\Sticky_Panel_Promotion;
-use PageSathi\Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
@@ -23,35 +21,36 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div id="pagesathi-panel-elements-widget-creation-area"></div>
 </script>
 
+<?php if ( pagesathi_offer_pro() ) : ?>
+<style>
+.ps-pro-widgets{margin:6px 12px 10px;font-size:13px;line-height:1.5}
+.ps-pro-widgets summary{cursor:pointer;padding:9px 6px;font-weight:600;display:list-item}
+.ps-pro-widgets summary span{background:#ffe3ca;color:#673104;border-radius:5px;padding:2px 6px;margin-inline-start:5px;font-size:11px}
+.ps-pro-widgets>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ps-pro-widgets a{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:inherit;padding:12px 3px;border:1px solid #8996a4;border-radius:6px}
+.ps-pro-widgets a:hover,.ps-pro-widgets a:focus-visible{outline:2px solid #ed7421}
+.ps-pro-widgets a.ps-widget-buy{background:#ff9448;color:#14243c;font-weight:700;border:0;margin-top:8px}
+</style>
+<?php endif; ?>
 <script type="text/template" id="tmpl-pagesathi-panel-categories">
+	<?php if ( pagesathi_offer_pro() ) : ?>
+	<details class="ps-pro-widgets">
+		<summary><?php esc_html_e( 'Pro widgets', 'pagesathi' ); ?> <span>PRO</span></summary>
+		<div>
+		<?php foreach ( [ __( 'Form', 'pagesathi' ), __( 'Posts', 'pagesathi' ), __( 'Slides', 'pagesathi' ), __( 'Nav Menu', 'pagesathi' ) ] as $label ) : ?>
+			<a target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>" aria-label="<?php echo esc_attr( $label . ' — PageSathi Pro' ); ?>">
+				<svg width="14" height="16" viewBox="0 0 16 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 0 1 8 0v3m-4 3v3"/></svg>
+				<?php echo esc_html( $label ); ?>
+			</a>
+		<?php endforeach; ?>
+		</div>
+		<a class="ps-widget-buy" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>"><?php esc_html_e( 'Upgrade to Pro', 'pagesathi' ); ?> ↗</a>
+	</details>
+	<?php endif; ?>
 	<div id="pagesathi-panel-categories"></div>
-	<?php
-	$pagesathi_has_pro = Utils::has_pro();
-	$pagesathi_get_pro_details = apply_filters( 'pagesathi/editor/panel/get_pro_details', [
-		'link' => 'https://go.elementor.com/pro-widgets/',
-		'message' => __( 'Get more with Elementor Pro', 'pagesathi' ),
-		'button_text' => __( 'Upgrade Now', 'pagesathi' ),
-		'show_banner' => ! $pagesathi_has_pro,
-	] );
-	$pagesathi_promotion_data_sticky = ! $pagesathi_has_pro ? Sticky_Panel_Promotion::get_promotion_for_editor() : [];
-	?>
-	<?php if ( $pagesathi_get_pro_details['show_banner'] ) : ?>
-	<div id="pagesathi-panel-get-pro-elements" class="pagesathi-info-box">
-		<img class="pagesathi-info-box-icon" src="<?php echo PAGESATHI_ASSETS_URL . 'images/go-pro.svg'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" loading="lazy" alt="<?php echo esc_attr__( 'Upgrade', 'pagesathi' ); ?>" />
-		<div class="pagesathi-info-box-message"><?php echo esc_html( $pagesathi_get_pro_details['message'] ); ?></div>
-		<a class="pagesathi-button go-pro" target="_blank" href="<?php echo esc_url( $pagesathi_get_pro_details['link'] ); ?>"><?php echo esc_html( $pagesathi_get_pro_details['button_text'] ); ?></a>
-	</div>
-	<?php endif; ?>
-	<?php if ( ! $pagesathi_has_pro ) : ?>
-		<?php require __DIR__ . '/panel-elements-sticky-promotion.php'; ?>
-	<?php endif; ?>
 </script>
 
-<script type="text/template" id="tmpl-pagesathi-panel-element-sticky-promotion">
-	<?php if ( ! $pagesathi_has_pro ) : ?>
-		<?php require __DIR__ . '/panel-elements-sticky-promotion.php'; ?>
-	<?php endif; ?>
-</script>
+<script type="text/template" id="tmpl-pagesathi-panel-element-sticky-promotion"></script>
 
 <script type="text/template" id="tmpl-pagesathi-panel-elements-category">
 	<button class="pagesathi-panel-heading pagesathi-panel-category-title">
@@ -134,7 +133,7 @@ $pagesathi_widget_creation_cta_text = Hints::is_plugin_active( 'angie' )
 		<a class="pagesathi-button" href="<?php echo esc_url( $action['url'] ); ?>"><?php echo wp_kses_post( $action['text'] ); ?></a>
 		<?php endif; ?>
 		<?php else : ?>
-		<a class="pagesathi-button go-pro" target="_blank" href="https://go.elementor.com/pro-global/"><?php echo esc_html__( 'Upgrade Now', 'pagesathi' ); ?></a>
+		<a class="pagesathi-button go-pro" target="_blank" href="<?php echo esc_url( pagesathi_upgrade_url() ); ?>"><?php echo esc_html__( 'Upgrade Now', 'pagesathi' ); ?></a>
 		<?php endif; ?>
 	</div>
 </script>

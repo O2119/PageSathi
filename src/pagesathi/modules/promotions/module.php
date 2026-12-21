@@ -14,7 +14,7 @@ use PageSathi\Modules\Promotions\AdminMenuItems\Editor_One_Popups_Menu;
 use PageSathi\Modules\Promotions\AdminMenuItems\Editor_One_Submissions_Menu;
 use PageSathi\Modules\Promotions\AdminMenuItems\Go_Pro_Promotion_Item;
 use PageSathi\Modules\Promotions\Controls\Atomic_Promotion_Control;
-use PageSathi\Modules\Promotions\Conversion_Banner;
+
 use PageSathi\Modules\Promotions\Pointers\Promotional_Pointer;
 use PageSathi\Modules\Promotions\PropTypes\Promotion_Prop_Type;
 use PageSathi\Modules\Promotions\Widgets\Atomic_Carousel_Widget_Promotion;
@@ -83,14 +83,6 @@ class Module extends Base_Module {
 
 		if ( Promotional_Pointer::should_display_notice() ) {
 			new Promotional_Pointer();
-		}
-
-		if ( ! Utils::has_pro() ) {
-			Conversion_Banner::register_cache_invalidation_hooks();
-
-			if ( Conversion_Banner::should_display_banner() ) {
-				new Conversion_Banner();
-			}
 		}
 
 		add_filter( 'pagesathi/editor/localize_settings', [ $this, 'add_editing_panel_sticky_promotion' ] );

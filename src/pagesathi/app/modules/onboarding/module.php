@@ -157,7 +157,7 @@ class Module extends BaseModule {
 					'utm_term' => self::VERSION,
 					'source' => 'generic',
 				] ),
-				'upgrade' => 'https://go.elementor.com/go-pro-onboarding-wizard-upgrade/',
+				'upgrade' => PAGESATHI_PLANS_URL,
 				'signUp' => $library->get_admin_url( 'authorize', [
 					'utm_source' => 'onboarding-wizard',
 					'utm_campaign' => 'connect-account',

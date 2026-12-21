@@ -117,9 +117,82 @@ function pagesathi_directory_home() {
 				<p><?php esc_html_e( 'Select Create New Page, enter a title and save the draft. Choose Edit with PageSathi, add a container and drag in a Heading widget. Preview your work before publishing.', 'pagesathi' ); ?></p></details>
 			</section>
 		</div>
+		<?php if ( empty( $_GET['source'] ) ) { pagesathi_plan_comparison(); } ?>
 		<?php if ( $can_import && ! empty( $_GET['source'] ) ) : ?>
 			<div id="ps-import" class="ps-import"><?php PageSathi_Migration::screen(); ?></div>
 		<?php endif; ?>
 	</div>
+	<?php
+}
+
+// Keep license management local when the Pro add-on is already installed and active.
+function pagesathi_offer_pro() {
+	return ! defined( 'PAGESATHI_PRO_VERSION' ) && ! class_exists( 'AppSathi_PageSathi_Activation', false );
+}
+
+function pagesathi_upgrade_url() {
+	return pagesathi_offer_pro() ? PAGESATHI_PLANS_URL : admin_url( 'admin.php?page=pagesathi-license' );
+}
+
+add_action( 'admin_menu', static function () {
+	if ( ! pagesathi_offer_pro() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	global $submenu;
+	// External destinations use a direct menu link without an admin redirect.
+	$submenu['pagesathi-home'][] = [ esc_html__( 'Upgrade to Pro', 'pagesathi' ), 'manage_options', PAGESATHI_PLANS_URL ];
+	add_action( 'admin_head', static function () {
+		?>
+		<style>
+		#adminmenu .wp-submenu a[href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>"]{display:block;margin:7px 10px 8px;padding:9px 6px;text-align:center;background:#ff903f;color:#172335;border-radius:6px;font-weight:700;box-shadow:none}
+		#adminmenu .wp-submenu a[href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>"]:is(:hover,:focus){background:#ffb575;color:#111e31;outline:2px solid #fff;outline-offset:1px}
+		</style>
+		<?php
+	} );
+}, 1100 );
+
+function pagesathi_plan_comparison() {
+	if ( ! pagesathi_offer_pro() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	?>
+	<style>
+	.ps-home .ps-plans{margin-top:20px;border:1px solid #d6e1ef;background:#fff;padding:clamp(16px,2vw,26px);border-radius:16px;color:#172c48}
+	.ps-home .ps-plans h2{margin:0 0 18px;font-size:20px;line-height:1.35;color:#142642}
+	.ps-home .ps-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+	.ps-home .ps-plan-grid>div{padding:20px;border-radius:12px;background:#f2f6fc}
+	.ps-home .ps-plan-grid .ps-paid{background:#142c4c;color:white}
+	.ps-home .ps-plans h3{margin:0;color:inherit;font-size:17px;line-height:1.4}
+	.ps-home .ps-plans h3 span{font-size:12px;color:#17593f;background:#d2f4e6;padding:4px 10px;border-radius:15px;display:inline-block;margin-inline-start:6px}
+	.ps-home .ps-plans ul{padding:0;margin:14px 0 0;list-style:none}
+	.ps-home .ps-plans li{font-size:14px;line-height:1.5;color:inherit;margin:6px 0}
+	.ps-home .ps-plans li::before{content:"✓";margin-inline-end:8px;font-weight:700}
+	.ps-home .ps-plans .ps-buy{display:inline-block;background:#ff9146;color:#13243c;border-radius:8px;padding:11px 18px;font-weight:700;text-decoration:none;margin-top:12px}
+	.ps-home .ps-plans .ps-buy:is(:hover,:focus){background:#ffb77d;outline:2px solid white}
+	.ps-home .ps-plans p{margin:16px 0 0;font-size:13px}
+	</style>
+	<section class="ps-plans" aria-labelledby="ps-compare">
+	<h2 id="ps-compare"><?php esc_html_e( 'Compare Free and Pro', 'pagesathi' ); ?></h2>
+	<div class="ps-plan-grid">
+		<div>
+			<h3>PageSathi Free <span><?php esc_html_e( 'Current plan', 'pagesathi' ); ?></span></h3>
+			<ul>
+				<li><?php esc_html_e( 'Visual page editor and responsive layouts', 'pagesathi' ); ?></li>
+				<li><?php esc_html_e( 'Core widgets and saved designs', 'pagesathi' ); ?></li>
+				<li><?php esc_html_e( 'Selected page migration and restore', 'pagesathi' ); ?></li>
+			</ul>
+		</div>
+		<div class="ps-paid">
+			<h3>PageSathi Pro</h3>
+			<ul>
+				<li><?php esc_html_e( 'Theme Builder for headers, footers and archives', 'pagesathi' ); ?></li>
+				<li><?php esc_html_e( 'Pro widgets, forms and dynamic content', 'pagesathi' ); ?></li>
+				<li><?php esc_html_e( 'Website migration and template imports', 'pagesathi' ); ?></li>
+			</ul>
+			<a class="ps-buy" href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'pagesathi' ); ?> ↗</a>
+		</div>
+	</div>
+	<p><?php esc_html_e( 'Already purchased?', 'pagesathi' ); ?> <a target="_blank" rel="noopener noreferrer" href="https://appsathi.com/my-account/"><?php esc_html_e( 'Download Pro from My Account', 'pagesathi' ); ?></a>. <?php esc_html_e( 'Keep PageSathi installed, activate the Pro add-on, then open PageSathi → License.', 'pagesathi' ); ?></p>
+	</section>
 	<?php
 }

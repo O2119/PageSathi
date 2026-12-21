@@ -84,8 +84,8 @@ class Atomic_Form_Widget_Promotion {
 			'content' => __( 'Design fully customized forms to capture leads without compromising on style.', 'pagesathi' ),
 			'ctaText' => __( 'Upgrade now', 'pagesathi' ),
 			'animation' => 'atomic-form-animation',
-			'widgetCtaUrl' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
-			'sectionCtaUrl' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'widgetCtaUrl' => pagesathi_upgrade_url(),
+			'sectionCtaUrl' => pagesathi_upgrade_url(),
 		];
 	}
 }

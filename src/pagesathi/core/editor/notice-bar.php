@@ -18,7 +18,7 @@ class Notice_Bar extends Base_Object {
 			return [];
 		}
 
-		$upgrade_url = ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) );
+		$upgrade_url = pagesathi_upgrade_url();
 
 		$config = [
 			'description' => $this->get_description(),

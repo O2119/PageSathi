@@ -155,7 +155,7 @@ final class PageSathi_Migration_Center {
 		if ( $pro ) {
 			self::card( 'templates', 'Import templates', 'Bring in headers, footers and saved layouts from this site or an Elementor JSON file.', 'Choose templates', self::url( self::TEMPLATES ) );
 		} else {
-			self::card( 'templates', 'Website & template import', 'PageSathi Pro adds site migration, headers, footers and JSON template imports.', 'See requirements', self::tab( 'help' ), 'Pro' );
+			self::card( 'templates', 'Website & template import', 'PageSathi Pro adds site migration, headers, footers and JSON template imports.', pagesathi_offer_pro() ? 'Upgrade to Pro' : 'Manage license', pagesathi_upgrade_url(), 'Pro' );
 		}
 		?>
 		</div>

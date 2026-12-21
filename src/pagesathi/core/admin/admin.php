@@ -375,9 +375,8 @@ class Admin extends App {
 
 		array_unshift( $links, $settings_link );
 
-		$pro_page = get_page_by_path( 'pagesathi/pro' );
-		if ( ! defined( 'PAGESATHI_PRO_VERSION' ) && $pro_page && 'publish' === $pro_page->post_status ) {
-			$links['go_pro'] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( get_permalink( $pro_page ) ), esc_html__( 'PageSathi Pro', 'pagesathi' ) );
+		if ( pagesathi_offer_pro() && current_user_can( 'manage_options' ) ) {
+			$links['go_pro'] = sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer"><strong>%s</strong></a>', esc_url( PAGESATHI_PLANS_URL ), esc_html__( 'Upgrade to Pro', 'pagesathi' ) );
 		}
 
 		return $links;

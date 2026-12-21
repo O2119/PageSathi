@@ -7,7 +7,7 @@
  * Plugin URI: https://appsathi.com/wordpress-page-builder/
  * License: GPLv3 or later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
- * Version: 4.5.6
+ * Version: 4.5.7
  * Author: AppSathi
  * Author URI: https://appsathi.com/
  * Requires PHP: 7.4
@@ -32,10 +32,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
+define( 'PAGESATHI_PLANS_URL', 'https://appsathi.com/plans/' );
 require_once __DIR__ . '/directory-home.php';
 require_once __DIR__ . '/directory-files.php';
 require_once __DIR__ . '/local-card.php';
-define( 'PAGESATHI_VERSION', '4.5.6' );
+define( 'PAGESATHI_VERSION', '4.5.7' );
 define( 'PAGESATHI_MINIMUM_WP_VERSION', '6.8' );
 
 define( 'PAGESATHI__FILE__', __FILE__ );

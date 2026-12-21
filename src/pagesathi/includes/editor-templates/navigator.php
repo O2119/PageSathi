@@ -19,7 +19,7 @@ if ( class_exists( '\AppSathi_PageSathi_Activation', false ) ) {
 	$pagesathi_promotion_data = [
 		'text' => esc_html__( 'Access all Pro widgets', 'pagesathi' ),
 		'url_label' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-		'url' => 'https://go.elementor.com/go-pro-structure-panel/',
+		'url' => PAGESATHI_PLANS_URL,
 	];
 
 	$pagesathi_promotion_data = Filtered_Promotions_Manager::get_filtered_promotion_data(

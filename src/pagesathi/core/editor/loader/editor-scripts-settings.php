@@ -60,7 +60,7 @@ class Editor_Scripts_Settings {
 			],
 			'icons' => [
 				'libraries' => Icons_Manager::get_icon_manager_tabs_config(),
-				'goProURL' => $help_url,
+				'goProURL' => pagesathi_upgrade_url(),
 			],
 			'fa4_to_fa5_mapping_url' => PAGESATHI_ASSETS_URL . 'lib/font-awesome/migration/mapping.js',
 			'settings' => $settings,
@@ -72,8 +72,8 @@ class Editor_Scripts_Settings {
 			'docs_pagesathi_site' => $help_url,
 			'help_the_content_url' => $help_url,
 			'help_flexbox_bc_url' => $help_url,
-			'elementPromotionURL' => $help_url,
-			'dynamicPromotionURL' => $help_url,
+			'elementPromotionURL' => pagesathi_upgrade_url(),
+			'dynamicPromotionURL' => pagesathi_upgrade_url(),
 			'additional_shapes' => Shapes::get_additional_shapes_for_config(),
 			'user' => [
 				'restrictions' => Plugin::$instance->role_manager->get_user_restrictions_array(),
@@ -129,7 +129,7 @@ class Editor_Scripts_Settings {
 			'editor_events' => EditorEventsModule::get_editor_events_config(),
 			'promotions' => [
 				'notes' => Filtered_Promotions_Manager::get_filtered_promotion_data(
-					[ 'upgrade_url' => $help_url ],
+					[ 'upgrade_url' => pagesathi_upgrade_url() ],
 					'pagesathi/panel/notes/custom_promotion',
 					'upgrade_url'
 				),

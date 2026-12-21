@@ -40,7 +40,7 @@ class Promotion {
 			'url' => admin_url( 'admin.php?page=pagesathi-license' ),
 		] : [
 			'text' => __( 'Upgrade Now', 'pagesathi' ),
-			'url' => 'https://go.elementor.com/go-pro-%s',
+			'url' => PAGESATHI_PLANS_URL,
 		];
 	}
 
@@ -54,7 +54,7 @@ class Promotion {
 
 		return Utils::has_pro()
 			? admin_url( 'admin.php?page=pagesathi-license' )
-			: 'https://go.elementor.com/go-pro-%s';
+			: PAGESATHI_PLANS_URL;
 	}
 
 	/**

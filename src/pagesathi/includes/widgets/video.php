@@ -128,7 +128,7 @@ class Widget_Video extends Widget_Base {
 			'image_alt' => esc_attr__( 'Upgrade', 'pagesathi' ),
 			'title' => esc_html__( "Grab your visitors' attention", 'pagesathi' ),
 			'description' => esc_html__( 'Get the Video Playlist widget and grow your toolbox with Elementor Pro.', 'pagesathi' ),
-			'upgrade_url' => esc_url( 'https://go.elementor.com/go-pro-video-widget/' ),
+			'upgrade_url' => esc_url( PAGESATHI_PLANS_URL ),
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
 		];
 	}

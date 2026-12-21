@@ -15,11 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Ajax {
 
-	const ELEMENT_MANAGER_PROMOTION_URL = 'https://go.elementor.com/go-pro-element-manager/';
+	const ELEMENT_MANAGER_PROMOTION_URL = PAGESATHI_PLANS_URL;
 
-	const FREE_TO_PRO_PERMISSIONS_PROMOTION_URL = 'https://go.elementor.com/go-pro-element-manager-permissions/';
+	const FREE_TO_PRO_PERMISSIONS_PROMOTION_URL = PAGESATHI_PLANS_URL;
 
-	const PRO_TO_ADVANCED_PERMISSIONS_PROMOTION_URL = 'https://go.elementor.com/go-pro-advanced-element-manager-permissions/';
+	const PRO_TO_ADVANCED_PERMISSIONS_PROMOTION_URL = PAGESATHI_PLANS_URL;
 
 	public function register_endpoints() {
 		add_action( 'wp_ajax_pagesathi_element_manager_get_admin_app_data', [ $this, 'ajax_get_admin_page_data' ] );

@@ -23,7 +23,7 @@ class Editor_One_Popups_Menu extends Base_Promotion_Item implements Menu_Item_In
 			),
 			'action_button' => [
 				'text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-				'url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+				'url' => pagesathi_upgrade_url(),
 			],
 		];
 

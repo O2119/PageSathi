@@ -103,7 +103,7 @@ class Widget_Button extends Widget_Base {
 			'image_alt' => esc_attr__( 'Upgrade', 'pagesathi' ),
 			'title' => esc_html__( 'Convert visitors into customers', 'pagesathi' ),
 			'description' => esc_html__( 'Get the Call to Action widget and grow your toolbox with Elementor Pro.', 'pagesathi' ),
-			'upgrade_url' => esc_url( 'https://go.elementor.com/go-pro-button-widget/' ),
+			'upgrade_url' => esc_url( PAGESATHI_PLANS_URL ),
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
 		];
 	}

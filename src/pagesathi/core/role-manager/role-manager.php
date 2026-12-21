@@ -229,7 +229,7 @@ class Role_Manager extends Settings_Page {
 	}
 
 	public function get_go_pro_link_content() {
-		$upgrade_url = ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) );
+		$upgrade_url = pagesathi_upgrade_url();
 
 		$promotion = [
 			'description' => esc_html__( 'Want to give access only to content?', 'pagesathi' ),

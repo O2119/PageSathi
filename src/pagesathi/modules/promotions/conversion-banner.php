@@ -242,7 +242,7 @@ class Conversion_Banner {
 			'buttons' => [
 				[
 					'text'   => __( 'Upgrade now', 'pagesathi' ),
-					'link'   => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+					'link'   => pagesathi_upgrade_url(),
 					'target' => '_blank',
 				],
 			],

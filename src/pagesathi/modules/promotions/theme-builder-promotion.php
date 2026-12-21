@@ -27,7 +27,7 @@ class Theme_Builder_Promotion {
 	public static function get_app_promotion_settings_for_config(): array {
 		if ( Utils::has_pro() ) {
 			return [
-				'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+				'upgrade_url' => pagesathi_upgrade_url(),
 			];
 		}
 
@@ -36,7 +36,7 @@ class Theme_Builder_Promotion {
 
 	public static function get_app_promotion_config(): array {
 		$assets_data = self::get_assets_data();
-		$upgrade_url = ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) );
+		$upgrade_url = pagesathi_upgrade_url();
 
 		if ( ! empty( $assets_data['is_active'] ) ) {
 			$cdn_url = Promotion_Cdn_Url_Validator::read_url_field( $assets_data, 'url' );

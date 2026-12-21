@@ -80,7 +80,7 @@ class Module extends BaseApp {
 		} else {
 		$settings['promotion'] = [
 			'text' => __( 'Upgrade Now', 'pagesathi' ),
-			'url' => 'https://go.elementor.com/wp-dash-admin-top-bar-upgrade/',
+			'url' => PAGESATHI_PLANS_URL,
 		];
 
 		$settings['promotion'] = Filtered_Promotions_Manager::get_filtered_promotion_data(

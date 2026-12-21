@@ -47,7 +47,7 @@ abstract class PageBase extends Document {
 					'title' => esc_html__( 'Single', 'pagesathi' ),
 					'active' => false,
 					'promotion' => class_exists( '\AppSathi_PageSathi_Activation', false ) ? \PageSathi\Core\Utils\Promotions\Local_License_Action::category() : [
-						'url' => esc_url( 'https://go.elementor.com/go-pro-section-single-widget-panel/' ),
+						'url' => esc_url( PAGESATHI_PLANS_URL ),
 					],
 				],
 			]

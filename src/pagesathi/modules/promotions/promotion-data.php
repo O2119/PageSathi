@@ -69,7 +69,7 @@ class PromotionData {
 				esc_html__( 'Fully customize your headlines.', 'pagesathi' ),
 			],
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-			'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'upgrade_url' => pagesathi_upgrade_url(),
 		];
 
 		return $this->filter_data( Utils::ANIMATED_HEADLINE, $data );
@@ -86,7 +86,7 @@ class PromotionData {
 				esc_html__( 'Seamlessly customize video appearance.', 'pagesathi' ),
 			],
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-			'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'upgrade_url' => pagesathi_upgrade_url(),
 		];
 
 		return $this->filter_data( Utils::VIDEO_PLAYLIST, $data );
@@ -103,7 +103,7 @@ class PromotionData {
 				esc_html__( 'Create unique, interactive designs.', 'pagesathi' ),
 			],
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-			'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'upgrade_url' => pagesathi_upgrade_url(),
 		];
 
 		return $this->filter_data( Utils::CTA, $data );
@@ -120,7 +120,7 @@ class PromotionData {
 				esc_html__( 'Showcase multiple items with style.', 'pagesathi' ),
 			],
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-			'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'upgrade_url' => pagesathi_upgrade_url(),
 		];
 
 		return $this->filter_data( Utils::IMAGE_CAROUSEL, $data );
@@ -137,7 +137,7 @@ class PromotionData {
 				esc_html__( 'Customize layouts for visual appeal.', 'pagesathi' ),
 			],
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
-			'upgrade_url' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'upgrade_url' => pagesathi_upgrade_url(),
 		];
 
 		return $this->filter_data( Utils::TESTIMONIAL_WIDGET, $data );

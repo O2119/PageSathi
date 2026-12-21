@@ -12,7 +12,7 @@ class Filtered_Promotions_Manager {
 
 	public static function get_editor_panel_sticky_promotion(): array {
 		$promotion_data = [
-			'url' => pagesathi_help_center_url() ?: admin_url( 'site-health.php' ),
+			'url' => pagesathi_upgrade_url(),
 			'message' => __( 'Access all Pro widgets.', 'pagesathi' ),
 			'button_text' => __( 'Upgrade Now', 'pagesathi' ),
 		];

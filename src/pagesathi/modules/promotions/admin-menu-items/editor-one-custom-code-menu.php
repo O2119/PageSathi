@@ -54,7 +54,7 @@ class Editor_One_Custom_Code_Menu extends Base_Promotion_Template implements Men
 	}
 
 	protected function get_cta_url(): string {
-		return ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) );
+		return pagesathi_upgrade_url();
 	}
 
 	protected function get_video_url(): string {

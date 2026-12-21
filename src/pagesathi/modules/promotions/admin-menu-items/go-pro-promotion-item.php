@@ -47,12 +47,7 @@ class Go_Pro_Promotion_Item implements Admin_Menu_Item_With_Page {
 	}
 
 	public static function get_url() {
-		$assets_data = self::get_side_menu_assets_data();
-		$url         = ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) );
-
-		if ( ! empty( $assets_data['is_active'] ) && Filtered_Promotions_Manager::is_allowed_promotion_url( $assets_data['url'] ?? null ) ) {
-			$url = $assets_data['url'];
-		}
+		$url = pagesathi_upgrade_url();
 
 		$promotion_data = Filtered_Promotions_Manager::get_filtered_promotion_data(
 			[ 'upgrade_url' => $url ],

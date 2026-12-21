@@ -111,9 +111,9 @@ class Module extends BaseModule {
 				'editor' => admin_url( 'edit.php?post_type=pagesathi_library' ),
 				'connect' => $this->get_connect_url(),
 				'signUp' => $this->get_connect_url( 'signup' ),
-				'comparePlans' => 'https://go.elementor.com/go-pro-onboarding-editor-features-step-upgrade/',
+				'comparePlans' => PAGESATHI_PLANS_URL,
 				'createNewPage' => Plugin::$instance->documents->get_create_new_post_url(),
-				'upgradeUrl' => 'https://go.elementor.com/go-pro-onboarding-editor-header-upgrade/',
+				'upgradeUrl' => PAGESATHI_PLANS_URL,
 			],
 		] );
 	}

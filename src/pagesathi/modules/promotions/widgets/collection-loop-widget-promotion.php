@@ -56,8 +56,8 @@ class Collection_Loop_Widget_Promotion {
 			'content' => __( 'Upgrade to connect custom layouts directly to your site database, seamlessly rendering dynamic content queries that engage your site visitors.', 'pagesathi' ),
 			'ctaText' => __( 'Upgrade now', 'pagesathi' ),
 			'image' => self::LOOP_PROMOTION_IMAGE_URL,
-			'widgetCtaUrl' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
-			'sectionCtaUrl' => ( pagesathi_help_center_url() ?: admin_url( 'site-health.php' ) ),
+			'widgetCtaUrl' => pagesathi_upgrade_url(),
+			'sectionCtaUrl' => pagesathi_upgrade_url(),
 		];
 	}
 }

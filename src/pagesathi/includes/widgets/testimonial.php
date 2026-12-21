@@ -112,7 +112,7 @@ class Widget_Testimonial extends Widget_Base {
 			'image' => esc_url( PAGESATHI_ASSETS_URL . 'images/go-pro.svg' ),
 			'image_alt' => esc_attr__( 'Upgrade', 'pagesathi' ),
 			'description' => esc_html__( 'View Elementor Pro testimonial options.', 'pagesathi' ),
-			'upgrade_url' => esc_url( 'https://go.elementor.com/go-pro-testimonial-widget/' ),
+			'upgrade_url' => esc_url( PAGESATHI_PLANS_URL ),
 			'upgrade_text' => esc_html__( 'Upgrade Now', 'pagesathi' ),
 		];
 	}
