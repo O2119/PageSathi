@@ -399,7 +399,7 @@ final class PageSathi_Migration {
 		$active = defined( 'ELEMENTOR_VERSION' );
 		?>
 		<div class="wrap" style="max-width:1100px">
-		<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ); ?>">&larr; Migration Manager</a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ); ?>">&larr; Import selected pages</a>
 		<h1><?php echo esc_html( get_the_title( $id ) ); ?></h1>
 		<p>Live design <strong><?php echo $backup ? 'PageSathi' : 'Elementor'; ?></strong> &middot; <a href="<?php echo esc_url( get_permalink( $id ) ); ?>" target="_blank" rel="noopener">View live page ↗</a></p>
 		<?php if ( ! $active ) : ?><p>Activate Elementor to preview or switch designs.</p><?php endif; ?>
@@ -656,7 +656,7 @@ final class PageSathi_Migration {
 	const SLUG = 'pagesathi-migrations';
 
 	public static function menu() {
-		add_submenu_page( 'pagesathi-home', 'Migration Manager', 'Migration Manager', 'manage_options', self::SLUG, [ self::class, 'manager' ] );
+		add_submenu_page( 'pagesathi-home', 'Import selected pages', 'Import selected pages', 'manage_options', self::SLUG, [ self::class, 'manager' ] );
 	}
 
 	private static function permitted() {
@@ -779,7 +779,7 @@ final class PageSathi_Migration {
 		] );
 		?>
 		<div class="wrap" id="ps-mm">
-		<h1>Migration Manager</h1>
+		<h1>Import selected pages</h1>
 		<style>
 		#ps-mm{max-width:1280px;color:#162944}#ps-mm .mm-box{background:white;border:1px solid #dbe1eb;border-radius:14px;padding:18px;margin:16px 0}
 		#ps-mm .mm-top{background:#132747;color:white;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
@@ -1182,6 +1182,9 @@ add_action( 'init', [ 'PageSathi_Migration', 'original_preview' ], 1 );
 add_action( 'admin_post_pagesathi_recover', [ 'PageSathi_Migration', 'recover' ] );
 add_action( 'admin_post_pagesathi_switch', [ 'PageSathi_Migration', 'handle' ] );
 
+if ( is_admin() ) {
+	require_once __DIR__ . '/migration-center.php';
+}
 add_action( 'admin_menu', [ 'PageSathi_Migration', 'menu' ], 999 );
 add_action( 'admin_post_pagesathi_batch', [ 'PageSathi_Migration', 'start' ] );
 add_action( 'wp_ajax_pagesathi_progress', [ 'PageSathi_Migration', 'poll' ] );

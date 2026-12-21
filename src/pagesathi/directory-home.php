@@ -70,7 +70,7 @@ function pagesathi_directory_home() {
 				<a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><span aria-hidden="true" class="dashicons dashicons-plus-alt2"></span><?php esc_html_e( 'Create New Page', 'pagesathi' ); ?></a>
 			<?php endif; ?>
 			<?php if ( $can_import ) : ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-migrations' ) ); ?>"><?php esc_html_e( 'Import from Elementor', 'pagesathi' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-migration-center' ) ); ?>"><?php esc_html_e( 'Migration Center', 'pagesathi' ); ?></a>
 			<?php endif; ?>
 			</div>
 		</section>
