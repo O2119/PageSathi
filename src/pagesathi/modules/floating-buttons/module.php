@@ -65,6 +65,65 @@ class Module extends BaseModule {
 		$menu_data_provider->register_menu( new Editor_One_Floating_Elements_Menu() );
 	}
 
+	// Both builders register this list. Only change navigation, never the shared post type.
+	public function select_floating_navigation( $screen ): void {
+		if ( 'edit-e-floating-buttons' !== $screen->id ) {
+			return;
+		}
+
+		$elementor = 'elementor' === ( $_GET['ps_builder'] ?? '' );
+		$filter = $elementor ? 'pagesathi/editor-one/menu/pagesathi_post_types' : 'elementor/editor-one/menu/elementor_post_types';
+		add_filter( $filter, static function ( array $types ): array {
+			unset( $types[ self::CPT_FLOATING_BUTTONS ] );
+			return $types;
+		}, PHP_INT_MAX );
+
+		add_filter( 'parent_file', static function () use ( $elementor ) {
+			return $elementor ? 'elementor-home' : 'pagesathi-home';
+		}, PHP_INT_MAX );
+		add_filter( 'submenu_file', static function () use ( $elementor ) {
+			return $elementor ? 'elementor-editor' : 'pagesathi-editor';
+		}, PHP_INT_MAX );
+
+		if ( $elementor ) {
+			add_action( 'restrict_manage_posts', static function ( $type, $which ) {
+				if ( self::CPT_FLOATING_BUTTONS === $type && 'top' === $which ) {
+					echo '<input type="hidden" name="ps_builder" value="elementor">';
+				}
+			}, 10, 2 );
+			add_filter( 'views_edit-e-floating-buttons', static function ( $views ) {
+				foreach ( $views as &$view ) {
+					$view = str_replace( 'post_type=e-floating-buttons', 'post_type=e-floating-buttons&amp;ps_builder=elementor', $view );
+				}
+				return $views;
+			} );
+		}
+	}
+
+	public function mark_elementor_floating_links(): void {
+		// Elementor mounts its menu asynchronously. Preserve the default PageSathi URL.
+		wp_print_inline_script_tag( <<<'JS'
+(() => {
+	const roots = document.querySelectorAll('#toplevel_page_elementor-home, .e-has-sidebar-navigation #editor-one-sidebar-navigation');
+	for (const root of roots) {
+		const markLinks = () => {
+			for (const link of root.querySelectorAll('a[href*="post_type=e-floating-buttons"]')) {
+				const url = new URL(link.href);
+				if (url.origin !== location.origin || !url.pathname.endsWith('/edit.php') ||
+					url.searchParams.get('post_type') !== 'e-floating-buttons' ||
+					url.searchParams.has('action') || url.searchParams.has('ps_builder')) continue;
+				url.searchParams.set('ps_builder', 'elementor');
+				link.href = url.href;
+			}
+		};
+		markLinks();
+		new MutationObserver(markLinks).observe(root, {childList: true, subtree: true});
+	}
+})();
+JS
+		);
+	}
+
 	public function __construct() {
 		parent::__construct();
 
@@ -81,6 +140,11 @@ class Module extends BaseModule {
 		}
 
 		$this->register_contact_pages_cpt();
+
+		if ( is_admin() && defined( 'ELEMENTOR_VERSION' ) ) {
+			add_action( 'current_screen', [ $this, 'select_floating_navigation' ], -100 );
+			add_action( 'admin_footer', [ $this, 'mark_elementor_floating_links' ] );
+		}
 
 		add_action( 'pagesathi/documents/register', function ( Documents_Manager $documents_manager ) {
 			$documents_manager->register_document_type(
