@@ -4,7 +4,7 @@ Tags: page builder, local business, hindi, whatsapp, visual editor
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.5.9
+Stable tag: 4.5.10
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -115,6 +115,9 @@ Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled 
 Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
 
 == Changelog ==
+
+= 4.5.10 =
+* Restore Editor and Quick Start with server-rendered shortcuts, recent pages and PageSathi branding.
 
 = 4.5.9 =
 * Search across settings, see unsaved changes, validate selection lists and confirm saves. Fix editor links and form navigation.

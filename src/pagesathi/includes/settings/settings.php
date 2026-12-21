@@ -108,7 +108,95 @@ class Settings extends Settings_Page {
 	}
 
 	public function display_home_screen() {
-		echo '<div id="e-home-screen"></div>';
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+		$pages = current_user_can( 'edit_pages' ) && in_array( 'page', (array) Plugin::get_enabled_post_types(), true );
+		$admin = current_user_can( 'manage_options' );
+		$recent = $pages ? get_posts( [
+			'post_type' => 'page',
+			'post_status' => [ 'publish', 'draft', 'private', 'pending', 'future' ],
+			'numberposts' => 15,
+			'orderby' => 'modified',
+			'order' => 'DESC',
+			'perm' => 'editable',
+			'meta_key' => '_pagesathi_edit_mode',
+			'meta_value' => 'builder',
+		] ) : [];
+		?>
+		<hr class="wp-header-end">
+		<div class="wrap ps-start">
+			<style>
+			.ps-start{max-width:1120px;margin:24px 18px 80px 0;color:#162d48}
+			.ps-start .ps-welcome{background:linear-gradient(110deg,#132843,#203f64);color:#fff;padding:clamp(20px,3vw,38px);border-radius:16px}
+			.ps-start .ps-welcome h1{color:#fff;font-size:clamp(25px,2.6vw,34px);font-weight:650;line-height:1.25;padding:0;margin:8px 0}
+			.ps-start .ps-welcome small{letter-spacing:1.6px;color:#ffbe8e;font-weight:700;font-size:12px}
+			.ps-start .ps-welcome>p{font-size:15px;color:#e0eaf6;margin:0 0 20px}
+			.ps-start .ps-links{display:flex;gap:10px;flex-wrap:wrap}
+			.ps-start .ps-links a{padding:12px 17px;font-weight:600;border:1px solid #8fa7c4;border-radius:8px;color:#fff}
+			.ps-start .ps-links a:first-child{background:#ff944e;color:#142941;border-color:#ff944e}
+			.ps-start a{text-decoration:none;line-height:1.5;font-size:14px}
+			.ps-start a:hover{text-decoration:underline}
+			.ps-start a:focus-visible{outline:3px solid #3185d0;outline-offset:3px}
+			.ps-start .ps-panels{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:16px;margin-top:16px}
+			.ps-start .ps-panels section{background:#fff;border:1px solid #d7e1ed;border-radius:14px;padding:20px;overflow-wrap:anywhere}
+			.ps-start .ps-panels h2{margin:0 0 12px;font-size:18px;line-height:1.4;color:#162d48}
+			.ps-start .ps-panels a{display:flex;align-items:center;gap:10px;padding:13px 0;border-top:1px solid #e6ecf3;font-weight:600;color:#154c83}
+			.ps-start .ps-panels span{margin-inline-start:auto;color:#51657b;font-size:12px;font-weight:400}
+			.ps-start .ps-panels p{font-size:14px;line-height:1.65;color:#475c75}
+			@media(max-width:960px){.ps-start .ps-panels{grid-template-columns:1fr}.ps-start{margin-inline-end:10px}}
+			</style>
+			<section class="ps-welcome">
+				<small>PAGESATHI</small>
+				<h1><?php esc_html_e( 'Quick start', 'pagesathi' ); ?></h1>
+				<p><?php echo $pages ? esc_html__( 'Start a new page or continue editing a PageSathi design.', 'pagesathi' ) : esc_html__( 'Choose what to edit in PageSathi.', 'pagesathi' ); ?></p>
+				<div class="ps-links">
+					<?php if ( $pages && current_user_can( get_post_type_object( 'page' )->cap->create_posts ) ) : ?>
+						<a href="<?php echo esc_url( Plugin::$instance->documents->get_create_new_post_url( 'page' ) ); ?>"><?php esc_html_e( 'Create new page', 'pagesathi' ); ?></a>
+					<?php endif; ?>
+					<?php if ( current_user_can( 'edit_pages' ) ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=page' ) ); ?>"><?php esc_html_e( 'All pages', 'pagesathi' ); ?></a>
+					<?php endif; ?>
+					<?php if ( $admin ) : ?>
+						<a href="<?php echo esc_url( self::get_url() ); ?>"><?php esc_html_e( 'Editor settings', 'pagesathi' ); ?></a>
+					<?php endif; ?>
+				</div>
+			</section>
+			<div class="ps-panels">
+				<section>
+					<h2><?php esc_html_e( 'Recent pages', 'pagesathi' ); ?></h2>
+					<?php
+					$count = 0;
+					foreach ( $recent as $item ) :
+						if ( ! current_user_can( 'edit_post', $item->ID ) || get_post_meta( $item->ID, '_pagesathi_switch_source', true ) ) {
+							continue;
+						}
+						$url = add_query_arg( [ 'post' => $item->ID, 'action' => 'pagesathi' ], admin_url( 'post.php' ) );
+						?>
+						<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( get_the_title( $item ) ?: __( 'Untitled page', 'pagesathi' ) ); ?><span><?php echo esc_html( get_the_modified_date( 'M j, Y', $item ) ); ?></span></a>
+						<?php
+						if ( ++$count >= 5 ) {
+							break;
+						}
+					endforeach;
+					if ( ! $count ) :
+						?>
+						<p><?php echo $pages ? esc_html__( 'Pages you edit with PageSathi will appear here.', 'pagesathi' ) : esc_html__( 'Editing pages requires access to Pages and support for Pages in General settings.', 'pagesathi' ); ?></p>
+					<?php endif; ?>
+				</section>
+				<section>
+					<h2><?php esc_html_e( 'Shortcuts', 'pagesathi' ); ?></h2>
+					<?php if ( post_type_exists( 'pagesathi_library' ) && current_user_can( get_post_type_object( 'pagesathi_library' )->cap->edit_posts ) ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=pagesathi_library&tabs_group=library' ) ); ?>"><?php esc_html_e( 'Saved templates', 'pagesathi' ); ?><span aria-hidden="true">→</span></a>
+					<?php endif; ?>
+					<?php if ( $admin && current_user_can( 'unfiltered_html' ) ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-migration-center' ) ); ?>"><?php esc_html_e( 'Migration Center', 'pagesathi' ); ?><span aria-hidden="true">→</span></a>
+					<?php endif; ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-home' ) ); ?>"><?php esc_html_e( 'PageSathi dashboard', 'pagesathi' ); ?><span aria-hidden="true">→</span></a>
+				</section>
+			</div>
+		</div>
+		<?php
 	}
 
 	private function register_editor_one_settings_menu( Menu_Data_Provider $menu_data_provider ) {

@@ -51,7 +51,6 @@ class PageSathi_One_Menu_Manager {
 		add_action( 'admin_head', [ $this, 'hide_legacy_templates_menu' ] );
 		add_action( 'admin_head', [ $this, 'hide_legacy_pagesathi_menu' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_menu_assets' ] );
-		add_action( 'admin_print_scripts-toplevel_page_pagesathi-dashboard', [ $this, 'enqueue_home_screen_on_editor_page' ] );
 	}
 
 	public function check_if_pro_module_is_enabled(): void {
@@ -63,7 +62,7 @@ class PageSathi_One_Menu_Manager {
 	}
 
 	public function register_pagesathi_home_submenus(): void {
-		$hook = add_submenu_page(
+		add_submenu_page(
 			Menu_Config::PAGESATHI_HOME_MENU_SLUG,
 			esc_html__( 'Editor', 'pagesathi' ),
 			esc_html__( 'Editor', 'pagesathi' ),
@@ -72,10 +71,6 @@ class PageSathi_One_Menu_Manager {
 			[ $this, 'render_editor_page' ],
 			20
 		);
-
-		if ( $hook ) {
-			add_action( 'admin_print_scripts-' . $hook, [ $this, 'enqueue_home_screen_on_editor_page' ] );
-		}
 
 		do_action( 'pagesathi/editor-one/menu/register_submenus' );
 	}
@@ -167,14 +162,6 @@ class PageSathi_One_Menu_Manager {
 		$templates_url = admin_url( 'edit.php?post_type=pagesathi_library&tabs_group=library' );
 		wp_safe_redirect( $templates_url );
 		exit;
-	}
-
-	public function enqueue_home_screen_on_editor_page(): void {
-		$home_module = Plugin::instance()->modules_manager->get_modules( 'home' );
-
-		if ( $home_module && method_exists( $home_module, 'enqueue_home_screen_scripts' ) ) {
-			$home_module->enqueue_home_screen_scripts();
-		}
 	}
 
 	public function fix_theme_builder_submenu_url( $menu ) {

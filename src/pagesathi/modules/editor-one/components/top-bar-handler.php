@@ -64,7 +64,8 @@ class Top_Bar_Handler {
 			'pagesathiOneTopBarConfig',
 			[
 				'version' => PAGESATHI_VERSION,
-				'title' => __( 'website builder', 'pagesathi' ),
+				'title' => 'PageSathi',
+				'brandIcon' => esc_url_raw( PAGESATHI_ASSETS_URL . 'images/pagesathi-monogram.svg' ),
 				'environment' => apply_filters( 'pagesathi/environment', 'production' ),
 				'locale' => $wordpress_locale,
 				'localeLanguageBaseUrls' => $locale_language_base_urls,

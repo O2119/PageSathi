@@ -43,7 +43,8 @@ abstract class App extends Module {
 		if ( $canonical_ui ) {
 			pagesathi_enqueue_admin_slug_links();
 			$scripts = wp_scripts();
-			$canonical_ui = isset( $scripts->registered[ $handle ] );
+			// Elementor coexists without the legacy URL rewriter. Keep the app loader available.
+			$canonical_ui = isset( $scripts->registered[ $handle ], $scripts->registered['pagesathi-admin-slugs'] );
 			if ( $canonical_ui ) {
 				$scripts->registered[ $handle ]->deps[] = 'pagesathi-admin-slugs';
 				$scripts->registered[ $handle ]->deps = array_values( array_unique( $scripts->registered[ $handle ]->deps ) );

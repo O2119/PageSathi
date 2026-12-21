@@ -44682,7 +44682,7 @@ function pagesathiTransitionChild(React, owner, child) {
 								alignItems: "center",
 								gap: 1,
 								flexWrap: "nowrap",
-								children: [(0, import_jsx_runtime.jsx)(ZZ, {}), !y && (0, import_jsx_runtime.jsx)(na, {
+								children: [(0, import_jsx_runtime.jsx)("img",{src:window.pagesathiOneTopBarConfig.brandIcon,alt:"",width:26,height:26}), !y && (0, import_jsx_runtime.jsx)(na, {
 									variant: "button",
 									fontSize: "20px",
 									fontWeight: 400,
