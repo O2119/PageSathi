@@ -1765,7 +1765,7 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 			disableGutters: true,
 			onMouseEnter,
 			ref: anchorRef
-		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {
+		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {className:"ps-nav-row",
 			selected: isActive || isPopoverOpen,
 			sx: { height: 36 }
 		}, /*#__PURE__*/ react.default.createElement(MenuIcon, null, /*#__PURE__*/ react.default.createElement(IconComponent, null))), /*#__PURE__*/ react.default.createElement(StyledPopover, {
@@ -1799,7 +1799,7 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 				onClick: function onClick() {
 					return handleChildClick(childItem);
 				},
-				selected: childItem.slug === activeChildSlug
+				"aria-current":childItem.slug === activeChildSlug ? "page" : undefined,selected: childItem.slug === activeChildSlug
 			}, /*#__PURE__*/ react.default.createElement(_pagesathi_ui.ListItemText, {
 				primary: childItem.label,
 				primaryTypographyProps: { variant: "body2" }
@@ -1836,7 +1836,7 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 		}, /*#__PURE__*/ react.default.createElement(_pagesathi_ui.Tooltip, {
 			title: item.label,
 			placement: isRtlLanguage ? "left" : "right"
-		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {
+		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {className:"ps-nav-row",
 			onClick,
 			selected: isActive,
 			sx: { height: 36 }
@@ -2008,8 +2008,8 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 		var handleUpgradeClick = function handleUpgradeClick() {
 			window.open(upgradeUrl, "_blank");
 		};
-		if (collapsed) return /*#__PURE__*/ react.default.createElement(CollapsedCtaContainer, null, /*#__PURE__*/ react.default.createElement(CollapsedCtaButton, { onClick: handleUpgradeClick }, /*#__PURE__*/ react.default.createElement(_pagesathi_icons.CrownFilledIcon, null)));
-		return /*#__PURE__*/ react.default.createElement(CtaContainer, null, /*#__PURE__*/ react.default.createElement(CtaButton, {
+		if (collapsed) return /*#__PURE__*/ react.default.createElement(CollapsedCtaContainer, null, /*#__PURE__*/ react.default.createElement(CollapsedCtaButton, { "aria-label": upgradeText, onClick: handleUpgradeClick }, /*#__PURE__*/ react.default.createElement(_pagesathi_icons.CrownFilledIcon, null)));
+		return /*#__PURE__*/ react.default.createElement(CtaContainer, null, /*#__PURE__*/ react.default.createElement(CtaButton, {className:"ps-upgrade",
 			startIcon: /*#__PURE__*/ react.default.createElement(_pagesathi_icons.CrownFilledIcon, null),
 			onClick: handleUpgradeClick,
 			variant: "outlined",
@@ -2062,13 +2062,13 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 	var SidebarHeader = function SidebarHeader(_ref) {
 		var siteTitle = _ref.siteTitle;
 		var onCollapse = _ref.onCollapse;
-		return /*#__PURE__*/ react.default.createElement(HeaderContainer, null, /*#__PURE__*/ react.default.createElement(HeaderContent, null, /*#__PURE__*/ react.default.createElement(SiteIconBox, null, /*#__PURE__*/ react.default.createElement(EditorIcon, null)), /*#__PURE__*/ react.default.createElement(SiteTitle, {
+		return /*#__PURE__*/ react.default.createElement(HeaderContainer, {className:"ps-nav-head",}, /*#__PURE__*/ react.default.createElement(HeaderContent, null, /*#__PURE__*/ react.default.createElement(SiteIconBox, {className:"ps-nav-mark",}, /*#__PURE__*/ react.default.createElement(EditorIcon, null)), /*#__PURE__*/ react.default.createElement(SiteTitle, {
 			variant: "subtitle1",
 			component: "div"
-		}, siteTitle), /*#__PURE__*/ react.default.createElement(SearchButton, { onClick: function finderAction() {
+		}, siteTitle), /*#__PURE__*/ react.default.createElement(SearchButton, { className:"ps-find","aria-label":"Search",title:"Search",onClick: function finderAction() {
 			$e.route("finder");
 		} }, /*#__PURE__*/ react.default.createElement(_pagesathi_icons_SearchIcon.default, null))), /*#__PURE__*/ react.default.createElement(CollapseButton, {
-			onClick: onCollapse,
+			className:"ps-fold","aria-label":"Collapse menu",title:"Collapse menu",onClick: onCollapse,
 			size: "small",
 			expanded: true
 		}, /*#__PURE__*/ react.default.createElement(_pagesathi_icons_ChevronRightIcon.default, null)));
@@ -2098,7 +2098,7 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 				return true;
 			}
 			var stored = (function(psSidebarKey){var psSidebarValue=localStorage.getItem(psSidebarKey);return psSidebarValue===null?localStorage.getItem("elementor_sidebar_menu_expanded_v2_"+psSidebarKey.slice(35)):psSidebarValue;})(storageKey);
-			if (null === stored) return true;
+			if (null === stored) return item.slug === "pagesathi-templates";
 			return "true" === stored;
 		}), 2);
 		var isExpanded = _useState2[0];
@@ -2133,9 +2133,9 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 			disablePadding: true,
 			dense: true,
 			disableGutters: true
-		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {
+		}, /*#__PURE__*/ react.default.createElement(MenuItemButton, {className:"ps-nav-row",
 			onClick: handleClick,
-			selected: isActive && !hasChildren
+			"aria-expanded":hasChildren ? isExpanded : undefined,"aria-current":isActive && !hasChildren ? "page" : undefined,selected: isActive && !hasChildren
 		}, /*#__PURE__*/ react.default.createElement(MenuIcon, null, /*#__PURE__*/ react.default.createElement(IconComponent, null)), /*#__PURE__*/ react.default.createElement(_pagesathi_ui.ListItemText, {
 			primary: item.label,
 			primaryTypographyProps: { variant: "body2" }
@@ -2154,13 +2154,13 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 				disablePadding: true,
 				dense: true,
 				disableGutters: true
-			}, /*#__PURE__*/ react.default.createElement(ChildMenuItemButton, {
+			}, /*#__PURE__*/ react.default.createElement(ChildMenuItemButton, {className:"ps-nav-child",
 				component: "a",
 				href: childItem.url,
 				onClick: function onClick() {
 					return handleChildClick(childItem);
 				},
-				selected: childItem.slug === activeChildSlug
+				"aria-current":childItem.slug === activeChildSlug ? "page" : undefined,selected: childItem.slug === activeChildSlug
 			}, /*#__PURE__*/ react.default.createElement(_pagesathi_ui.ListItemText, {
 				primary: childItem.label,
 				primaryTypographyProps: {
@@ -2215,29 +2215,27 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 	var TRANSITION_DURATION = 300;
 	var useSidebarCollapse = function useSidebarCollapse() {
 		var _useState2 = _slicedToArray((0, react.useState)(function() {
-			var stored = (function(psSidebarKey){var psSidebarValue=localStorage.getItem(psSidebarKey);return psSidebarValue===null?localStorage.getItem("elementor_sidebar_collapsed"):psSidebarValue;})(STORAGE_KEY);
-			if (null !== stored) return "true" === stored;
-			return window.innerWidth <= AUTO_COLLAPSE_BREAKPOINT;
+			return readSidebarMode();
 		}), 2);
+		function readSidebarMode() {
+			if (window.innerWidth <= 782) return false;
+			if (window.innerWidth <= AUTO_COLLAPSE_BREAKPOINT) return true;
+			return localStorage.getItem(STORAGE_KEY) === "true";
+		}
 		var isCollapsed = _useState2[0];
 		var setIsCollapsed = _useState2[1];
 		(0, react.useEffect)(function() {
-			var mediaQuery = window.matchMedia("(max-width: ".concat(AUTO_COLLAPSE_BREAKPOINT, "px)"));
-			var handleResize = function handleResize(e) {
-				if (e.matches) setIsCollapsed(true);
-				else setIsCollapsed("true" === (function(psSidebarKey){var psSidebarValue=localStorage.getItem(psSidebarKey);return psSidebarValue===null?localStorage.getItem("elementor_sidebar_collapsed"):psSidebarValue;})(STORAGE_KEY));
-			};
-			mediaQuery.addEventListener("change", handleResize);
-			return function() {
-				return mediaQuery.removeEventListener("change", handleResize);
-			};
+			var sizes = [window.matchMedia("(max-width: 782px)"),window.matchMedia("(max-width: 960px)")];
+			function refresh() { setIsCollapsed(readSidebarMode()); }
+			sizes.forEach(function(query){query.addEventListener("change",refresh);});
+			return function(){sizes.forEach(function(query){query.removeEventListener("change",refresh);});};
 		}, []);
 		var toggleCollapse = (0, react.useCallback)(function() {
 			var newState = !isCollapsed;
 			var body = document.body;
 			body.classList.add("e-sidebar-transitioning");
 			setIsCollapsed(newState);
-			localStorage.setItem(STORAGE_KEY, String(newState));
+			if (window.innerWidth > AUTO_COLLAPSE_BREAKPOINT) localStorage.setItem(STORAGE_KEY, String(newState));
 			setTimeout(function() {
 				body.classList.remove("e-sidebar-transitioning");
 			}, TRANSITION_DURATION);
@@ -2322,13 +2320,13 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 		var toggleCollapse = _useSidebarCollapse.toggleCollapse;
 		useAdminMenuOffset();
 		var showUpgradeCta = !config.isMinimal;
-		if (isCollapsed) return /*#__PURE__*/ react.default.createElement(NavContainer, {
+		if (isCollapsed) return /*#__PURE__*/ react.default.createElement(NavContainer, {className:"ps-nav","aria-label":"PageSathi",
 			component: "nav",
 			collapsed: true
-		}, /*#__PURE__*/ react.default.createElement(CollapsedHeaderContainer, null, /*#__PURE__*/ react.default.createElement(SiteIconBox, null, /*#__PURE__*/ react.default.createElement(EditorIcon, null)), /*#__PURE__*/ react.default.createElement(CollapseButton, {
-			onClick: toggleCollapse,
+		}, /*#__PURE__*/ react.default.createElement(CollapsedHeaderContainer, {className:"ps-nav-head",}, /*#__PURE__*/ react.default.createElement(SiteIconBox, {className:"ps-nav-mark",}, /*#__PURE__*/ react.default.createElement(EditorIcon, null)), /*#__PURE__*/ react.default.createElement(CollapseButton, {
+			className:"ps-fold","aria-label":"Expand menu",title:"Expand menu",onClick: toggleCollapse,
 			size: "small"
-		}, /*#__PURE__*/ react.default.createElement(_pagesathi_icons_ChevronRightIcon.default, null))), /*#__PURE__*/ react.default.createElement(ScrollableContent, null, /*#__PURE__*/ react.default.createElement(SidebarCollapsedMenu, {
+		}, /*#__PURE__*/ react.default.createElement(_pagesathi_icons_ChevronRightIcon.default, null))), /*#__PURE__*/ react.default.createElement(ScrollableContent, {className:"ps-nav-scroll",}, /*#__PURE__*/ react.default.createElement(SidebarCollapsedMenu, {
 			menuItems: config.menuItems,
 			level4Groups: config.level4Groups,
 			activeMenuSlug: config.activeMenuSlug,
@@ -2339,10 +2337,10 @@ var import_prop_types = /* @__PURE__ */ __toESM(require_prop_types());
 			hasPro: config.hasPro,
 			collapsed: true
 		})));
-		return /*#__PURE__*/ react.default.createElement(NavContainer, { component: "nav" }, /*#__PURE__*/ react.default.createElement(SidebarHeader, {
+		return /*#__PURE__*/ react.default.createElement(NavContainer, {className:"ps-nav","aria-label":"PageSathi", component: "nav" }, /*#__PURE__*/ react.default.createElement(SidebarHeader, {
 			siteTitle: config.siteTitle,
 			onCollapse: toggleCollapse
-		}), /*#__PURE__*/ react.default.createElement(ScrollableContent, null, /*#__PURE__*/ react.default.createElement(SidebarMenu, {
+		}), /*#__PURE__*/ react.default.createElement(ScrollableContent, {className:"ps-nav-scroll",}, /*#__PURE__*/ react.default.createElement(SidebarMenu, {
 			menuItems: config.menuItems,
 			level4Groups: config.level4Groups,
 			activeMenuSlug: config.activeMenuSlug,

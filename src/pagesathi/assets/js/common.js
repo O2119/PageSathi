@@ -2405,7 +2405,12 @@ var import_module = /* @__PURE__ */ __toESM(require_module());
 				key: "close",
 				value: function close() {
 					if (!_superPropGet$6(ComponentModalBase, "close", this, 3)([])) return false;
-					pagesathi.hooks.applyFilters("component/modal/close", this.layout.getModal().hide.bind(this.layout.getModal()), this)();
+					var modal = this.layout.getModal();
+					var hide = modal.hide.bind(modal);
+					if (window.pagesathi && window.pagesathi.hooks && typeof window.pagesathi.hooks.applyFilters === "function") {
+						hide = window.pagesathi.hooks.applyFilters("component/modal/close", hide, this);
+					}
+					hide();
 					return true;
 				}
 			},
