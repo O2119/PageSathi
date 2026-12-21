@@ -1141,7 +1141,7 @@
 		function EditorOneMenu() {
 			var _window;
 			_classCallCheck(this, EditorOneMenu);
-			this.config = ((_window = window) === null || _window === void 0 ? void 0 : _window.editorOneMenuConfig) || {};
+			this.config = ((_window = window) === null || _window === void 0 ? void 0 : _window.pageSathiMenuConfig) || {};
 		}
 		return _createClass(EditorOneMenu, [
 			{
@@ -1158,7 +1158,7 @@
 			{
 				key: "isSidebarNavigationActive",
 				value: function isSidebarNavigationActive() {
-					return document.body.classList.contains("e-has-sidebar-navigation");
+					return document.body.classList.contains("ps-has-sidebar-navigation");
 				}
 			},
 			{

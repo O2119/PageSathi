@@ -37,7 +37,7 @@ class Sidebar_Navigation_Handler {
 			return $classes;
 		}
 
-		$classes .= ' e-has-sidebar-navigation e-has-pagesathi-home-menu';
+		$classes .= ' ps-has-sidebar-navigation e-has-pagesathi-home-menu';
 
 		return $classes;
 	}

@@ -354,7 +354,7 @@ class PageSathi_One_Menu_Manager {
 		];
 
 		wp_enqueue_script(
-			'editor-one-menu',
+			'pagesathi-editor-one-menu',
 			PAGESATHI_ASSETS_URL . 'js/editor-one-menu' . $min_suffix . '.js',
 			[],
 			PAGESATHI_VERSION,
@@ -362,8 +362,8 @@ class PageSathi_One_Menu_Manager {
 		);
 
 		wp_localize_script(
-			'editor-one-menu',
-			'editorOneMenuConfig',
+			'pagesathi-editor-one-menu',
+			'pageSathiMenuConfig',
 			$config
 		);
 	}
