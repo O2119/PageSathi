@@ -1,3 +1,11 @@
+# Bulk migration in PageSathi 4.5.2
+
+Open PageSathi → Migration Manager as an administrator with unfiltered HTML and page publishing permissions. Select up to 50 published pages per list. Check compatibility, then create draft previews. Compare each original and draft before choosing Import reviewed pages. Preview sizes are available via Compare sizes. Forms, site kits and Theme Builder rules need manual review. Do not publish drafts separately.
+
+Each batch runs one page per WordPress cron event or authenticated progress request. Keep the tab open when cron is disabled. Jobs expire after 24 hours. Each page retains its last 20 operations. A failed page does not cancel the others. Already migrated pages may be selected only for restoration. Keep Elementor active and restore before editing. A modified page requires manual review. Back up the site before migrating.
+
+For automated QA, use the disposable installation below and run test-bulk-migration.php from its WordPress root with PAGESATHI_QA=disposable and PHP 8.2. The suite creates test pages and drafts. Reset the disposable database afterwards.
+
 # PageSathi 4.5.0
 
 Use a staging copy. Keep Elementor active, open PageSathi as an administrator with unfiltered HTML and select a published page. Choose Check compatibility, then Create preview draft. Compare all three widths with the original before confirming. The switch keeps the original page ID, content and URL. The preview is a separate WordPress draft. Discard it manually after review and never publish it separately.
