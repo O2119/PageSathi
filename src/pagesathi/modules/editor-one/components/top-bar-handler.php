@@ -11,19 +11,89 @@ class Top_Bar_Handler {
 
 	public function __construct() {
 		$this->menu_data_provider = Menu_Data_Provider::instance();
+		add_action( 'current_screen', [ $this, 'isolate_submissions' ], 20 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'in_admin_header', [ $this, 'render_top_bar_container' ] );
 	}
 
+	// Standalone admin pages share the bar without inheriting the editor sidebar.
+	private function has_header(): bool {
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return false;
+		}
+		return $this->menu_data_provider->is_editor_one_admin_page()
+			|| (bool) preg_match( '/_page_pagesathi-[a-z0-9_-]+$/D', $screen->id )
+			|| ( 'post' === $screen->base && in_array( $screen->post_type, [ 'pagesathi_library', 'pagesathi_font', 'pagesathi_icons', 'pagesathi_snippet' ], true ) )
+			|| 'pagesathi_library_category' === $screen->taxonomy;
+	}
+
+	// Both plugins recognize the legacy submissions slug. Keep only the owning UI.
+	public function isolate_submissions( $screen ): void {
+		if ( 'e-form-submissions' !== ( $GLOBALS['plugin_page'] ?? '' )
+			|| ! class_exists( \PageSathiPro\Modules\Forms\Submissions\Component::class, false )
+			|| ! $this->menu_data_provider->is_editor_one_admin_page()
+			|| ! class_exists( \Elementor\Plugin::class, false ) ) {
+			return;
+		}
+		$manager = \Elementor\Plugin::$instance->modules_manager ?? null;
+		if ( ! is_callable( [ $manager, 'get_modules' ] ) ) {
+			return;
+		}
+		$module = $manager->get_modules( 'editor-one' );
+		if ( ! is_callable( [ $module, 'get_component' ] ) ) {
+			return;
+		}
+		$bar = $module->get_component( 'top-bar-handler' );
+		$nav = $module->get_component( 'sidebar-navigation-handler' );
+		if ( $bar ) {
+			remove_action( 'admin_enqueue_scripts', [ $bar, 'enqueue_assets' ] );
+			remove_action( 'in_admin_header', [ $bar, 'render_top_bar_container' ] );
+		}
+		if ( $nav ) {
+			remove_action( 'admin_enqueue_scripts', [ $nav, 'enqueue_sidebar_assets' ] );
+			remove_action( 'in_admin_header', [ $nav, 'render_sidebar_container' ] );
+			remove_filter( 'admin_body_class', [ $nav, 'add_body_class' ] );
+		}
+	}
+
 	public function enqueue_assets(): void {
-		if ( ! $this->menu_data_provider->is_editor_one_admin_page() ) {
+		if ( ! $this->has_header() ) {
 			return;
 		}
 
 		$suffix = Utils::is_script_debug() ? '' : '.min';
 		wp_enqueue_style( 'pagesathi-one-top-bar', PAGESATHI_ASSETS_URL . 'css/modules/editor-one/top-bar' . $suffix . '.css', [], PAGESATHI_VERSION );
 		wp_enqueue_script( 'pagesathi-editor-one-top-bar', PAGESATHI_ASSETS_URL . 'js/editor-one-top-bar' . $suffix . '.js', [], PAGESATHI_VERSION, true );
+		if ( 'edit-e-floating-buttons' === get_current_screen()->id ) {
+			// WordPress may select the other builder's library after the shared list loads.
+			wp_add_inline_script( 'pagesathi-editor-one-top-bar', <<<'JS'
+window.addEventListener('load', () => {
+	const menu = document.getElementById('toplevel_page_pagesathi-home');
+	const link = menu?.querySelector('.wp-submenu a[href$="page=pagesathi-editor"]');
+	if (!link) return;
+	for (const item of document.querySelectorAll('#adminmenu :is(#menu-posts-elementor_library,#menu-posts-pagesathi_library), #adminmenu :is(#menu-posts-elementor_library,#menu-posts-pagesathi_library) > a.menu-top')) {
+		item.classList.remove('wp-has-current-submenu', 'wp-menu-open', 'selected');
+		item.classList.add('wp-not-current-submenu');
+	}
+	for (const item of [menu, menu.querySelector('a.menu-top')].filter(Boolean)) {
+		item.classList.remove('wp-not-current-submenu');
+		item.classList.add('wp-has-current-submenu', 'wp-menu-open');
+	}
+	menu.querySelectorAll('.wp-submenu .current').forEach(item => {
+		item.classList.remove('current');
+		item.removeAttribute('aria-current');
+	});
+	link.classList.add('current');
+	link.parentElement.classList.add('current');
+	link.setAttribute('aria-current', 'page');
+}, {once: true});
+JS
+			);
+		}
 		wp_add_inline_style( 'pagesathi-one-top-bar', <<<'CSS'
+body:not(.ps-has-sidebar-navigation) #editor-one-top-bar{height:var(--editor-one-sidebar-admin-top-bar-height,48px)}
+body:not(.ps-has-sidebar-navigation) #wpbody-content>#wpfooter{position:static;margin:24px 0 0;padding:12px 0}
 .ps-has-sidebar-navigation #wpcontent{--editor-one-sidebar-navigation-width:240px;--editor-one-sidebar-navigation-width-collapsed:72px;--editor-one-sidebar-content-padding:20px;--editor-one-sidebar-bg:white;--editor-one-sidebar-z-index:99}
 .ps-has-sidebar-navigation #wpcontent:has(.e-sidebar-collapsed){--editor-one-sidebar-navigation-width:72px}
 .ps-has-sidebar-navigation #editor-one-sidebar-navigation{top:calc(var(--e-admin-bar-height,32px) + var(--e-top-bar-header-height,48px));background:white;z-index:99}
@@ -84,7 +154,7 @@ CSS
 	}
 
 	public function render_top_bar_container(): void {
-		if ( ! $this->menu_data_provider->is_editor_one_admin_page() ) {
+		if ( ! $this->has_header() ) {
 			return;
 		}
 		?>

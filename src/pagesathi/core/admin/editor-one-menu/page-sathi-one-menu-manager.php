@@ -34,6 +34,7 @@ class PageSathi_One_Menu_Manager {
 
 	private function register_actions(): void {
 		add_action( 'init', [ $this, 'check_if_pro_module_is_enabled' ] );
+		add_action( 'admin_menu', [ $this, 'register_group_screens' ], 11000 );
 		add_action( 'admin_menu', [ $this, 'register_pagesathi_home_submenus' ], 9 );
 
 		add_action( 'admin_menu', function () {
@@ -58,6 +59,36 @@ class PageSathi_One_Menu_Manager {
 
 		if ( ! $this->is_pro_module_enabled && Utils::has_pro() ) {
 			$this->menu_data_provider->register_menu( new Editor_One_Custom_Elements_Menu() );
+		}
+	}
+
+	// Menu groups normally expand in JavaScript. Provide a screen for direct links too.
+	public function register_group_screens(): void {
+		global $_registered_pages;
+		$groups = [
+			'pagesathi-templates' => [ __( 'Templates', 'pagesathi' ), Menu_Config::TEMPLATES_GROUP_ID ],
+			'pagesathi-system' => [ __( 'System', 'pagesathi' ), Menu_Config::SYSTEM_GROUP_ID ],
+			'pagesathi-custom-elements' => [ __( 'Custom Elements', 'pagesathi' ), Menu_Config::CUSTOM_ELEMENTS_GROUP_ID ],
+			'pagesathi-site-editor' => [ __( 'Theme Builder', 'pagesathi' ), '' ],
+		];
+		foreach ( $groups as $slug => [ $title, $group ] ) {
+			$hook = get_plugin_page_hookname( $slug, Menu_Config::PAGESATHI_HOME_MENU_SLUG );
+			if ( empty( $_registered_pages[ $hook ] ) || ( $group && has_action( $hook ) ) ) {
+				continue;
+			}
+			add_action( $hook, function () use ( $title, $group ) {
+				$links = $group ? ( $this->menu_data_provider->get_level4_flyout_data()[ $group ]['items'] ?? [] ) : [
+					[ 'label' => __( 'Open Theme Builder', 'pagesathi' ), 'url' => $this->get_theme_builder_url() ],
+				];
+				echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1><div class="card"><ul>';
+				if ( ! $links ) {
+					$links[] = [ 'label' => __( 'PageSathi Editor', 'pagesathi' ), 'url' => admin_url( 'admin.php?page=pagesathi-editor' ) ];
+				}
+				foreach ( $links as $link ) {
+					printf( '<li><a href="%s">%s</a></li>', esc_url( $link['url'] ), esc_html( wp_strip_all_tags( $link['label'] ) ) );
+				}
+				echo '</ul></div></div>';
+			} );
 		}
 	}
 
@@ -165,6 +196,9 @@ class PageSathi_One_Menu_Manager {
 	}
 
 	public function fix_theme_builder_submenu_url( $menu ) {
+		if ( 'pagesathi-site-editor' === ( $GLOBALS['plugin_page'] ?? '' ) ) {
+			return $menu;
+		}
 		global $submenu;
 
 		$menu_slugs = [ Menu_Config::PAGESATHI_HOME_MENU_SLUG ];
