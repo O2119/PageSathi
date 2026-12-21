@@ -70,8 +70,7 @@ function pagesathi_directory_home() {
 				<a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><span aria-hidden="true" class="dashicons dashicons-plus-alt2"></span><?php esc_html_e( 'Create New Page', 'pagesathi' ); ?></a>
 			<?php endif; ?>
 			<?php if ( $can_import ) : ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-migrations' ) ); ?>"><?php esc_html_e( 'Migration Manager', 'pagesathi' ); ?></a>
-				<a href="#ps-import"><?php esc_html_e( 'Import from Elementor', 'pagesathi' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-migrations' ) ); ?>"><?php esc_html_e( 'Import from Elementor', 'pagesathi' ); ?></a>
 			<?php endif; ?>
 			</div>
 		</section>
@@ -118,7 +117,7 @@ function pagesathi_directory_home() {
 				<p><?php esc_html_e( 'Select Create New Page, enter a title and save the draft. Choose Edit with PageSathi, add a container and drag in a Heading widget. Preview your work before publishing.', 'pagesathi' ); ?></p></details>
 			</section>
 		</div>
-		<?php if ( $can_import ) : ?>
+		<?php if ( $can_import && ! empty( $_GET['source'] ) ) : ?>
 			<div id="ps-import" class="ps-import"><?php PageSathi_Migration::screen(); ?></div>
 		<?php endif; ?>
 	</div>
