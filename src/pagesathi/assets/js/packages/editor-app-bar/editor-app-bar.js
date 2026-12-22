@@ -1188,7 +1188,52 @@ react = __toESM(react);
 
 //#endregion
 //#region packages/packages/core/editor-app-bar/src/extensions/history/index.ts
+	function historyArrow(redo) {
+		return react.createElement("svg", {
+			viewBox: "0 0 24 24", width: 20, height: 20, fill: "none", stroke: "currentColor",
+			strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true
+		}, react.createElement("path", {
+			transform: redo ? "translate(24 0) scale(-1 1)" : undefined,
+			d: "M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"
+		}));
+	}
+	function UndoIcon() { return historyArrow(false); }
+	function RedoIcon() { return historyArrow(true); }
+	function currentHistory() {
+		return window.pagesathi?.documents?.getCurrent?.()?.history;
+	}
+	function canNavigateHistory(items, redo) {
+		if (!items) return false;
+		// HistoryManager.navigate stores the newest action first, and the initial state last.
+		const index = items.findIndex(item => item.get("status") === "not_applied");
+		return redo ? index > 0 : index >= 0 && index + 1 < items.length;
+	}
+	function useHistoryAction(redo) {
+		const active = (0, _pagesathi_editor_documents.__useActiveDocument)();
+		const [enabled, setEnabled] = react.useState(false);
+		react.useEffect(() => {
+			const items = currentHistory()?.getItems();
+			const update = () => setEnabled(canNavigateHistory(items, redo));
+			const events = "add remove reset change:status sort";
+			items?.on(events, update);
+			update();
+			return () => items?.off(events, update);
+		}, [active?.id, redo]);
+		return {
+			title: redo ? (0, _wordpress_i18n.__)("Redo", "pagesathi") : (0, _wordpress_i18n.__)("Undo", "pagesathi"),
+			icon: redo ? RedoIcon : UndoIcon,
+			disabled: !enabled,
+			onClick: () => {
+				const history = currentHistory();
+				if (history?.getActive() && canNavigateHistory(history.getItems(), redo)) {
+					(0, _pagesathi_editor_v1_adapters.__privateRunCommand)(redo ? "document/history/redo" : "document/history/undo");
+				}
+			}
+		};
+	}
 	function init$9() {
+		toolsMenu.registerAction({ id: "undo", priority: 2, useProps: () => useHistoryAction(false) });
+		toolsMenu.registerAction({ id: "redo", priority: 2.5, useProps: () => useHistoryAction(true) });
 		toolsMenu.registerToggleAction({
 			id: "open-history",
 			priority: 3,
