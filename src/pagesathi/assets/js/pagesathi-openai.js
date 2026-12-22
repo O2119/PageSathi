@@ -49,7 +49,7 @@
         box.innerHTML = plain;
         return {item,kind,key,raw,text:box.value};
     }
-    function designChanges(design) {
+    function designChanges(design, scope) {
         const dark = design.palette === 'night', warm = design.palette === 'warm';
         const ink = dark ? '#f8fafc' : '#16243c';
         const bg = dark ? '#142238' : warm ? '#fff4e8' : '#edf4ff';
@@ -121,14 +121,112 @@
             if (pending) reset(); else hide();
         }
     }
+    // Only the active editable document is a valid target. The theme may
+    // render other documents around it in the preview iframe.
+    const areas = {
+        Header: /\b(?:header|masthead|top[ -]?bar)\b|हेडर/i,
+        Footer: /\b(?:footer|footr|bottom[ -]?bar)\b|फ[ु़ू]टर|फ़ुटर/i,
+        Navigation: /\b(?:nav|navbar|navigation|menu)\b|मेन्यू|मेनू/i,
+        Hero: /\bhero\b|हीरो/i,
+        Sidebar: /\b(?:sidebar|aside)\b|साइडबार/i,
+        Pricing: /\bpricing\b|प्राइसिंग/i,
+        FAQ: /\bfaqs?\b|सवाल जवाब/i,
+        Contact: /\bcontact\b|संपर्क/i,
+        CTA: /\b(?:cta|call to action)\b/i
+    };
+    const templates = {header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Post','single-page':'Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
+    function docLabel() {
+        const type=current().config?.type;
+        if (Object.hasOwn(templates,type)) return templates[type];
+        const el=current().container?.view?.el;
+        const wrap=el?.closest?.('[data-pagesathi-id]');
+        if (wrap?.dataset.pagesathiId===String(current().id)) {
+            const name=wrap.dataset.pagesathiType;
+            if (name==='header' || name==='footer') return templates[name];
+        }
+        return 'Document';
+    }
+    function region(item) {
+        const k=kind(item);
+        if (['nav-menu','wp-menu','menu','nested-menu','wordpress-menu'].includes(k)) return 'Navigation';
+        if (!['container','section','column'].includes(k)) return '';
+        const tag = item.settings.get('html_tag') || item.settings.get('container_html_tag') || item.view?.el?.localName;
+        const semantic = {header:'Header',footer:'Footer',nav:'Navigation',aside:'Sidebar'};
+        if (Object.hasOwn(semantic,tag)) return semantic[tag];
+        const names = [item.settings.get('_title'),item.model.get('_title'),item.settings.get('_element_id'),item.settings.get('css_classes'),item.settings.get('_css_classes')];
+        for (const name of names) {
+            if (typeof name!=='string') continue;
+            const normalized=name.replace(/[_-]/g,' ');
+            const match=Object.keys(areas).find(key=>areas[key].test(normalized));
+            if (match) return match;
+        }
+        return '';
+    }
+    function itemLabel(item) {
+        const k=kind(item);
+        return ['button','image','heading','text-editor','container','section','column','icon','form','site-logo','video','divider','spacer','icon-list','social-icons'].includes(k) ? k : 'widget';
+    }
+    function contextFor(input, action, selected) {
+        const doc=docLabel();
+        const root=current().container;
+        const nodes=collect(root);
+        if (selection().length && !nodes.includes(selected)) throw new Error('Select an editable item in the current document.');
+        const parents=new Map();
+        for (const n of nodes) for (const child of n.children || []) parents.set(child,n);
+        const path=item=>{
+            const chain=[];
+            for(let n=item;n;n=parents.get(n)) chain.unshift(n);
+            return chain;
+        };
+        const nested=(node,ancestor)=>path(node).includes(ancestor);
+        const hierarchy=item=>path(item).map(region).filter((v,i,a)=>v && v!==a[i-1] && v!==doc);
+        const template=doc==='Header'||doc==='Footer';
+        const creating=action==='page' && !template;
+        const wanted=creating ? [] : Object.keys(areas).filter(key=>areas[key].test(input));
+        // Only interpret common copy words as targets when they name a section.
+        const named=wanted.filter(key=>!['Contact','CTA','FAQ','Pricing'].includes(key) ||
+            /section|block|area|सेक्शन/i.test(input) || nodes.some(n=>region(n)===key));
+        if (named.includes('Header') && named.includes('Footer')) throw new Error('Choose Header or Footer, one at a time.');
+        let target=selected;
+        let parent=null;
+        for(const name of named) {
+            if(name===doc) continue;
+            let matches=nodes.filter(n=>region(n)===name && (!parent||nested(n,parent)));
+            matches=matches.filter(n=>!path(n).slice(0,-1).some(p=>matches.includes(p)));
+            if(selected) matches=matches.filter(n=>nested(selected,n)||nested(n,selected));
+            if(!matches.length) {
+                if(selected) throw new Error('The selection does not match '+name+'. Select the intended part first.');
+                if(name==='Header'||name==='Footer') throw new Error(name+' is not editable on this page. Open its template in Theme Builder or select a tagged '+name+' container.');
+                throw new Error('No editable '+name+' found. Select or name its container first.');
+            }
+            if(matches.length!==1) throw new Error('Multiple '+name+' areas found. Select one on the canvas.');
+            parent=matches[0];
+            if (!selected || !nested(selected,parent)) target=parent;
+        }
+        const list=target?[target,...collect(target)]:nodes;
+        const parts=[...new Set([doc,...hierarchy(target),...(target && !region(target)?[itemLabel(target)]:[])])];
+        const counts={};
+        for (const item of list) {
+            const key=itemLabel(item);
+            counts[key]=(counts[key]||0)+1;
+        }
+        const summary={document:doc,target:parts,widgets:counts,regions:[...new Set(list.map(region).filter(Boolean))]};
+        return {target,template,label:parts.join(' › '),summary};
+    }
+
+
     function setScope(item) {
         controller?.abort(); reset();
         scope = item;
         const field = get('prompt');
-        const context = item ? 'Selected ' + kind(item) : current().container.children.length ? 'Current page' : 'New page';
+        let context=docLabel();
+        if(item) {
+            try { context=contextFor('', 'selection', item).label; }
+            catch { context='Select an editable widget'; }
+        } else if (context==='Page' && !current().container.children.length) context='New page';
         field.readOnly = !config.configured;
         if (field.readOnly) {
-            field.placeholder = 'Connect OpenAI to use PageSathi AI.\nPress Enter to open settings.';
+            field.placeholder = context + ' · Connect OpenAI to use PageSathi AI.\nPress Enter to open settings.';
             field.setAttribute('aria-label', field.placeholder);
             return;
         }
@@ -136,7 +234,7 @@
         field.placeholder = context + ' · ' + hint + '\nEnter to preview · Shift+Enter for a new line';
         field.setAttribute('aria-label', context + '. ' + hint);
     }
-    function scopeItems() {
+    function scopeItems(scope) {
         return scope ? [scope,...collect(scope)] : collect(current().container);
     }
     function sync() {
@@ -155,13 +253,13 @@
             reset(); status('The page changed. Preview again.');
         }
     }
-    function detect(q) {
+    function detect(q,scope) {
         if (/add.*section|new section|section.*(add|banao)|सेक्शन.*जोड़/i.test(q)) return 'section';
         if (!current().container.children.length || /(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(q)) return 'page';
         if (/mobile|responsive|मोबाइल/i.test(q)) return 'mobile';
         if (/image|photo|तस्वीर|फोटो/i.test(q)) return 'image';
         if (/redesign|new design|नया डिजाइन|premium|प्रीमियम/i.test(q)) return 'redesign';
-        if (/colou?r|orange|blue|green|red\b|#[a-f0-9]{6}|size|height|padding|spacing|रंग|ऊंचाई|हाइट/i.test(q)) return 'style';
+        if (/colou?r|orange|blue|green|black|white|purple|red\b|#[a-f0-9]{6}|size|height|padding|spacing|रंग|ऊंचाई|हाइट/i.test(q)) return 'style';
         if (/rewrite|translate|text|copy|shorten|heading|लिख|टेक्स्ट/i.test(q) || (scope && editable(scope))) return 'edit';
         return 'redesign';
     }
@@ -172,24 +270,20 @@
         }
         return Object.keys(fields).length ? {item,fields} : null;
     }
-    function mobile() {
-        return scopeItems().map(i=>{
+    function mobile(scope) {
+        return scopeItems(scope).map(i=>{
             if (kind(i)!=='container') return;
             const settings = {padding_mobile:{unit:'px',top:'16',bottom:'16',left:'16',right:'16',isLinked:true}};
             if (i.settings.get('flex_direction')==='row') settings.flex_direction_mobile='column';
             return change(i,settings);
         }).filter(Boolean);
     }
-    function style(q) {
+    function style(q,scope,area) {
         const colors={orange:'#ff873f',blue:'#194fb5',green:'#13754b',red:'#b42318',black:'#121826',white:'#ffffff',purple:'#6c39c4','नारंगी':'#ff873f','नीला':'#194fb5','लाल':'#b42318'};
         const color=q.match(/#[a-f0-9]{6}\b/i)?.[0] || colors[Object.keys(colors).find(n=>q.toLowerCase().includes(n))];
         const size=Number(q.replace(/#[a-f0-9]{6}/ig,'').match(/\d{1,4}/)?.[0]);
-        let list=scopeItems();
-        if (/hero|हीरो/i.test(q) && !scope) {
-            const first=list.find(i=>kind(i)==='container' && i.children?.some(c=>kind(c)==='heading')) || list.find(i=>kind(i)==='container');
-            list=first?[first,...collect(first)]:[];
-        }
-        const only=/button|btn|बटन/i.test(q)?'button':/heading|title|हेडिंग/i.test(q)?'heading':/background|bg\b|height|padding|spacing|हाइट|ऊंचाई/i.test(q)?'container':null;
+        const list=scopeItems(scope);
+        const only=/button|btn|बटन/i.test(q)?'button':/heading|title|हेडिंग/i.test(q)?'heading':/background|bg\b|height|padding|spacing|हाइट|ऊंचाई/i.test(q)?'container':color && area && (!scope || kind(scope)==='container')?'container':null;
         if (!only && (!scope || kind(scope)==='container') && color) throw new Error('Specify buttons, headings or background, or select one widget.');
         return list.map(i=>{
             const k=kind(i);
@@ -216,17 +310,17 @@
             if (k==='container' && !i.settings.get('background_image')?.url) return change(i,{background_background:'classic',background_color:color});
         }).filter(Boolean);
     }
-    function pickImage() {
+    function pickImage(ctx) {
         if (!window.wp?.media) return status('Media Library is unavailable. Open the image widget to choose an image.');
         const target=targets[0];
         if (!target) return status('Select an image widget.');
         const media=wp.media({title:'Choose a replacement',library:{type:'image'},multiple:false});
         media.on('select',()=>{
             const file=media.state().get('selection').first().toJSON();
-            if (dialog.hidden || !scopeItems().includes(target.item) || !file.id || !/^https?:\/\//i.test(file.url)) return;
+            if (dialog.hidden || !scopeItems(scope).includes(target.item) || current().id!==active || !file.id || !/^https?:\/\//i.test(file.url)) return;
             const result=change(target.item,{image:{...target.item.settings.get('image'),id:file.id,url:file.url,source:'library'}});
             if (!result) return status('Choose a different image.');
-            review({changes:[result],image:file.url,oldImage:target.item.settings.get('image')?.url},'Replace image');
+            review({changes:[result],image:file.url,oldImage:target.item.settings.get('image')?.url},ctx.label+' · Replace image');
         });
         media.open();
     }
@@ -291,7 +385,9 @@
         get('review').hidden=false;
         get('review').scrollIntoView({block:'nearest'});
     }
-    async function ask(mode,prompt) {
+    async function ask(mode,prompt,ctx) {
+        // Send only fixed role names and counts, never raw HTML or widget settings.
+        prompt='Editor context: '+JSON.stringify(ctx.summary)+'\nWork only on the indicated target. User request: '+prompt;
         const req=controller=new AbortController();
         try {
             const res=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
@@ -314,14 +410,33 @@
             return navigate(command==='restore original'?'restore':command);
         }
         if (selection().length>1) return status('Select one widget or clear the selection to edit the page.');
-        const id=detect(input);
+        const selected=selection();
+        if ((selected[0]?.id || '')!==chosen) {
+            sync();
+            return status('Selection changed. Check the target and preview again.');
+        }
+        let id=detect(input,scope);
+        const template=['Header','Footer'].includes(docLabel());
+        if (template && id==='page') id='section';
+        const explicitPage=/(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(input);
+        if (id==='page' && !explicitPage && (areas.Header.test(input)||areas.Footer.test(input))) id='section';
+        let ctx;
+        try { ctx=contextFor(input,id,scope); }
+        catch(error) {return status(error.message);}
+        const target=ctx.target;
+        const group=ctx.template || !!target && ['container','section','column'].includes(kind(target));
+        if (id==='page' && target) return status('Clear the selection to create a page layout.');
+        if (id==='section' && target && kind(target)!=='container') return status('Choose an editable container for the new section.');
+        const items=scopeItems(target);
         if (id==='image') {
-            targets=scopeItems().filter(i=>kind(i)==='image' && !i.settings.get('__dynamic__')?.image).map(item=>({item}));
+            targets=items.filter(i=>kind(i)==='image' && !i.settings.get('__dynamic__')?.image).map(item=>({item}));
             if (targets.length!==1) return status('Select one image widget on the canvas, then press Enter.');
-            return pickImage();
+            return pickImage(ctx);
         }
         if (id==='edit') {
-            targets=scopeItems().map(editable).filter(Boolean);
+            targets=items.map(editable).filter(Boolean);
+            const match=/button|btn|बटन/i.test(input)?'button':/heading|title|हेडिंग/i.test(input)?'heading':/paragraph|पैराग्राफ/i.test(input)?'text-editor':null;
+            if (match) targets=targets.filter(t=>t.kind===match);
             if (targets.length!==1) return status('Select one heading, paragraph or button on the canvas, then press Enter.');
         }
         const marker=position();
@@ -331,24 +446,24 @@
         try {
             let plan;
             if (id==='page'||id==='section') {
-                const data=await ask(id,input);
-                plan={model:data.model,sections:data.sections||[data]};
+                const data=await ask(id,input,ctx);
+                plan={destination:target||current().container,model:data.model,sections:data.sections||[data]};
             } else if (id==='edit') {
                 const t=targets[0];
                 if (!t?.key) throw new Error('Select a plain heading, paragraph or button.');
-                const text=(await ask('rewrite','Return only revised '+t.kind+' text. Instructions: '+input+'\nOriginal: '+t.text)).copy;
+                const text=(await ask('rewrite','Return only revised '+t.kind+' text. Instructions: '+input+'\nOriginal: '+t.text,ctx)).copy;
                 if (!text||/[\[\]{}]/.test(text)) throw new Error('Use plain text without template tags.');
                 const value=escapeText(text);
                 plan={text,oldText:t.text,changes:[change(t.item,{[t.key]:t.key==='editor'?'<p>'+value+'</p>':value})].filter(Boolean)};
-            } else if (id==='mobile') plan={mobile:true,changes:mobile()};
-            else if (id==='style') plan={changes:style(input)};
+            } else if (id==='mobile') plan={mobile:true,changes:mobile(target)};
+            else if (id==='style') plan={changes:style(input,target,group)};
             else {
-                const design=(await ask('redesign',input)).design;
-                plan={changes:designChanges(design)};
+                const design=(await ask('redesign',input,ctx)).design;
+                plan={changes:designChanges(design,target)};
             }
             if (dialog.hidden || active!==current()?.id || position()!==marker || scope!==originalScope) return status('Page changed. Preview again.');
             if (plan.changes && !plan.changes.length) throw new Error('No matching changes. Select a supported widget or try a different request.');
-            review(plan,labels[id]);
+            review(plan,ctx.label+' · '+labels[id]);
         } catch (e) { if(e.name!=='AbortError') status(e.message); }
         finally {get('prompt').removeAttribute('aria-busy');}
     }
@@ -356,7 +471,8 @@
         if (!pending||applying||controller) return;
         const plan=pending;
         const all=new Set(collect(current().container));
-        if(current().id!==active || position()!==plan.marker || plan.changes?.some(c=>!all.has(c.item)||c.before!==JSON.stringify(Object.keys(c.fields).map(k=>c.item.settings.get(k))))) {
+        if(current().id!==active || selection().map(i=>i.id).join(',')!==chosen ||
+            (plan.destination && plan.destination!==current().container && !all.has(plan.destination)) || position()!==plan.marker || plan.changes?.some(c=>!all.has(c.item)||c.before!==JSON.stringify(Object.keys(c.fields).map(k=>c.item.settings.get(k))))) {
             reset();return status('Page changed. Preview again.');
         }
         applying=true;
@@ -364,7 +480,7 @@
         reset();
         try {
             if (plan.model) {
-                const result=await $e.run('document/elements/create',{container:current().container,model:plan.model,options:{edit:false}});
+                const result=await $e.run('document/elements/create',{container:plan.destination,model:plan.model,options:{edit:false}});
                 if (!result) throw new Error('This template cannot accept the layout.');
             } else {
                 const settings=Object.fromEntries(plan.changes.map(c=>[c.item.id,c.fields]));
@@ -404,7 +520,7 @@
         dialog.className='ps-assistant';
         dialog.setAttribute('aria-label','PageSathi AI');
         dialog.innerHTML='<textarea data-prompt rows="3" maxlength="2400" enterkeyhint="send" aria-keyshortcuts="Enter Shift+Enter Escape"></textarea>'+
-            '<small data-notice hidden>OpenAI receives your prompt and any text selected for rewriting. Usage charges may apply.</small>'+
+            '<small data-notice hidden>AI previews send your prompt, layout types, widget counts and any text for rewriting to OpenAI. Usage charges may apply.</small>'+
             '<p data-status role="status"></p><div data-review hidden><div data-preview></div><button data-compare hidden>Show before</button>'+
             '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div>';
         document.body.append(dialog);
