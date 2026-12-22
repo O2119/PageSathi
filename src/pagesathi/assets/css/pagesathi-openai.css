@@ -58,3 +58,7 @@
 
 .pagesathi-openai-dialog :is(select,input){height:44px;min-height:44px;padding:6px 10px}
 .pagesathi-openai-dialog select{padding-right:24px}
+.pagesathi-openai-dialog [data-preview][data-layout=stack] section div {grid-template-columns:1fr}
+.pagesathi-openai-dialog [data-density=compact] section {padding:12px}
+.pagesathi-openai-dialog [data-density=airy] section {padding:30px}
+.pagesathi-openai-dialog [data-type=editorial] section h3 {font-family:Georgia,serif}

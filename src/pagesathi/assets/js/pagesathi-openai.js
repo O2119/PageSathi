@@ -41,8 +41,7 @@
         get('refine').hidden = true;
         get('apply').disabled = true;
         get('apply').textContent = tools[mode][2];
-        get('style').hidden = !['section','page','site'].includes(mode);
-        get('prompt').placeholder = tools[mode][1];
+        get('prompt').placeholder = tools[mode][1] + (['section','page','site'].includes(mode) ? ' Mention a style if you like.' : '');
         get('sample').hidden = mode !== 'section';
         get('generate').textContent = mode === 'image' ? 'Generate image' : 'Generate preview';
         get('generate').disabled = !config.configured;
@@ -98,7 +97,6 @@
           <div class="ps-work"><div class="ps-brief">
             <label data-target hidden>Rewrite a plain heading<select data-choices></select></label><label for="ps-brief">Your brief</label>
             <textarea id="ps-brief" data-prompt maxlength="2400" rows="6"></textarea>
-            <label data-style>Design<select data-theme><option value="sky">Blue mist</option><option value="warm">Warm sand</option><option value="night">Midnight</option></select></label>
             <p data-note></p>
             <button type="submit" data-generate>Generate preview</button>
             <button type="button" data-sample>Try a sample without AI</button>
@@ -122,10 +120,8 @@
         get('update').onclick = () => generate(true);
         dialog.querySelector('#ps-edit').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); generate(true); } };
         get('apply').onclick = apply;
-        get('theme').onchange = reset;
         get('prompt').oninput = () => { if (draft) reset(); };
         get('sample').onclick = () => {
-            get('theme').value = 'sky';
             const title = 'Make room for better ideas';
             const intro = 'A small design studio for growing brands.';
             const heading = widget('heading',{title, header_size:'h2', title_color:'#16243c'});
@@ -140,7 +136,10 @@
         const preview = get('preview');
         preview.replaceChildren();
         preview.dataset.empty = 'false';
-        preview.dataset.theme = get('theme').value;
+        preview.dataset.theme = draft.design?.palette || 'sky';
+        preview.dataset.layout = draft.design?.layout || 'grid';
+        preview.dataset.density = draft.design?.density || 'regular';
+        preview.dataset.type = draft.design?.type || 'modern';
         if (draft.image) {
             const img = node('img','',preview);
             img.src = draft.image; img.alt = 'Generated image';
@@ -181,7 +180,7 @@
         request = current;
         const response = await fetch(config.endpoint, {
             method:'POST', headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
-            body: JSON.stringify({document_id:Number(active),prompt,mode:action,style:get('theme').value}),
+            body: JSON.stringify({document_id:Number(active),prompt,mode:action}),
             signal:current.signal
         });
         const data = await response.json();
