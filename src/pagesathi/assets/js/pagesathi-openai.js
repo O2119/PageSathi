@@ -11,11 +11,6 @@
         }, true);
         return;
     }
-    const makeId = () => pagesathiCommon.helpers.getUniqueId();
-    const widget = (widgetType, settings) => ({ id: makeId(), elType: 'widget', widgetType, settings, elements: [] });
-    const container = elements => ({
-        id: makeId(), elType: 'container', settings: { content_width: 'full', flex_direction: 'column' }, elements,
-    });
     const current = () => pagesathi.documents.getCurrent();
     const escapeText = text => {
         const span = document.createElement('span');
@@ -97,27 +92,6 @@
         visit(scope ? {children:[scope]} : current().container);
         return changes;
     }
-    function sample() {
-        const sections = [
-            {title:'Design for growing businesses',intro:'We turn your ideas into clear, useful websites.',button:'Get in touch'},
-            {title:'Our services',intro:'Brand strategy, web design and development.'},
-            {title:'Start a project',intro:'Tell us what you want to build.',button:'Contact us'}
-        ];
-        const model = container(sections.map(s=>container([
-            widget('heading',{title:s.title,header_size:s===sections[0]?'h1':'h2'}),
-            widget('text-editor',{editor:'<p>'+s.intro+'</p>'}),
-            ...(s.button?[widget('button',{text:s.button,link:{url:'#'}})]:[])
-        ])));
-        return {sections,model};
-    }
-    function offline(prompt) {
-        if (!/dark|night|warm|light|blue|serif|stack|compact|airy|modern|premium|प्रीमियम|डार्क|गहरा|हल्का/i.test(prompt)) throw new Error('Try a local style like “dark and airy”, or connect OpenAI.');
-        return {design:{
-            palette:/dark|night|डार्क|गहरा/i.test(prompt)?'night':/warm/i.test(prompt)?'warm':'sky',
-            type:/serif|premium|प्रीमियम/i.test(prompt)?'editorial':'modern',layout:/stack/i.test(prompt)?'stack':'grid',
-            density:/compact/i.test(prompt)?'compact':/airy|premium|प्रीमियम/i.test(prompt)?'airy':'regular'
-        }};
-    }
     const labels = {page:'Create page',section:'Add section',redesign:'Redesign',style:'Change style',mobile:'Fix mobile',edit:'Edit text',image:'Change image'};
     const kind = item => item?.model?.get('widgetType') || item?.model?.get('elType');
     const frame = () => document.getElementById('pagesathi-preview-iframe')?.contentDocument;
@@ -152,8 +126,13 @@
         scope = item;
         const field = get('prompt');
         const context = item ? 'Selected ' + kind(item) : current().container.children.length ? 'Current page' : 'New page';
-        const hint = config.configured ? 'Describe your change' :
-            item && editable(item) ? 'Type replacement text' : current().container.children.length ? 'Try “Make buttons orange”' : 'Enter a starter page title';
+        field.readOnly = !config.configured;
+        if (field.readOnly) {
+            field.placeholder = 'Connect OpenAI to use PageSathi AI.\nPress Enter to open settings.';
+            field.setAttribute('aria-label', field.placeholder);
+            return;
+        }
+        const hint = 'Describe your change';
         field.placeholder = context + ' · ' + hint + '\nEnter to preview · Shift+Enter for a new line';
         field.setAttribute('aria-label', context + '. ' + hint);
     }
@@ -170,7 +149,7 @@
             controller?.abort();
             const target = items.length===1 ? collect(current().container).find(i=>i.id===next) : null;
             setScope(target);
-            if (items.length && !target) status('Select one widget, or use the current page.');
+            if (config.configured && items.length && !target) status('Select one widget, or use the current page.');
         }
         if (pending && pending.marker!==position()) {
             reset(); status('The page changed. Preview again.');
@@ -325,7 +304,7 @@
     }
     async function generate(event) {
         event?.preventDefault();
-        if (applying||controller) return;
+        if (applying||controller || !config.configured) return;
         reset();
         const input=get('prompt').value.trim();
         if (!input) return;
@@ -344,7 +323,6 @@
         if (id==='edit') {
             targets=scopeItems().map(editable).filter(Boolean);
             if (targets.length!==1) return status('Select one heading, paragraph or button on the canvas, then press Enter.');
-            if (!config.configured && /rewrite|translate|shorten|बदल|करो|karo|kr do/i.test(input)) return status('Local mode: type the exact new text or connect OpenAI to rewrite it.');
         }
         const marker=position();
         const originalScope=scope;
@@ -353,29 +331,19 @@
         try {
             let plan;
             if (id==='page'||id==='section') {
-                let data;
-                if (config.configured) data=await ask(id,input);
-                else {
-                    data=sample();
-                    if (input) {
-                        if (/[\[\]{}]/.test(input)) throw new Error('Use plain text for the title.');
-                        data.sections[0].title=input;
-                        data.model.elements[0].elements[0].settings.title=escapeText(input);
-                    }
-                    if (id==='section') data={...data.sections[0],model:data.model.elements[0]};
-                }
+                const data=await ask(id,input);
                 plan={model:data.model,sections:data.sections||[data]};
             } else if (id==='edit') {
                 const t=targets[0];
                 if (!t?.key) throw new Error('Select a plain heading, paragraph or button.');
-                const text=config.configured?(await ask('rewrite','Return only revised '+t.kind+' text. Instructions: '+input+'\nOriginal: '+t.text)).copy:input;
+                const text=(await ask('rewrite','Return only revised '+t.kind+' text. Instructions: '+input+'\nOriginal: '+t.text)).copy;
                 if (!text||/[\[\]{}]/.test(text)) throw new Error('Use plain text without template tags.');
                 const value=escapeText(text);
                 plan={text,oldText:t.text,changes:[change(t.item,{[t.key]:t.key==='editor'?'<p>'+value+'</p>':value})].filter(Boolean)};
             } else if (id==='mobile') plan={mobile:true,changes:mobile()};
             else if (id==='style') plan={changes:style(input)};
             else {
-                const design=config.configured?(await ask('redesign',input)).design:offline(input).design;
+                const design=(await ask('redesign',input)).design;
                 plan={changes:designChanges(design)};
             }
             if (dialog.hidden || active!==current()?.id || position()!==marker || scope!==originalScope) return status('Page changed. Preview again.');
@@ -458,7 +426,12 @@
             if (e.key==='Escape') escape(e);
             if (e.key==='Enter' && !e.shiftKey) {
                 e.preventDefault();
-                if (!e.repeat && !pending) generate();
+                if (e.repeat || pending) return;
+                if (!config.configured) {
+                    window.open(config.settingsUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                }
+                generate();
             }
         };
     }
