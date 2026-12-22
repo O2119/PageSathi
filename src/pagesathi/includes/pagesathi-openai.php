@@ -218,6 +218,7 @@ add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
 		'nonce' => wp_create_nonce( 'wp_rest' ),
 		'settingsUrl' => admin_url( 'options-general.php?page=pagesathi-openai' ),
 		'configured' => (bool) pagesathi_openai_key(),
+		'pageRoles' => pagesathi_studio_page_roles(),
 	] );
 } );
 
@@ -232,7 +233,7 @@ add_action( 'rest_api_init', static function () {
 		'args' => [
 			'document_id' => [ 'type' => 'integer', 'required' => true, 'minimum' => 1 ],
 			'prompt' => [ 'type' => 'string', 'required' => true, 'minLength' => 3, 'maxLength' => 16000 ],
-			'mode' => [ 'type'=>'string', 'enum'=>[ 'product','section','page','site','redesign','save','css','seo','rewrite','image' ], 'default'=>'section' ],
+			'mode' => [ 'type'=>'string', 'enum'=>[ 'template','product','section','page','site','redesign','save','css','seo','rewrite','image' ], 'default'=>'section' ],
 			'style' => [ 'type'=>'string', 'enum'=>[ 'sky','warm','night','auto' ], 'default'=>'auto' ],
 		],
 	] );
@@ -396,6 +397,248 @@ function pagesathi_studio_product_layout( $raw, $design, $widgets ) {
 }
 
 
+// A document selects its own allowed roles. The model never supplies widget IDs, links or settings.
+function pagesathi_studio_page_roles() {
+	$roles = [];
+	if ( function_exists( 'wc_get_page_id' ) ) {
+		foreach ( [ 'cart','checkout','myaccount','shop' ] as $name ) {
+			$id = wc_get_page_id( $name );
+			if ( $id > 0 ) $roles[$id] = $name;
+		}
+	}
+	if ( 'page' === get_option( 'show_on_front' ) && get_option( 'page_on_front' ) ) {
+		$roles[(int) get_option( 'page_on_front' )] = 'home';
+	}
+	return $roles;
+}
+
+function pagesathi_studio_template_spec( $id, $available, $requested ) {
+	$ps = \PageSathi\Plugin::$instance;
+	$doc = $ps->documents->get( $id );
+	$bad = new WP_Error( 'template_context', 'Open the matching editable template in Theme Builder or the assigned WooCommerce page.', [ 'status'=>400 ] );
+	if ( ! $doc || ! $doc->is_editable_by_current_user() || ! is_array( $available ) ) return $bad;
+	$type = $doc->get_name();
+	if ( 'wp-page' === $type ) {
+		$type = pagesathi_studio_page_roles()[$id] ?? '';
+		if ( in_array( $type, [ 'cart','checkout','myaccount' ], true ) ) {
+			$content = (string) get_post_field( 'post_content', $id );
+			$block = 'myaccount' === $type ? 'my_account' : $type;
+			if ( has_shortcode( $content, 'woocommerce_' . $block ) || has_block( 'woocommerce/' . $type, $content ) ) {
+				return new WP_Error( 'existing_checkout', 'This page already has WooCommerce content. Review its blocks or shortcode before adding another layout.', [ 'status'=>409 ] );
+			}
+		}
+	}
+	$specs = [
+		'header'=>[ 'brand', 'navigation search account cart-icon' ],
+		'footer'=>[ 'brand copyright', 'navigation links social search account' ],
+		'single'=>[ 'title content', 'image author meta' ],
+		'single-page'=>[ 'content', 'title image' ],
+		'single-post'=>[ 'title content', 'image author meta' ],
+		'loop-item'=>[ 'title', 'image excerpt meta' ],
+		'archive'=>[ 'archive-title posts', 'search' ],
+		'search-results'=>[ 'archive-title posts', 'search' ],
+		'product-archive'=>[ 'archive-title products', 'breadcrumb search' ],
+		'error-404'=>[ 'heading home', 'search copy' ],
+		'popup'=>[ 'heading', 'copy home form' ],
+		'cart'=>[ 'cart', 'heading' ],
+		'checkout'=>[ 'checkout', 'heading' ],
+		'myaccount'=>[ 'account-area', 'heading' ],
+	];
+	if ( ! isset( $specs[$type] ) || $type !== $requested ) return $bad;
+	$logo = has_custom_logo() || ! empty( $ps->kits_manager->get_active_kit()->get_settings( 'site_logo' )['id'] );
+	$names = [
+		'brand'=>$logo ? 'theme-site-logo' : 'theme-site-title', 'navigation'=>'nav-menu',
+		'search'=>'search', 'cart-icon'=>'woocommerce-menu-cart', 'account'=>'button', 'home'=>'button',
+		'copyright'=>'text-editor', 'links'=>'icon-list', 'social'=>'social-icons',
+		'title'=>'theme-post-title', 'content'=>'theme-post-content', 'excerpt'=>'theme-post-excerpt',
+		'image'=>'theme-post-featured-image', 'author'=>'author-box', 'meta'=>'post-info',
+		'archive-title'=>'theme-archive-title', 'posts'=>'archive-posts', 'products'=>'wc-archive-products',
+		'breadcrumb'=>'woocommerce-breadcrumb', 'heading'=>'heading', 'copy'=>'text-editor', 'form'=>'form',
+		'cart'=>'woocommerce-cart','checkout'=>'woocommerce-checkout-page','account-area'=>'woocommerce-my-account',
+	];
+	$required = explode( ' ', $specs[$type][0] );
+	$widgets = [];
+	foreach ( array_merge( $required, explode( ' ', $specs[$type][1] ) ) as $role ) {
+		$name = $names[$role];
+		if ( ! in_array( $name, $available, true ) ) continue;
+		$widget = $ps->widgets_manager->get_widget_types( $name );
+		// Post Content is exposed only in single-document widget settings.
+		if ( $widget && ( 'content' === $role || $widget->show_in_panel() ) ) $widgets[$role] = $name;
+	}
+	if ( array_diff( $required, array_keys( $widgets ) ) ) {
+		return new WP_Error( 'missing_template_widget', 'Enable the required widgets for this template and check PageSathi Pro before generating.', [ 'status'=>400 ] );
+	}
+	$home_button = in_array( 'button', $available, true ) && $ps->widgets_manager->get_widget_types( 'button' );
+	return compact( 'type','required','widgets','home_button' );
+}
+
+function pagesathi_studio_nav_slug( $type, $prompt ) {
+	$menus = array_filter( wp_get_nav_menus(), static function ( $m ) { return $m->count > 0; } );
+	$locations = get_nav_menu_locations();
+	if ( preg_match( '/\bmenu\s*[:=]\s*([a-z0-9_-]+)/i', $prompt, $match ) ) {
+		foreach ( $menus as $m ) if ( $m->slug === strtolower( $match[1] ) ) return $m->slug;
+		return '';
+	}
+	foreach ( 'footer' === $type ? [ 'footer','footer-menu' ] : [ 'primary','header','main','menu-1' ] as $loc ) {
+		foreach ( $menus as $m ) if ( (int) ( $locations[$loc] ?? 0 ) === (int) $m->term_id ) return $m->slug;
+	}
+	return 1 === count( $menus ) ? reset( $menus )->slug : '';
+}
+
+function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
+	if ( ! is_array( $raw['roles'] ?? null ) || count( $raw['roles'] ) > 24 ) return false;
+	$type = $spec['type'];
+	$names = $spec['widgets'];
+	$use = array_fill_keys( $spec['required'], true );
+	foreach ( $raw['roles'] as $role ) {
+		if ( ! is_string( $role ) || ! isset( $names[$role] ) ) return false;
+		$use[$role] = true;
+	}
+	$ps = \PageSathi\Plugin::$instance;
+	$dark = 'night' === $design['palette'];
+	$bg = $dark ? '#101c30' : ( 'warm' === $design['palette'] ? '#fff6ef' : '#ffffff' );
+	$ink = $dark ? '#f8fafc' : '#152539';
+	$accent = '#194eb4';
+	foreach ( (array) $ps->kits_manager->get_active_kit()->get_settings( 'system_colors' ) as $color ) {
+		if ( 'primary' === ( $color['_id'] ?? '' ) && preg_match( '/^#[0-9a-f]{6}$/iD', $color['color'] ?? '' ) ) $accent = $color['color'];
+	}
+	$rgb = array_map( static function ( $n ) {
+		$c = hexdec( $n ) / 255;
+		return $c <= 0.04045 ? $c / 12.92 : pow( ( $c + 0.055 ) / 1.055, 2.4 );
+	}, str_split( substr( $accent, 1 ), 2 ) );
+	$contrast = ( 0.2126 * $rgb[0] + 0.7152 * $rgb[1] + 0.0722 * $rgb[2] ) > 0.179 ? '#000000' : '#ffffff';
+	$make = static function ( $name, $settings = [] ) {
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'widget','widgetType'=>$name, 'settings'=>$settings ?: (object) [], 'elements'=>[] ];
+	};
+	$box = static function ( $name, $elements, $settings = [] ) {
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'container', 'elements'=>array_values( $elements ),
+			'settings'=>$settings + [ '_title'=>$name, 'content_width'=>'full','flex_direction'=>'column','flex_direction_mobile'=>'column' ] ];
+	};
+	$tag = static function ( $name ) use ( $ps ) { return $ps->dynamic_tags->tag_data_to_tag_text( null, $name ); };
+	$heading = pagesathi_studio_text( $raw['heading'] ?? '', 110 );
+	$copy = pagesathi_studio_text( $raw['copy'] ?? '', 320 );
+	$notes = [];
+	$items = [];
+	foreach ( $use as $role=>$enabled ) {
+		$name = $names[$role];
+		$s = [];
+		switch ( $role ) {
+			case 'brand':
+				if ( 'theme-site-logo' === $name ) {
+					$s = [ '__dynamic__'=>[ 'image'=>$tag( 'site-logo' ) ], 'width'=>[ 'unit'=>'px','size'=>148 ], 'link_to'=>'custom','link'=>[ 'url'=>home_url( '/' ) ] ];
+				} else {
+					$s = [ '__dynamic__'=>[ 'title'=>$tag( 'site-title' ), 'link'=>$tag( 'site-url' ) ], 'header_size'=>'div','title_color'=>$ink ];
+					$notes[] = 'No site logo found. Using the site title.';
+				}
+				break;
+			case 'navigation':
+				$slug = pagesathi_studio_nav_slug( $type, $prompt );
+				if ( ! $slug ) {
+					if ( empty( $spec['home_button'] ) ) {
+						$notes[] = 'Navigation omitted. Assign a WordPress menu first.';
+						continue 2;
+					}
+					$notes[] = 'Using a Home link. Assign a WordPress menu or specify menu:your-menu-slug in the prompt.';
+					$items['home'] = $make( 'button', [ 'text'=>__( 'Home' ), 'link'=>[ 'url'=>home_url( '/' ) ],'background_color'=>$accent,'button_text_color'=>$contrast ] );
+					continue 2;
+				}
+				$s = [ 'menu'=>$slug, 'layout'=>'header' === $type ? 'horizontal' : 'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>$ink ];
+				break;
+			case 'account':
+			case 'home':
+				$account = 'account' === $role;
+				$url = $account ? ( function_exists( 'wc_get_page_id' ) && wc_get_page_id( 'myaccount' ) > 0 ? wc_get_page_permalink( 'myaccount' ) : wp_login_url() ) : home_url( '/' );
+				$s = [ 'text'=>$account ? __( 'Log in' ) : __( 'Home' ),'link'=>[ 'url'=>$url ],'background_color'=>$accent,'button_text_color'=>$contrast ];
+				break;
+			case 'links':
+				$links = [];
+				foreach ( [ home_url( '/' )=>__( 'Home' ), get_privacy_policy_url()=>__( 'Privacy Policy' ), get_post_type_archive_link( 'product' )=>__( 'Shop', 'pagesathi' ) ] as $url=>$text ) {
+					if ( $url ) $links[] = [ '_id'=>wp_generate_password( 7, false ),'text'=>$text,'link'=>[ 'url'=>$url ],'selected_icon'=>[ 'value'=>'','library'=>'' ] ];
+				}
+				$s = [ 'icon_list'=>$links, 'text_color'=>$ink ];
+				break;
+			case 'copyright':
+				$s = [ 'editor'=>'<p>© ' . esc_html( wp_date( 'Y' ) . ' ' . pagesathi_studio_text( get_bloginfo( 'name' ) ) ) . '</p>', 'text_color'=>$ink ];
+				break;
+			case 'social':
+				if ( ! preg_match( '/\bsocial|facebook|instagram|linkedin|सोशल/iu', $prompt ) ) continue 2;
+				$s['social_icon_list'] = [];
+				foreach ( [ 'facebook','instagram','linkedin' ] as $network ) {
+					$s['social_icon_list'][] = [ '_id'=>wp_generate_password( 7, false ), 'social_icon'=>[ 'value'=>'fab fa-' . $network, 'library'=>'fa-brands' ],'link'=>[ 'url'=>'' ] ];
+				}
+				$notes[] = 'Set social profile links before publishing.';
+				break;
+			case 'title':
+			case 'archive-title':
+				$s = [ '__dynamic__'=>[ 'title'=>$tag( 'title' === $role ? 'post-title' : 'archive-title' ) ], 'header_size'=>'loop-item' === $type ? 'h2' : 'h1','title_color'=>$ink ];
+				if ( 'loop-item' === $type ) $s['__dynamic__']['link'] = $tag( 'post-url' );
+				break;
+			case 'image': $s['__dynamic__']['image'] = $tag( 'post-featured-image' ); break;
+			case 'excerpt': $s['__dynamic__']['excerpt'] = $tag( 'post-excerpt' ); break;
+			case 'posts': $s = [ 'pagination_type'=>'numbers', 'classic_columns_mobile'=>'1' ]; break;
+			case 'products': $s = [ 'columns_mobile'=>'1' ]; break;
+			case 'heading':
+				if ( ! $heading ) return false;
+				$s = [ 'title'=>esc_html( $heading ), 'header_size'=>'popup' === $type ? 'h2' : 'h1','title_color'=>$ink ];
+				break;
+			case 'copy':
+				if ( ! $copy ) continue 2;
+				$s = [ 'editor'=>'<p>' . esc_html( $copy ) . '</p>', 'text_color'=>$ink ];
+				break;
+			case 'form':
+				if ( ! preg_match( '/\b(form|signup|newsletter|subscribe)\b|फॉर्म|फ़ॉर्म/iu', $prompt ) ) continue 2;
+				$notes[] = 'Review form fields, recipients and consent before publishing.';
+				break;
+		}
+		$items[$role] = $make( $name, $s );
+	}
+	$space = [ 'regular'=>'24','compact'=>'12','airy'=>'40' ][$design['density']];
+	$padding = static function ( $v ) { return [ 'unit'=>'px','top'=>$v,'bottom'=>$v,'left'=>$v,'right'=>$v,'isLinked'=>true ]; };
+	$settings = [ 'content_width'=>'boxed','padding'=>$padding( $space ),'padding_mobile'=>$padding( '14' ), 'background_background'=>'classic','background_color'=>$bg ];
+	$blocks = [];
+	$row = [ 'flex_direction'=>'row','flex_align_items'=>'center','flex_justify_content'=>'space-between','flex_wrap'=>'wrap' ];
+	if ( in_array( $type, [ 'header','footer' ], true ) ) {
+		$header = 'header' === $type;
+		$groups = $header ? [ ['brand'],['navigation','home'],['search','cart-icon','account'] ] : [ ['brand'],['navigation','home'],['links'],['search','social','account'] ];
+		foreach ( $groups as $group ) {
+			$part = array_intersect_key( $items, array_flip( $group ) );
+			if ( $part ) $blocks[] = $box( ucfirst( $group[0] ), $part, $header ? $row + [ 'flex_direction_mobile'=>'row' ] : [] );
+		}
+		$count = count( $blocks );
+		foreach ( $blocks as $i=>&$block ) {
+			$size = floor( 90 / $count );
+			if ( $header && 3 === $count ) $size = [ 20, 45, 25 ][$i];
+			$block['settings']['width'] = [ 'unit'=>'%','size'=>$size ];
+			$block['settings']['width_mobile'] = [ 'unit'=>'%','size'=>100 ];
+		}
+		unset( $block );
+		$row['flex_align_items'] = $header ? 'center' : 'flex-start';
+		$blocks = [ $box( ucfirst( $type ) . ' columns', $blocks, $row ) ];
+		if ( ! $header ) $blocks[] = $items['copyright'];
+		if ( $header && true === ( $raw['sticky'] ?? false ) && preg_match( '/\bsticky\b|स्टिकी/iu', $prompt ) ) {
+			$settings['sticky'] = 'top';
+			$settings['sticky_on'] = [ 'desktop','tablet','mobile' ];
+		}
+	} else {
+		$order = [ 'heading','copy','archive-title','title','meta','image','content','excerpt','author','breadcrumb','search','posts','products','cart','checkout','account-area','form','home' ];
+		foreach ( $order as $role ) {
+			if ( ! isset( $items[$role] ) ) continue;
+			$item = $items[$role];
+			if ( $dark && ! in_array( $role, [ 'heading','copy','archive-title','title','home','image' ], true ) ) {
+				$item = $box( ucfirst( $role ), [ $item ], [ 'background_background'=>'classic','background_color'=>'#ffffff','padding'=>$padding( '16' ) ] );
+			}
+			$blocks[] = $item;
+		}
+	}
+	$label = ucwords( str_replace( '-', ' ', $type ) );
+	return [
+		'model'=>$box( $label, $blocks, $settings ),
+		'sections'=>[ [ 'title'=>$label . ( isset( $settings['sticky'] ) ? ' · Sticky' : '' ), 'intro'=>implode( ' · ', array_keys( $items ) ) . ( $heading && isset( $items['heading'] ) ? ' — ' . $heading : '' ) ] ],
+		'note'=>implode( ' ', $notes ) . ' Check the mobile preview and display conditions before publishing.',
+	];
+}
+
+
 function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$mode = $request->get_param( 'mode' ) ?: 'section';
 	$id = absint( $request->get_param( 'document_id' ) );
@@ -440,11 +683,20 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 			pagesathi_studio_object( [ 'widgets'=>$list( [ 'type'=>'string', 'enum'=>array_keys( $widgets ) ] ) ] ),
 		];
 	}
+	if ( 'template' === $mode ) {
+		$spec = pagesathi_studio_template_spec( $id, $request->get_param( 'widgets' ), $request->get_param( 'template' ) );
+		if ( is_wp_error( $spec ) ) return $spec;
+		$tasks['template'] = [
+			'Design one ' . $spec['type'] . ' using the available roles. Required: ' . implode( ', ', $spec['required'] ) .
+			'. Choose requested roles and sensible defaults. Include navigation for a header, navigation and links for footer, image and meta for a post, search for 404. Only include form or social if requested. Sticky only on explicit request. Write a brief heading and short copy when those roles are used, otherwise use empty strings. Never invent URLs or contact details.',
+			pagesathi_studio_object( [ 'roles'=>$list( [ 'type'=>'string','enum'=>array_keys( $spec['widgets'] ) ] ), 'heading'=>$str, 'copy'=>$str, 'sticky'=>[ 'type'=>'boolean' ] ] ),
+		];
+	}
 	$choices = [
 		'palette'=>[ 'sky','warm','night' ], 'layout'=>[ 'grid','stack' ],
 		'density'=>[ 'regular','compact','airy' ], 'type'=>[ 'modern','editorial' ],
 	];
-	if ( in_array( $mode, [ 'product','section','page','site','redesign' ], true ) ) {
+	if ( in_array( $mode, [ 'template','product','section','page','site','redesign' ], true ) ) {
 		$fields = [];
 		foreach ( $choices as $field=>$values ) $fields[$field] = [ 'type'=>'string', 'enum'=>$values ];
 		$tasks[$mode][1]['properties']['design'] = pagesathi_studio_object( $fields );
@@ -511,6 +763,10 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		$design[$field] = in_array( $value, $values, true ) ? $value : $values[0];
 	}
 	if ( 'redesign' === $mode ) return [ 'design'=>$design ];
+	if ( 'template' === $mode ) {
+		$user_prompt = explode( 'Work only on the indicated target. User request: ', $prompt, 2 );
+		return pagesathi_studio_template_layout( $raw, $design, $spec, end( $user_prompt ) ) ?: $invalid;
+	}
 	if ( 'product' === $mode ) return pagesathi_studio_product_layout( $raw, $design, $widgets ) ?: $invalid;
 	// Honor explicit palette requests from earlier editor versions.
 	$legacy = $request->get_param( 'style' );

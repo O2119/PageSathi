@@ -49,3 +49,20 @@ doc.config.type='wp-page';
 assert.equal(sandbox.detect('Create a product page with images'),'product');
 assert.equal(sandbox.detect('add section'),'section');
 console.log('PASS Single Product routing');
+
+doc.id=5;
+doc.container.children=[];
+for(const type of ['header','footer','single-post','single-page','single','loop-item','archive','product-archive','search-results','error-404','popup']){
+    doc.config.type=type;
+    assert.equal(sandbox.detect('Build it'), 'template',type);
+    assert.equal(sandbox.resolve('Header with menu','template',null).target,null);
+    doc.container.children=[hero];
+    assert.equal(sandbox.detect('redesign'),'redesign');
+    doc.container.children=[];
+}
+doc.config.type='wp-page';
+for (const role of ['myaccount','cart','checkout','home','shop']) {
+    sandbox.window.PageSathiOpenAI.pageRoles={5:role};
+    assert.equal(sandbox.detect('Create a page'),['home','shop'].includes(role)?'page':'template');
+}
+console.log('PASS template routing, WooCommerce context and existing document edits');

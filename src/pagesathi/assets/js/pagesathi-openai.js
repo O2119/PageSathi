@@ -92,7 +92,7 @@
         visit(scope ? {children:[scope]} : current().container);
         return changes;
     }
-    const labels = {product:'Build product layout',page:'Create page',section:'Add section',redesign:'Redesign',style:'Change style',mobile:'Fix mobile',edit:'Edit text',image:'Change image'};
+    const labels = {template:'Create template',product:'Build product layout',page:'Create page',section:'Add section',redesign:'Redesign',style:'Change style',mobile:'Fix mobile',edit:'Edit text',image:'Change image'};
     const kind = item => item?.model?.get('widgetType') || item?.model?.get('elType');
     const frame = () => document.getElementById('pagesathi-preview-iframe')?.contentDocument;
     const history = () => current().history.getItems();
@@ -134,9 +134,15 @@
         Contact: /\bcontact\b|संपर्क/i,
         CTA: /\b(?:cta|call to action)\b/i
     };
-    const templates = {product:'Single Product','product-post':'Product description','product-archive':'Product archive',header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Post','single-page':'Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
+    const templates = {home:'Homepage',shop:'Shop',cart:'Cart',checkout:'Checkout',myaccount:'My Account','search-results':'Search results',product:'Single Product','product-post':'Product description','product-archive':'Product archive',header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Single Post','single-page':'Single Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
+    const templateTypes=['header','footer','single','single-post','single-page','archive','search-results','product-archive','error-404','loop-item','popup','cart','checkout','myaccount'];
+    function documentType() {
+        const doc=current();
+        const type=doc.config?.type;
+        return type==='wp-page' && config.pageRoles?.[doc.id] || type;
+    }
     function docLabel() {
-        const type=current().config?.type;
+        const type=documentType();
         if (Object.hasOwn(templates,type)) return templates[type];
         const el=current().container?.view?.el;
         const wrap=el?.closest?.('[data-pagesathi-id]');
@@ -181,7 +187,7 @@
         const nested=(node,ancestor)=>path(node).includes(ancestor);
         const hierarchy=item=>path(item).map(region).filter((v,i,a)=>v && v!==a[i-1] && v!==doc);
         const template=doc==='Header'||doc==='Footer';
-        const creating=action==='product' || action==='page' && !template;
+        const creating=action==='template' || action==='product' || action==='page' && !template;
         const wanted=creating ? [] : Object.keys(areas).filter(key=>areas[key].test(input));
         // Only interpret common copy words as targets when they name a section.
         const named=wanted.filter(key=>!['Contact','CTA','FAQ','Pricing'].includes(key) ||
@@ -230,7 +236,7 @@
             field.setAttribute('aria-label', field.placeholder);
             return;
         }
-        const hint = 'Describe your change';
+        const hint = !current().container.children.length && templateTypes.includes(documentType()) ? 'Describe your layout' : 'Describe your change';
         field.placeholder = context + ' · ' + hint + '\nEnter to preview · Shift+Enter for a new line';
         field.setAttribute('aria-label', context + '. ' + hint);
     }
@@ -258,6 +264,7 @@
         const single=docLabel()==='Single Product';
         const product=/\b(?:single[ -]+product|product[ -]+(?:detail[s]?[ -]+)?(?:page|template|layout))\b|(?:प्रोडक्ट|उत्पाद)\s*(?:पेज|टेम्पलेट)/i.test(q);
         const build=/\b(?:create|generate|build|make|new|banao|bana|banaye|bnao)\b|बना|नया/i.test(q);
+        if (empty && templateTypes.includes(documentType())) return 'template';
         if ((single && empty) || (product && (empty || build || !single))) return 'product';
         if (/add.*section|new section|section.*(add|banao)|सेक्शन.*जोड़/i.test(q)) return 'section';
         if (!current().container.children.length || /(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(q)) return 'page';
@@ -386,10 +393,14 @@
                 for(const c of s.cards||[]) add(block,'p',c.title+' — '+c.text);
                 if (s.button) add(block,'span',s.button);
             }
-            add(box,'small',plan.product?'Uses WooCommerce data. Choose a preview product and check display conditions before publishing.':'Adds below existing content. Set button links before publishing.');
+            add(box,'small',plan.note || (plan.product?'Uses WooCommerce data. Choose a preview product and check display conditions before publishing.':'Adds below existing content. Set button links before publishing.'));
         }
         get('review').hidden=false;
         get('review').scrollIntoView({block:'nearest'});
+    }
+    function templateWidgets() {
+        const allowed=['theme-site-logo','theme-site-title','nav-menu','search','woocommerce-menu-cart','button','text-editor','icon-list','social-icons','theme-post-title','theme-post-content','theme-post-excerpt','theme-post-featured-image','author-box','post-info','theme-archive-title','archive-posts','wc-archive-products','woocommerce-breadcrumb','heading','form','woocommerce-cart','woocommerce-checkout-page','woocommerce-my-account'];
+        return allowed.filter(k=>Object.hasOwn(pagesathi.widgetsCache||{},k));
     }
     function productWidgets() {
         return Object.keys(pagesathi.widgetsCache || {}).filter(k=>/^woocommerce-(?:product-[a-z-]+|breadcrumb)$/.test(k));
@@ -400,7 +411,7 @@
         const req=controller=new AbortController();
         try {
             const res=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
-                body:JSON.stringify({document_id:Number(active),mode,prompt,widgets:mode==='product'?productWidgets():undefined}),signal:req.signal});
+                body:JSON.stringify({document_id:Number(active),mode,prompt,widgets:mode==='product'?productWidgets():mode==='template'?templateWidgets():undefined,template:mode==='template'?documentType():undefined}),signal:req.signal});
             const data=await res.json();
             if (req.signal.aborted) throw new DOMException('Cancelled','AbortError');
             if (!res.ok) throw new Error(data.message||'Could not prepare a preview.');
@@ -425,6 +436,15 @@
             return status('Selection changed. Check the target and preview again.');
         }
         let id=detect(input,scope);
+        const type=documentType();
+        if (id==='template') {
+            if (scope || current().container.children.length) return status('Open an empty template to build a layout.');
+            if ((type==='header' && areas.Footer.test(input)) || (type==='footer' && areas.Header.test(input))) return status('Open the matching Header or Footer template first.');
+            if (!templateWidgets().length) return status('Wait for editor widgets to load and try again.');
+        }
+        if (id==='page' && type==='shop') return status('Open Theme Builder → Product Archive to build your WooCommerce shop.');
+        if (id==='page' && templateTypes.includes(type)) return status('This template already has content. Select a section to edit it or start with an empty template.');
+        if (id==='page' && type==='wp-page' && /\b(?:checkout|cart|my account|shop)\s+(?:page|template)\b/i.test(input)) return status('Open the assigned WooCommerce page or Product Archive template first.');
         if (id==='product') {
             if (docLabel()!=='Single Product') return status('Open PageSathi Pro → Theme Builder → Single Product with WooCommerce enabled.');
             const available=productWidgets();
@@ -460,9 +480,10 @@
         status('Preparing preview…');
         try {
             let plan;
-            if (id==='product'||id==='page'||id==='section') {
+            if (id==='template'||id==='product'||id==='page'||id==='section') {
                 const data=await ask(id,input,ctx);
-                plan={product:id==='product',destination:target||current().container,model:data.model,sections:data.sections||[data]};
+                if (id==='template' && documentType()!==type) throw new Error('Template changed. Preview again.');
+                plan={template:id==='template'?type:null,note:data.note,product:id==='product',destination:target||current().container,model:data.model,sections:data.sections||[data]};
             } else if (id==='edit') {
                 const t=targets[0];
                 if (!t?.key) throw new Error('Select a plain heading, paragraph or button.');
@@ -486,7 +507,7 @@
         if (!pending||applying||controller) return;
         const plan=pending;
         const all=new Set(collect(current().container));
-        if((plan.product && (docLabel()!=='Single Product'||all.size)) || current().id!==active || selection().map(i=>i.id).join(',')!==chosen ||
+        if((plan.template && (documentType()!==plan.template || all.size)) || (plan.product && (docLabel()!=='Single Product'||all.size)) || current().id!==active || selection().map(i=>i.id).join(',')!==chosen ||
             (plan.destination && plan.destination!==current().container && !all.has(plan.destination)) || position()!==plan.marker || plan.changes?.some(c=>!all.has(c.item)||c.before!==JSON.stringify(Object.keys(c.fields).map(k=>c.item.settings.get(k))))) {
             reset();return status('Page changed. Preview again.');
         }
