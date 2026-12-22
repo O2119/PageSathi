@@ -293,6 +293,23 @@
         }
         return Object.keys(fields).length ? {item,fields} : null;
     }
+    function mobileHeader(scope) {
+        const rows=scopeItems(scope).filter(i=>kind(i)==='container' && (
+            (i.settings.get('css_classes')||'').split(/\s+/).includes('ps-ai-header-row') ||
+            (i.settings.get('_title')==='Header columns' && i.children?.[0]?.settings.get('_title')==='Brand')
+        ));
+        if(rows.length!==1) throw new Error('Select the row of a generated header. Existing custom navigation is preserved.');
+        const row=rows[0], changes=[];
+        const classes=new Set((row.settings.get('css_classes')||'').split(/\s+/).filter(Boolean));
+        classes.add('ps-ai-header-row');
+        changes.push(change(row,{css_classes:[...classes].join(' '),flex_direction_mobile:'row',flex_wrap_mobile:'wrap'}));
+        for(const child of row.children||[]) {
+            if(kind(child)!=='container')continue;
+            changes.push(change(child,{flex_direction_mobile:'row',padding_mobile:{unit:'px',top:'0',bottom:'0',left:'0',right:'0',isLinked:true}}));
+        }
+        for(const child of collect(row)) if(kind(child)==='nav-menu') changes.push(change(child,{dropdown:'tablet',toggle:'burger',toggle_align:'right'}));
+        return changes.filter(Boolean);
+    }
     function mobile(scope) {
         return scopeItems(scope).map(i=>{
             if (kind(i)!=='container') return;
@@ -383,7 +400,7 @@
             } else if (plan.image) {
                 for (const url of [plan.oldImage,plan.image]) if (url) add(box,'img','').src=url;
             } else if (plan.mobile) {
-                add(box,'p','Mobile only · 16px container padding and stacked rows. Check the phone view after applying.');
+                add(box,'p',plan.header?'Keep the brand and menu together, with controls below when space is limited.':'Mobile only · 16px container padding and stacked rows. Check the phone view after applying.');
             } else {
                 get('compare').hidden=false;
                 get('compare').textContent='Show before';
@@ -503,7 +520,12 @@
                 if (!text||/[\[\]{}]/.test(text)) throw new Error('Use plain text without template tags.');
                 const value=escapeText(text);
                 plan={text,oldText:t.text,changes:[change(t.item,{[t.key]:t.key==='editor'?'<p>'+value+'</p>':value})].filter(Boolean)};
-            } else if (id==='mobile') plan={mobile:true,changes:mobile(target)};
+            } else if (id==='mobile') {
+                const header=type==='header' || ctx.summary.target.includes('Header');
+                const changes=header ? mobileHeader(target) : mobile(target);
+                if(header && !changes.length) return status('Responsive header layout is already active. Check the tablet and phone previews.');
+                plan={mobile:true,header,changes};
+            }
             else if (id==='style') plan={changes:style(input,target,group)};
             else {
                 const design=(await ask('redesign',input,ctx)).design;

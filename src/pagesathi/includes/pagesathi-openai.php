@@ -193,6 +193,87 @@ function pagesathi_openai_test_connection() {
 	return [ 401 => 'auth_failed', 403 => 'auth_failed', 404 => 'model_unavailable', 429 => 'rate_limited' ][ $status ] ?? 'connection_failed';
 }
 
+// Scope the layout to generated navigation rows, including previously saved templates.
+add_action( 'pagesathi/frontend/container/before_render', static function ( $element ) {
+	if ( 'Header columns' !== $element->get_settings( '_title' ) ) return;
+	if ( false !== strpos( (string) $element->get_settings( 'css_classes' ), 'ps-ai-header-row' ) ) return;
+	$children = $element->get_children();
+	if ( ! isset( $children[0], $children[1] ) || 'Brand' !== $children[0]->get_settings( '_title' ) || 'Navigation' !== $children[1]->get_settings( '_title' ) ) return;
+	$element->add_render_attribute( '_wrapper', 'class', 'ps-ai-header-row' );
+} );
+
+function pagesathi_ai_header_styles() {
+	static $added = false;
+	if ( $added || ! wp_style_is( 'pagesathi-frontend', 'registered' ) ) return;
+	$added = wp_add_inline_style( 'pagesathi-frontend', <<<'CSS'
+.pagesathi .e-con.ps-ai-header-row {
+ display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;
+ width:100%;max-width:100%;min-width:0;gap:12px 22px;padding:0;position:relative;overflow:visible
+}
+.pagesathi .ps-ai-header-row>.e-con {
+ width:auto;max-width:100%;min-width:0;min-height:0;flex:0 1 auto;
+ padding:0;gap:10px;flex-flow:row nowrap;align-items:center;justify-content:flex-end
+}
+.pagesathi .ps-ai-header-row>.e-con:first-child{justify-content:flex-start;max-width:min(44%,210px)}
+.pagesathi .ps-ai-header-row>.e-con:first-child img{display:block;width:100%;height:auto;max-width:156px}
+.pagesathi .ps-ai-header-row .pagesathi-heading-title{font-size:clamp(17px,2vw,22px);line-height:1.2;overflow-wrap:anywhere}
+.pagesathi .ps-ai-header-row>.e-con:has(.pagesathi-widget-nav-menu){flex:1 1 280px;position:static}
+.pagesathi .ps-ai-header-row .pagesathi-widget-nav-menu{min-width:0;position:static;width:100%}
+.pagesathi .ps-ai-header-row .pagesathi-nav-menu--main>.pagesathi-nav-menu{display:flex;justify-content:flex-end;gap:2px clamp(12px,1.4vw,24px);flex-wrap:wrap}
+.pagesathi .ps-ai-header-row>.e-con:not(:last-child) .pagesathi-nav-menu--main>.pagesathi-nav-menu{justify-content:center}
+.pagesathi .ps-ai-header-row .pagesathi-nav-menu--main>.pagesathi-nav-menu>li>a.pagesathi-item{font-size:15px;line-height:1.45;padding:10px 0}
+.pagesathi .ps-ai-header-row .pagesathi-nav-menu--main .as-mobile-link{display:none}
+.pagesathi .ps-ai-header-row>.e-con>.pagesathi-element{min-width:0;max-width:100%;flex-grow:0}
+.pagesathi .ps-ai-header-row .pagesathi-widget-button,.pagesathi .ps-ai-header-row .pagesathi-widget-woocommerce-menu-cart{width:auto;flex:none}
+.pagesathi .ps-ai-header-row a.pagesathi-button{font-size:14px;line-height:1.25;padding:11px 13px;border-radius:9px;white-space:nowrap;min-height:42px;display:inline-flex;align-items:center;justify-content:center}
+.pagesathi .ps-ai-header-row .pagesathi-menu-cart__toggle_button .pagesathi-button-text{display:none}
+.pagesathi .ps-ai-header-row a.pagesathi-menu-cart__toggle_button{width:44px;padding:8px;background:#fff;color:#152539;border:1px solid #d5deea}
+.pagesathi .ps-ai-header-row .pagesathi-widget-search{flex:1 1 210px;width:210px;min-width:0}
+.pagesathi .ps-ai-header-row .e-search-form{display:flex;gap:0;align-items:center;height:42px;background:white;border:1px solid #c9d5df;border-radius:10px;overflow:visible}
+.pagesathi .ps-ai-header-row .e-search-input-wrapper{flex:1 1 auto;min-width:0}
+.pagesathi .ps-ai-header-row input.e-search-input{width:100%;min-width:0;min-height:0;height:38px;font-size:16px;padding:0 10px;color:#142238;background:white;border:none;border-radius:10px}
+.pagesathi .ps-ai-header-row input.e-search-input::placeholder{color:#516173;opacity:1}
+.pagesathi .ps-ai-header-row form.e-search-form button.e-search-submit{height:36px;min-height:0;margin-inline-end:2px;padding:0 10px;font-size:13px;font-weight:600;color:white;background:#192c49;border-radius:8px;min-width:36px;padding:0}
+.pagesathi .ps-ai-header-row :is(a,button,input,.pagesathi-menu-toggle):focus-visible{outline:3px solid #317ad2;outline-offset:2px}
+.pagesathi .ps-ai-header-row .e-search.hidden{visibility:visible;opacity:1}
+.pagesathi .ps-ai-header-row button.e-search-submit{width:36px;flex:none;min-width:36px;position:relative;padding:0}
+.pagesathi .ps-ai-header-row button.e-search-submit span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.pagesathi .ps-ai-header-row button.e-search-submit::before,.pagesathi .ps-ai-header-row button.e-search-submit::after{content:"";position:absolute;display:block}
+.pagesathi .ps-ai-header-row button.e-search-submit::before{width:13px;height:13px;border:2px solid currentColor;border-radius:50%;top:9px;left:9px}
+.pagesathi .ps-ai-header-row button.e-search-submit::after{width:8px;height:2px;background:currentColor;transform:rotate(45deg);left:20px;top:22px}
+.pagesathi .ps-ai-header-row .e-search-submit svg{display:none}
+.pagesathi .ps-ai-header-row .e-search-label:has(.pagesathi-screen-only){position:absolute;width:1px;height:1px;overflow:hidden}
+.pagesathi .ps-ai-header-row.ps-ai-inverse>.e-con:first-child img{background:#fff;padding:5px 8px;border-radius:10px;box-sizing:border-box}
+.pagesathi .ps-ai-header-row .pagesathi-widget-search .e-search form.e-search-form button.e-search-submit{background:#192c49!important;color:#fff!important;border-radius:8px!important;padding:0!important;min-height:36px!important;width:36px;height:36px}
+.pagesathi .ps-ai-header-row .e-search-input:placeholder-shown+svg{visibility:hidden}
+@media(min-width:1025px) and (max-width:1150px){
+ .pagesathi .ps-ai-header-row>.e-con:has(.pagesathi-widget-search){flex:1 0 100%;flex-wrap:wrap}
+}
+@media(max-width:1024px){
+ .pagesathi .e-con.ps-ai-header-row{gap:10px 14px}
+ .pagesathi .ps-ai-header-row>.e-con:first-child{max-width:calc(100% - 72px)}
+ .pagesathi .ps-ai-header-row>.e-con:first-child img{max-width:134px}
+ .pagesathi .ps-ai-header-row>.e-con:has(.pagesathi-widget-nav-menu){flex:0 0 44px;order:3}
+ .pagesathi .ps-ai-header-row .pagesathi-menu-toggle{width:44px;height:44px;margin:0;padding:0;border:1px solid #d1dae5;border-radius:10px;justify-content:center;background:#fff;color:#142238}
+ .pagesathi .ps-ai-header-row .pagesathi-widget-nav-menu .pagesathi-menu-toggle svg{fill:#142238!important}
+ .pagesathi .ps-ai-header-row nav.pagesathi-nav-menu--dropdown{position:absolute;inset-inline-end:0;top:calc(100% + 5px);z-index:99;width:min(100%,380px);background:white;border-radius:12px;box-shadow:0 14px 32px #14223824}
+ .pagesathi .ps-ai-header-row .pagesathi-menu-toggle.pagesathi-active+nav.pagesathi-nav-menu--dropdown{max-height:60vh;overflow:auto}
+ .pagesathi .ps-ai-header-row nav.pagesathi-nav-menu--dropdown a.pagesathi-item{min-height:44px;color:#142238;background:white;padding:12px 16px}
+ .pagesathi .ps-ai-header-row nav.pagesathi-nav-menu--dropdown a.pagesathi-item:hover{background:#edf4ff}
+ .pagesathi .ps-ai-header-row>.e-con:has(.pagesathi-widget-search){margin-inline-start:auto}
+ .pagesathi .ps-ai-header-row>.e-con:nth-child(3):not(:has(.pagesathi-widget-search)){margin-inline-start:auto}
+}
+@media(max-width:620px){
+ .pagesathi .ps-ai-header-row>.e-con:nth-child(3){order:4;flex:1 0 100%;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ .pagesathi .ps-ai-header-row .pagesathi-widget-search{flex:1 1 145px}
+ .pagesathi .ps-ai-header-row a.pagesathi-button{padding:10px;font-size:14px}
+}
+CSS
+	);
+}
+add_action( 'pagesathi/frontend/after_enqueue_styles', 'pagesathi_ai_header_styles' );
+add_action( 'pagesathi/preview/enqueue_styles', 'pagesathi_ai_header_styles' );
+
 function pagesathi_openai_styles() {
 	$file = 'assets/css/pagesathi-openai.css';
 	wp_enqueue_style( 'pagesathi-openai', plugins_url( $file, PAGESATHI__FILE__ ), [], (string) filemtime( PAGESATHI_PATH . $file ) );
@@ -518,6 +599,9 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 		$use = array_fill_keys( array_intersect( $roles[$style], array_keys( $names ) ), true );
 		if ( 'appsathi' === $style ) $design['palette'] = 'sky';
 	}
+	if ( 'header' === $type && isset( $names['navigation'] ) && ! preg_match( '/\b(?:no|without|hide|remove)\s+(?:the\s+)?(?:menu|nav|navigation)\b|(?:menu|navigation)\s+(?:nahi|nhi|hatao)/iu', $prompt ) ) {
+		$use['navigation'] = true;
+	}
 	$ps = \PageSathi\Plugin::$instance;
 	$dark = 'night' === $design['palette'];
 	$bg = $dark ? '#101c30' : ( 'warm' === $design['palette'] ? '#fff6ef' : '#ffffff' );
@@ -549,12 +633,23 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 		$s = [];
 		switch ( $role ) {
 			case 'brand':
+				if ( 'header' === $type && 'theme-site-title' === $name && in_array( 'image', $spec['available'] ?? [], true ) ) {
+					$reference = apply_filters( 'pagesathi_ai_header_reference', null, $spec['available'], false );
+					$logo = $reference['model']['elements'][0]['elements'][0] ?? [];
+					if ( 'image' === ( $logo['widgetType'] ?? '' ) && ! empty( $logo['settings']['image']['id'] ) ) {
+						$items['brand'] = $make( 'image', [ 'image'=>$logo['settings']['image'], 'image_size'=>'full', 'link_to'=>'custom', 'link'=>[ 'url'=>home_url( '/' ) ] ] );
+						continue 2;
+					}
+				}
 				if ( 'theme-site-logo' === $name ) {
 					$s = [ '__dynamic__'=>[ 'image'=>$tag( 'site-logo' ) ], 'width'=>[ 'unit'=>'px','size'=>148 ], 'link_to'=>'custom','link'=>[ 'url'=>home_url( '/' ) ] ];
 				} else {
 					$s = [ '__dynamic__'=>[ 'title'=>$tag( 'site-title' ), 'link'=>$tag( 'site-url' ) ], 'header_size'=>'div','title_color'=>$ink ];
 					$notes[] = 'No site logo found. Using the site title.';
 				}
+				break;
+			case 'search':
+				if ( 'header' === $type ) $s['search_input_placeholder_text'] = __( 'Search' );
 				break;
 			case 'navigation':
 				$slug = pagesathi_studio_nav_slug( $type, $prompt );
@@ -568,7 +663,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 					$items['home'] = $make( 'button', [ 'text'=>__( 'Home' ), 'link'=>[ 'url'=>home_url( '/' ) ],'background_color'=>$accent,'button_text_color'=>$contrast ] );
 					continue 2;
 				}
-				$s = [ 'menu'=>$slug, 'layout'=>'header' === $type ? 'horizontal' : 'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>$ink ];
+				$s = [ 'menu'=>$slug, 'layout'=>'header' === $type ? 'horizontal' : 'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>'header' === $type ? '#142238' : $ink ];
 				break;
 			case 'start':
 				$page = get_page_by_path( 'plans' );
@@ -636,29 +731,42 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 	if ( in_array( $type, [ 'header','footer' ], true ) ) {
 		$header = 'header' === $type;
 		if ( $header ) {
+			$row['css_classes'] = $dark ? 'ps-ai-header-row ps-ai-inverse' : 'ps-ai-header-row';
+			$row['hostinger_scroll_animation'] = 'none';
+			$settings['hostinger_scroll_animation'] = 'none';
+			$settings['z_index'] = 20;
 			$settings['padding'] = $padding( '14' );
 			$settings['padding_mobile'] = $padding( '10' );
 			$settings['min_height'] = [ 'unit'=>'px','size'=>84 ];
 			$settings['min_height_mobile'] = [ 'unit'=>'px','size'=>68 ];
 			$settings['flex_justify_content'] = 'center';
 		}
-		$groups = $header ? [ ['brand'],['navigation','home'],['account','start','search','cart-icon'] ] : [ ['brand'],['navigation','home'],['links'],['search','social','account'] ];
+		$groups = $header ? [ ['brand'],['navigation','home'],['search','account','start','cart-icon'] ] : [ ['brand'],['navigation','home'],['links'],['search','social','account'] ];
 		foreach ( $groups as $group ) {
-			$part = array_intersect_key( $items, array_flip( $group ) );
-			if ( $part ) $blocks[] = $box( ucfirst( $group[0] ), $part, $header ? $row + [ 'flex_direction_mobile'=>'row' ] : [] );
+			$part = array_replace( array_fill_keys( $group, null ), array_intersect_key( $items, array_flip( $group ) ) );
+			$part = array_filter( $part );
+			if ( $part ) {
+				$inner = $header ? $row + [ 'flex_direction_mobile'=>'row' ] : [];
+				unset( $inner['css_classes'] );
+				$blocks[] = $box( ucfirst( $group[0] ), $part, $inner );
+			}
 		}
 		$count = count( $blocks );
 		foreach ( $blocks as $i=>&$block ) {
 			$size = floor( 90 / $count );
-			if ( $header && 3 === $count ) $size = [ 20, 45, 25 ][$i];
+			if ( $header ) {
+				$block['settings']['padding'] = $padding( '0' );
+				$block['settings']['flex_wrap'] = 'nowrap';
+				continue;
+			}
 			$block['settings']['width'] = [ 'unit'=>'%','size'=>$size ];
 			$block['settings']['width_mobile'] = [ 'unit'=>'%','size'=>100 ];
 		}
 		unset( $block );
 		if ( $header && isset( $items['navigation'] ) && count( $blocks ) > 1 ) {
 			$row['flex_direction_mobile'] = 'row';
-			$blocks[0]['settings']['width_mobile']['size'] = 60;
-			$blocks[1]['settings']['width_mobile']['size'] = 28;
+			$blocks[0]['settings']['width_mobile'] = [ 'unit'=>'%', 'size'=>60 ];
+			$blocks[1]['settings']['width_mobile'] = [ 'unit'=>'px', 'size'=>44 ];
 			$blocks[1]['settings']['flex_justify_content_mobile'] = 'flex-end';
 			$blocks[1]['settings']['flex_justify_content'] = 3 === $count ? 'center' : 'flex-end';
 			$items['navigation']['settings']['toggle_align'] = 'right';
@@ -745,7 +853,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		];
 	}
 	if ( 'template' === $mode && 'header' === $spec['type'] ) {
-		$tasks['template'][0] .= ' Use a single compact horizontal navigation bar. AppSathi style uses brand, navigation, account and start, white background and orange action. Minimal uses brand plus navigation. Shop uses navigation, search, account and cart-icon. Enable sticky only on explicit request. Keep every role unique.';
+		$tasks['template'][0] .= ' Always include navigation unless explicitly excluded. Use a compact desktop bar with a mobile menu and a separate tools row when needed. AppSathi style uses brand, navigation, account and start, white background and orange action. Minimal uses brand plus navigation. Shop uses navigation, search, account and cart-icon. Enable sticky only on explicit request. Keep every role unique.';
 	}
 	$choices = [
 		'palette'=>[ 'sky','warm','night' ], 'layout'=>[ 'grid','stack' ],

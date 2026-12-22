@@ -17,7 +17,7 @@ const header = item('container',{html_tag:'header'},[heading]);
 const hero = item('container',{_title:'Main Hero'});
 const footer = item('container',{_element_id:'site-footer'});
 const doc={config:{type:'wp-page'},container:{children:[header,hero,footer]}};
-vm.runInNewContext(src.replace('    function setScope(item)', '    globalThis.detect=detect; globalThis.resolve=contextFor; function setScope(item)'),sandbox);
+vm.runInNewContext(src.replace('    function setScope(item)', '    globalThis.mobileHeader=mobileHeader; globalThis.detect=detect; globalThis.resolve=contextFor; function setScope(item)'),sandbox);
 const resolve=q=>sandbox.resolve(q,'redesign',selected[0]);
 assert.equal(resolve('header').target,header);
 assert.equal(resolve('footer').target,footer);
@@ -66,3 +66,16 @@ for (const role of ['myaccount','cart','checkout','home','shop']) {
     assert.equal(sandbox.detect('Create a page'),['home','shop'].includes(role)?'page':'template');
 }
 console.log('PASS template routing, WooCommerce context and existing document edits');
+
+doc.config.type='header';
+const brand=item('container',{_title:'Brand'});
+const nav=item('container',{_title:'Navigation'},[item('nav-menu')]);
+const oldRow=item('container',{_title:'Header columns',css_classes:'my-row'},[brand,nav]);
+doc.container.children=[oldRow];
+const updates=sandbox.mobileHeader(null);
+assert.equal(updates[0].fields.css_classes,'my-row ps-ai-header-row');
+assert(!updates.some(c=>c.fields.flex_direction_mobile==='column'));
+assert(updates.some(c=>c.fields.dropdown==='tablet'));
+doc.container.children=[header];
+assert.throws(()=>sandbox.mobileHeader(null),/custom navigation/);
+console.log('PASS legacy AI header repair and custom header protection');
