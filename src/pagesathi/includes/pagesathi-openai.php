@@ -212,7 +212,7 @@ add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
 		return;
 	}
 	$file = 'assets/js/pagesathi-openai.js';
-	wp_enqueue_script( 'pagesathi-openai', plugins_url( $file, PAGESATHI__FILE__ ), [ 'pagesathi-editor' ], (string) filemtime( PAGESATHI_PATH . $file ), true );
+	wp_enqueue_script( 'pagesathi-openai', plugins_url( $file, PAGESATHI__FILE__ ), [ 'pagesathi-editor', 'pagesathi-v2-editor-app-bar' ], (string) filemtime( PAGESATHI_PATH . $file ), true );
 	wp_localize_script( 'pagesathi-openai', 'PageSathiOpenAI', [
 		'endpoint' => rest_url( 'pagesathi-ai/v1/section' ),
 		'nonce' => wp_create_nonce( 'wp_rest' ),
