@@ -221,6 +221,15 @@
     }
 
 
+    const headerPrompts = [
+        ['AppSathi','AppSathi style header with the site logo on the left, centered WordPress menu, account links and orange Get started button. Use a compact mobile menu.'],
+        ['Minimal','Minimal white header with brand on the left, navigation on the right and a mobile menu. No extra buttons.'],
+        ['Shop','Sticky shop header with logo, menu, product search, account and shopping cart. Keep the mobile menu compact.']
+    ];
+    function showHeaderPrompts() {
+        const box=get('presets');
+        box.hidden=!config.configured || documentType()!=='header' || !!current().container.children.length || !!get('prompt').value.trim();
+    }
     function setScope(item) {
         controller?.abort(); reset();
         scope = item;
@@ -230,6 +239,7 @@
             try { context=contextFor('', 'selection', item).label; }
             catch { context='Select an editable widget'; }
         } else if (context==='Page' && !current().container.children.length) context='New page';
+        showHeaderPrompts();
         field.readOnly = !config.configured;
         if (field.readOnly) {
             field.placeholder = context + ' · Connect OpenAI to use PageSathi AI.\nPress Enter to open settings.';
@@ -255,6 +265,7 @@
             setScope(target);
             if (config.configured && items.length && !target) status('Select one widget, or use the current page.');
         }
+        showHeaderPrompts();
         if (pending && pending.marker!==position()) {
             reset(); status('The page changed. Preview again.');
         }
@@ -399,7 +410,7 @@
         get('review').scrollIntoView({block:'nearest'});
     }
     function templateWidgets() {
-        const allowed=['theme-site-logo','theme-site-title','nav-menu','search','woocommerce-menu-cart','button','text-editor','icon-list','social-icons','theme-post-title','theme-post-content','theme-post-excerpt','theme-post-featured-image','author-box','post-info','theme-archive-title','archive-posts','wc-archive-products','woocommerce-breadcrumb','heading','form','woocommerce-cart','woocommerce-checkout-page','woocommerce-my-account'];
+        const allowed=['image','theme-site-logo','theme-site-title','nav-menu','search','woocommerce-menu-cart','button','text-editor','icon-list','social-icons','theme-post-title','theme-post-content','theme-post-excerpt','theme-post-featured-image','author-box','post-info','theme-archive-title','archive-posts','wc-archive-products','woocommerce-breadcrumb','heading','form','woocommerce-cart','woocommerce-checkout-page','woocommerce-my-account'];
         return allowed.filter(k=>Object.hasOwn(pagesathi.widgetsCache||{},k));
     }
     function productWidgets() {
@@ -437,6 +448,7 @@
         }
         let id=detect(input,scope);
         const type=documentType();
+        if (type==='header' && current().container.children.length && /appsathi/i.test(input)) return status('This header has content. Open a new empty Header template to try the AppSathi preset.');
         if (id==='template') {
             if (scope || current().container.children.length) return status('Open an empty template to build a layout.');
             if ((type==='header' && areas.Footer.test(input)) || (type==='footer' && areas.Header.test(input))) return status('Open the matching Header or Footer template first.');
@@ -529,6 +541,7 @@
             const items=selection();
             setScope(items.length===1?collect(current().container).find(c=>c.id===items[0].id):null);
             get('prompt').value='';
+            showHeaderPrompts();
             get('notice').hidden=true;
             status('Applied in the editor. Review before publishing.');
         } catch(e){status(e.message);}
@@ -556,11 +569,24 @@
         dialog.className='ps-assistant';
         dialog.setAttribute('aria-label','PageSathi AI');
         dialog.innerHTML='<textarea data-prompt rows="3" maxlength="2400" enterkeyhint="send" aria-keyshortcuts="Enter Shift+Enter Escape"></textarea>'+
+            '<div data-presets hidden aria-label="Header examples" role="group"></div>'+
             '<small data-notice hidden>AI previews send your prompt, layout types, widget types, counts and any text for rewriting to OpenAI. Usage charges may apply.</small>'+
             '<p data-status role="status"></p><div data-review hidden><div data-preview></div><button data-compare hidden>Show before</button>'+
             '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div>';
         document.body.append(dialog);
         const field=get('prompt');
+        for (const [name,prompt] of headerPrompts) {
+            const button=add(get('presets'),'button',name);
+            button.type='button';
+            button.title=prompt;
+            button.onclick=()=>{
+                if(controller||applying||field.value.trim()) return;
+                field.value=prompt;
+                field.dispatchEvent(new Event('input'));
+                field.focus();
+                field.setSelectionRange(prompt.length,prompt.length);
+            };
+        }
         get('cancel').onclick=()=>{reset();field.focus();};
         get('apply').onclick=apply;
         get('compare').onclick=()=>{
@@ -568,6 +594,7 @@
             get('compare').textContent=overlay?'Show before':'Show after';
         };
         field.oninput=()=>{
+            showHeaderPrompts();
             reset();
             controller?.abort();
             get('notice').hidden=!config.configured || !field.value.trim();

@@ -1,4 +1,4 @@
-# PageSathi 4.5.29 with Lucide
+# PageSathi 4.5.30 with Lucide
 
 This is the development source for the independent PageSathi distribution. It uses the public Elementor 4.4.1 distribution as a base. AppSathi maintains these modifications. No affiliation or endorsement is implied. This checkout contains no prebuilt PageSathi ZIP, paid extension or hosted service.
 
@@ -16,7 +16,7 @@ Run these commands from the checkout root.
     npm ci --ignore-scripts
     npm run build
 
-Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.5.29.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
+Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.5.30.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
 
 ## What the build does
 
@@ -26,7 +26,7 @@ Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` 
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.
 - Checks every output SHA-256 against manifest.csv, then packages only the 2,847 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.
 
-The manifest pins the 4.5.29 release. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
+The manifest pins the 4.5.30 release. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
 
 ## R19 changes
 
@@ -86,7 +86,7 @@ The generator expands round strokes to paths. The stylesheet in the minified loc
 
 The default package targets the WordPress directory and keeps its update channel. For downloads from AppSathi run the following after building the default ZIP.
 
-    python distribution/direct.py pagesathi-4.5.29.zip pagesathi-direct-4.5.29.zip
+    python distribution/direct.py pagesathi-4.5.30.zip pagesathi-direct-4.5.30.zip
 
 Use the direct ZIP as the public release asset. Sign its exact digest in the AppSathi release manifest. Only offer a previous build that has been reviewed for rollback. The plugin checks signatures using PHP Sodium and leaves automatic installation under WordPress administrator control.
 

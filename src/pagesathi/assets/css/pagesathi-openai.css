@@ -24,3 +24,7 @@
 .ps-assistant [data-preview] img{width:46%;max-height:130px;object-fit:contain;margin:8px 2%}
 .ps-assistant [data-preview] section{margin:8px 0;padding:10px;background:white;border-radius:7px}
 .ps-assistant [data-preview] section span{color:#154ca6}
+.ps-assistant [data-presets]{display:flex;gap:6px;flex-wrap:wrap;padding:12px 14px 14px}
+.ps-assistant [data-presets] button{border-radius:18px;padding:6px 12px;font-size:12px;line-height:1.5}
+.ps-assistant [data-presets] button:first-child{color:#813406;border-color:#f2bf96;background:#fff4e9}
+.ps-assistant [data-presets] button:hover{border-color:#365fa3;color:#143767;background:#eff5ff}
