@@ -546,7 +546,11 @@ final class PageSathi_Migration {
 				update_user_meta( get_current_user_id(), self::preview_key( $id ), $draft );
 				return $draft;
 			}
-			if ( 'apply' !== $op || ! $reviewed || ! self::matches( $id, $draft, $state ) ) {
+			if ( 'switch' === $op ) {
+				if ( ! $reviewed || ! $expected || $expected !== self::revision( $id ) ) {
+					throw new RuntimeException( 'Confirm the current page selection before switching.' );
+				}
+			} elseif ( 'apply' !== $op || ! $reviewed || ! self::matches( $id, $draft, $state ) ) {
 				throw new RuntimeException( 'Preview missing, edited or stale. Create and review a fresh preview.' );
 			}
 			$backup = [ 'state' => $state, 'payload' => self::payload( $id ) ];
@@ -595,7 +599,7 @@ final class PageSathi_Migration {
 	}
 
 	private static function run( $id, $op, $draft, $reviewed, $expected = '', $version = '' ) {
-		$messages = [ 'preview' => 'Preview ready', 'apply' => 'Migrated', 'return'=>'Returned to PageSathi', 'recover'=>'Saved design and restored Elementor', 'rollback' => 'Restored to Elementor', 'check' => 'Compatible' ];
+		$messages = [ 'preview' => 'Preview ready', 'apply' => 'Migrated', 'switch' => 'Migrated', 'return'=>'Returned to PageSathi', 'recover'=>'Saved design and restored Elementor', 'rollback' => 'Restored to Elementor', 'check' => 'Compatible' ];
 		try {
 			$value = self::process( $id, $op, $draft, $reviewed, $expected, $version );
 			if ( 'check' === $op ) {
@@ -623,7 +627,7 @@ final class PageSathi_Migration {
 		if ( 'verify' === $step ) {
 			return $draft && self::preview_id( $id ) === $draft && self::revision( $id ) === $expected;
 		}
-		if ( ! in_array( $step, [ 'preview','apply','rollback' ], true ) || ! $expected ) {
+		if ( ! in_array( $step, [ 'preview','apply','switch','rollback' ], true ) || ! $expected ) {
 			throw new RuntimeException( 'Missing page review.' );
 		}
 		$result = self::run( $id, $step, $draft, true, $expected );
@@ -672,8 +676,8 @@ final class PageSathi_Migration {
 		$op = sanitize_key( wp_unslash( $_POST['operation'] ?? '' ) );
 		$ids = array_unique( array_map( 'absint', (array) ( $_POST['ids'] ?? [] ) ) );
 		$confirmed = 'yes' === ( $_POST['confirmed'] ?? '' );
-		if ( ! self::permitted() || ! $ids || count( $ids ) > 50 || ! in_array( $op, [ 'check','preview','apply','rollback' ], true )
-			|| ( in_array( $op, [ 'apply','rollback' ], true ) && ! $confirmed ) ) {
+		if ( ! self::permitted() || ! $ids || count( $ids ) > 50 || ! in_array( $op, [ 'check','preview','apply','switch','rollback' ], true )
+			|| ( in_array( $op, [ 'apply','switch','rollback' ], true ) && ! $confirmed ) ) {
 			self::stop();
 		}
 		$items = [];
@@ -807,11 +811,7 @@ final class PageSathi_Migration {
 		#ps-mm .mm-footer .mm-tools{margin:6px 0}
 		#ps-mm .mm-footer .button-primary{padding:3px 20px;font-weight:600}
 		#ps-mm .mm-footer .button-primary:disabled{color:#52627a!important;background:#dce4ef!important}
-		#ps-mm dialog{width:min(92vw,1450px);max-height:90vh;border:0;border-radius:15px;padding:20px;color:#132747}
-		#ps-mm dialog::backdrop{background:#0d1a33ba}
-		#ps-mm .mm-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:15px}
-		#ps-mm iframe{width:100%;height:54vh;display:block;margin-top:8px;border:1px solid #ccd9eb}
-		#ps-mm #mm-close,#ps-mm #mm-undo{margin-left:auto}
+		#ps-mm #mm-undo{margin-left:auto}
 		#ps-mm .mm-top a{color:white}
 		#ps-mm .mm-links button{margin-right:12px}
 		#ps-mm #mm-search{width:min(100%,300px)}
@@ -819,7 +819,7 @@ final class PageSathi_Migration {
 
 		</style>
 		<div class="mm-box mm-top"><div><h2>Elementor to PageSathi</h2>
-		<p>Your live pages stay unchanged until you confirm in step 3. Keep Elementor active while you compare designs.</p></div>
+		<p>Your live pages stay unchanged until you confirm in step 2. PageSathi saves a backup before switching each page.</p></div>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=pagesathi-home' ) ); ?>">Dashboard &rarr;</a></div>
 		<?php if ( $job ) : ?>
 		<div class="mm-box" role="status">
@@ -832,15 +832,13 @@ final class PageSathi_Migration {
 		<input type="hidden" name="action" value="pagesathi_batch">
 		<?php wp_nonce_field( 'pagesathi_batch' ); ?>
 		<input type="hidden" name="paged" value="<?php echo absint( $number ); ?>">
-		<input type="hidden" name="operation" id="mm-op" value="preview">
+		<input type="hidden" name="operation" id="mm-op" value="check">
 		<nav class="mm-steps" aria-label="Migration steps">
 			<button type="button" id="mm-start"><b>1</b> Choose pages</button>
-			<button type="button" id="mm-compare"><b>2</b> Review previews</button>
-			<button type="button" id="mm-finish" disabled><b>3</b> Confirm switch</button>
+			<button type="button" id="mm-finish" disabled><b>2</b> Confirm switch</button>
 		</nav>
 		<div class="mm-tools" id="mm-tabs">
 			<button type="button" class="button" data-mode="choose">Elementor pages</button>
-			<button type="button" class="button" data-mode="review">Previews</button>
 			<button type="button" class="button" data-mode="done">Migrated</button>
 			<button type="button" class="button" data-mode="issues">Needs attention</button>
 		</div>
@@ -866,9 +864,9 @@ final class PageSathi_Migration {
 			$issues = $migrated ? [] : self::report( $id )[1];
 			$draft = $migrated || $issues ? 0 : self::preview_id( $id );
 			$stamp = get_post_meta( $id, '_pagesathi_migrated_at', true );
-			$state = $migrated ? 'migrated' : ( $issues ? 'failed' : ( $draft ? 'preview' : 'ready' ) );
+			$state = $migrated ? 'migrated' : ( $issues ? 'failed' : 'ready' );
 			$title = get_the_title( $id ) ?: 'Untitled page';
-			$labels = [ 'migrated'=>'Already migrated', 'preview'=>'Preview ready', 'failed'=>'Compatibility issue', 'ready'=>'Ready' ];
+			$labels = [ 'migrated'=>'Already migrated', 'failed'=>'Compatibility issue', 'ready'=>'Ready' ];
 			?>
 			<tr data-state="<?php echo esc_attr( $state ); ?>" data-error="<?php echo empty( $latest['failed'] ) ? '0' : '1'; ?>">
 			<td><input type="checkbox" name="ids[]" value="<?php echo absint( $id ); ?>" aria-label="<?php echo esc_attr( $title ); ?>" disabled>
@@ -885,9 +883,6 @@ final class PageSathi_Migration {
 				<a href="<?php echo esc_url( admin_url( "post.php?post=$id&action=pagesathi" ) ); ?>">Edit with PageSathi</a>
 				<a class="button" href="<?php echo esc_url( self::recovery_url( $id ) ); ?>">Preview and restore</a>
 				<button type="button" class="button-link mm-restore">Quick restore</button>
-			<?php elseif ( $draft ) : ?>
-				<a class="mm-preview" href="<?php echo esc_url( get_preview_post_link( $draft ) ); ?>" target="_blank" rel="noopener">Preview draft</a>
-				<button type="button" class="button mm-open">Compare designs</button>
 			<?php endif; ?>
 			<?php if ( metadata_exists( 'post', $id, self::HISTORY ) ) : ?>
 				<a href="<?php echo esc_url( self::recovery_url( $id ) ); ?>"><?php echo $migrated ? 'Backup history' : 'Backup history · Return to PageSathi'; ?></a>
@@ -905,19 +900,10 @@ final class PageSathi_Migration {
 			<div class="mm-tools">
 				<button type="button" class="button" id="mm-back">Back</button>
 				<span id="mm-total" aria-live="polite"></span>
-				<button type="button" class="button button-primary" id="mm-go" disabled> Create previews </button>
+				<button type="button" class="button button-primary" id="mm-go" disabled> Continue to confirmation </button>
 				<button type="button" class="button-link" id="mm-check">Check compatibility only</button>
 			</div>
 		</div>
-		<dialog id="mm-dialog" aria-labelledby="mm-title">
-			<div class="mm-tools"><strong id="mm-title"></strong><button type="button" id="mm-close" class="button">Close</button></div>
-			<p>Compare both designs. Check spacing, fonts, images and buttons. Use the links to open each page at full size.</p>
-			<div class="mm-pair">
-			<div><a target="_blank" rel="noopener">Original · Elementor ↗</a><iframe title="Original Elementor page"></iframe></div>
-			<div><a target="_blank" rel="noopener">Preview · PageSathi ↗</a><iframe title="PageSathi preview"></iframe></div>
-			</div>
-			<div class="mm-tools"><button type="button" id="mm-approve" class="button button-primary">Looks good — select this page</button><button type="button" id="mm-skip" class="button">Skip this page</button></div>
-		</dialog>
 
 		<p><?php echo wp_kses_post( paginate_links( [ 'total'=>$query->max_num_pages, 'current'=>$number, 'base'=>admin_url( 'admin.php?page=pagesathi-migrations&paged=%#%' ), 'format'=>'' ] ) ); ?></p>
 		<p>Select up to 50 pages at a time. Keep this tab open if scheduled WordPress tasks are disabled. History shows the latest 20 operations per page. Theme Builder rules, form entries and site kits are not copied.</p>
@@ -929,21 +915,19 @@ final class PageSathi_Migration {
 			const rows=[...root.querySelectorAll('tbody tr')], op=el('op'), all=el('all'), review=el('review'), confirmBox=review.querySelector('input');
 			const box=r=>r.querySelector('input[type=checkbox]');
 			const busy=<?php echo wp_json_encode( (bool) $busy ); ?>;
-			const form=el('form'), go=el('go'), dialog=el('dialog'), search=el('search');
-			const chosen=new Set(), approved=new Set(), tabs=[...el('tabs').querySelectorAll('button')];
+			const form=el('form'), go=el('go'), search=el('search');
+			const chosen=new Set(), tabs=[...el('tabs').querySelectorAll('button')];
 			const modes={
-				choose:['Which pages do you want to move?','Select up to 50 published Elementor pages. We check compatibility automatically. Creating previews does not change your live site.','Create previews'],
-				review:['Compare the two designs','Open Compare designs for each page. Select only the previews you like. Nothing changes on your site yet.','Continue to confirmation'],
-				finish:['Ready to switch these pages?','Only the pages below will switch to PageSathi. Their URLs stay the same. Each page keeps its Elementor design. Use Preview and restore to switch back.','Switch to PageSathi'],
+				choose:['Which pages do you want to move?','Select up to 50 published Elementor pages. Compatibility is checked automatically.','Continue to confirmation'],
+				finish:['Ready to switch these pages?','Only the pages below will switch to PageSathi. URLs stay the same. The original Elementor designs are backed up. Use Preview and restore to switch back.','Switch to PageSathi'],
 				done:['These pages already use PageSathi','You’re done. Choose Edit with PageSathi to make changes. No need to import these pages again.',''],
 				issues:['These pages need attention','Check the reason shown for each page. Fix unsupported widgets in Elementor, then check again. A failed restore leaves your changes intact.','Check again'],
 				undo:['Restore the original Elementor design','This switches the selected pages back to Elementor. Keep Elementor active. Each design is backed up first. Edited pages are skipped. Use Preview and restore for edited pages.','Restore selected pages']
 			};
-			let mode, current;
+			let mode;
 			const state=(r,m)=>m==='issues'?r.dataset.state==='failed'||r.dataset.error==='1':
 				m==='choose'?r.dataset.state==='ready':
-				m==='review'?r.dataset.state==='preview':
-				m==='finish'?approved.has(r):r.dataset.state==='migrated';
+				m==='finish'?chosen.has(r):r.dataset.state==='migrated';
 			const visible=()=>rows.filter(r=>!r.hidden);
 			const selected=()=>rows.filter(r=>!box(r).disabled&&box(r).checked);
 			function counts(){
@@ -954,7 +938,7 @@ final class PageSathi_Migration {
 				el('total').textContent=n+' selected';
 				go.disabled=busy||!n||(!review.hidden&&!confirmBox.checked);
 				el('check').disabled=busy||!n;
-				el('finish').disabled=busy||mode!=='review'||!n;
+				el('finish').disabled=busy||mode!=='choose'||!n;
 			}
 			function render(){
 				const term=search.value.trim().toLowerCase(), final=mode==='finish', undo=mode==='undo';
@@ -968,32 +952,27 @@ final class PageSathi_Migration {
 				el('undo').hidden=busy||mode!=='done'||!rows.some(r=>state(r,'done'));
 				el('tabs').hidden=final||undo;
 				el('back').hidden=['choose','issues'].includes(mode);
-				el('back').textContent=undo?'Cancel restore':final?'Back to previews':'Choose more pages';
+				el('back').textContent=undo?'Cancel restore':final?'Back to pages':'Choose more pages';
 				review.hidden=!final&&!undo;
 				confirmBox.required=!review.hidden;
 				confirmBox.checked=false;
-				review.querySelector('strong').textContent=undo?'I want to restore the selected pages to Elementor.':'I reviewed each selected preview and want to switch these live pages.';
-				op.value=undo?'rollback':final?'apply':mode==='issues'?'check':'preview';
+				review.querySelector('strong').textContent=undo?'I want to restore the selected pages to Elementor.':'I want to switch the selected live pages to PageSathi.';
+				op.value=undo?'rollback':final?'switch':'check';
 				for(const tab of tabs){
 					const m=tab.dataset.mode;
 					tab.dataset.title=tab.dataset.title||tab.textContent;
 					tab.textContent=tab.dataset.title+' ('+rows.filter(r=>state(r,m)).length+')';
 					tab.setAttribute('aria-pressed',m===mode);
 				}
-				['start','compare','finish'].forEach((name,i)=>el(name).setAttribute('aria-current',mode===['choose','review','finish'][i]?'step':'false'));
-				all.hidden=['done','finish','review'].includes(mode);
+				['start','finish'].forEach((name,i)=>el(name).setAttribute('aria-current',mode===['choose','finish'][i]?'step':'false'));
+				all.hidden=['done','finish'].includes(mode);
 				for(const r of rows){
 					const b=box(r), migrated=state(r,'done');
 					r.hidden=!state(r,mode)||(!final&&!r.cells[1].textContent.toLowerCase().includes(term));
-					b.disabled=busy||r.hidden||mode==='done'||(migrated&&!undo)||(mode==='review'&&!approved.has(r));
-					b.hidden=mode==='done'||final||mode==='review'||(migrated&&!undo);
+					b.disabled=busy||r.hidden||mode==='done'||(migrated&&!undo);
+					b.hidden=mode==='done'||final||(migrated&&!undo);
 					b.checked=!b.disabled&&chosen.has(r);
-					const compare=r.querySelector('.mm-open'), restore=r.querySelector('.mm-restore');
-					if(compare){
-						compare.hidden=mode!=='review';
-						compare.textContent=approved.has(r)?'✓ Reviewed · Compare again':'Compare designs';
-						compare.disabled=busy;
-					}
+					const restore=r.querySelector('.mm-restore');
 					if(restore)restore.hidden=busy||mode!=='done';
 				}
 				const n=visible().length;
@@ -1001,25 +980,26 @@ final class PageSathi_Migration {
 				el('empty').hidden=!!n;
 				el('empty').textContent=term?'No matching pages. Clear the search to see all pages.':
 					!rows.length?'No published Elementor pages found. Publish a page in Elementor first.':
-					mode==='review'?'No previews yet. Choose pages first, then select Create previews.':
-					mode==='choose'?'No new Elementor pages on this list. Check Previews, Migrated or Needs attention.':
+					mode==='choose'?'No new Elementor pages on this list. Check Migrated or Needs attention.':
 					mode==='issues'?'No issues on this list.':'No migrated pages on this list.';
 				counts();
 			}
 			function show(next){
-				mode=next;search.value='';chosen.clear();
-				if(next==='review'||next==='finish')approved.forEach(r=>chosen.add(r));
+				if(next==='finish'){
+					const pages=selected();
+					if(busy||mode!=='choose'||!pages.length)return;
+					chosen.clear();
+					pages.forEach(r=>chosen.add(r));
+				}else if(mode!=='finish'||next!=='choose')chosen.clear();
+				mode=next;search.value='';
 				render();
 			}
 			tabs.forEach(t=>t.onclick=()=>show(t.dataset.mode));
 			el('start').onclick=()=>show('choose');
-			el('compare').onclick=()=>show('review');
-			el('finish').onclick=()=>{if(mode!=='review'||busy||!selected().length)return;
-				approved.clear();selected().forEach(r=>approved.add(r));
-				show('finish');el('heading').focus();};
+			el('finish').onclick=()=>{show('finish');el('heading').focus()};
 			el('undo').onclick=()=>show('undo');
-			el('back').onclick=()=>show(mode==='undo'?'done':mode==='finish'?'review':'choose');
-			search.oninput=()=>{if(mode!=='review')chosen.clear();render()};
+			el('back').onclick=()=>show(mode==='undo'?'done':'choose');
+			search.oninput=()=>{chosen.clear();render()};
 			all.onchange=()=>{
 				visible().forEach(r=>{if(!box(r).disabled){if(all.checked)chosen.add(r);else chosen.delete(r)}});
 				render();
@@ -1027,25 +1007,13 @@ final class PageSathi_Migration {
 			confirmBox.onchange=counts;
 
 			rows.forEach(r=>{
-				const b=box(r), restore=r.querySelector('.mm-restore'), open=r.querySelector('.mm-open');
+				const b=box(r), restore=r.querySelector('.mm-restore');
 				b.onchange=()=>{
 					if(b.checked)chosen.add(r);else chosen.delete(r);
 					confirmBox.checked=false;counts();
 				};
 				if(restore)restore.onclick=()=>{show('undo');chosen.add(r);render();confirmBox.focus()};
-				if(open)open.onclick=()=>{
-					current=r;
-					el('title').textContent=r.cells[1].querySelector('strong').textContent;
-					const urls=[r.querySelector('.mm-original').href,r.querySelector('.mm-preview').href];
-					dialog.querySelectorAll('a').forEach((a,i)=>a.href=urls[i]);
-					dialog.querySelectorAll('iframe').forEach((frame,i)=>frame.src=urls[i]);
-					dialog.showModal();
-				};
 			});
-			el('close').onclick=()=>dialog.close();
-			dialog.onclose=()=>dialog.querySelectorAll('iframe').forEach(frame=>frame.removeAttribute('src'));
-			el('approve').onclick=()=>{approved.add(current);chosen.add(current);dialog.close();render()};
-			el('skip').onclick=()=>{approved.delete(current);chosen.delete(current);dialog.close();render()};
 			let sending=false;
 			function send(action){
 				if(busy||go.disabled)return;
@@ -1055,12 +1023,12 @@ final class PageSathi_Migration {
 				if(!sending||go.disabled){e.preventDefault();return}
 				go.disabled=true;el('check').disabled=true;
 			};
-			go.onclick=()=>{if(mode==='review')el('finish').click();else send(op.value)};
+			go.onclick=()=>{if(mode==='choose')el('finish').click();else send(op.value)};
 			el('check').onclick=()=>{if(mode==='choose')send('check')};
 			const last=<?php echo wp_json_encode( isset( $_GET['batch'] ) ? ( $job['op'] ?? '' ) : '' ); ?>;
 			const has=m=>rows.some(r=>state(r,m));
-			show(last==='preview'&&has('review')?'review':last==='apply'&&has('done')?'done':
-				!rows.length||has('choose')?'choose':has('review')?'review':has('issues')?'issues':'done');
+			show(['switch','apply'].includes(last)&&has('done')?'done':
+				!rows.length||has('choose')?'choose':has('issues')?'issues':'done');
 			<?php if ( $busy ) : ?>
 			const poll=async()=>{
 				try{

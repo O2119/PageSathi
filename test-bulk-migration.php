@@ -53,6 +53,14 @@ M::tick(1,'wrong');
 verify_bulk(!get_option(M::JOB.'1')['done'],'wrong token ignored');
 $errors=finish_batch($job);
 verify_bulk(count($errors)===1 && str_contains($errors[0],'unknown-qa-widget'),'unsupported widget isolated');
+verify_bulk(!str_contains(manager_html(),'Review previews') && str_contains(manager_html(),'<b>2</b> Confirm switch'),'direct confirmation');
+verify_bulk(batch('switch',$good,false,true),'direct switch needs confirmation');
+$job=batch('switch',[$a,$b,$c,$bad]);
+update_post_meta($c,'_elementor_page_settings',['hide_title'=>'yes']);
+verify_bulk(count(finish_batch($job))===2 && !metadata_exists('post',$c,M::BACKUP) && !metadata_exists('post',$bad,M::BACKUP),'direct switch skips stale and unsupported pages');
+verify_bulk(get_permalink($a)===$url && get_post_meta($a,M::BACKUP,true) && get_post_meta($b,M::BACKUP,true),'direct switch preserves URL and saves backups');
+verify_bulk(!finish_batch(batch('rollback',[$a,$b])),'direct switch rollback');
+delete_post_meta($c,'_elementor_page_settings');
 verify_bulk(batch('apply',$good,true,true),'no preview blocked');
 verify_bulk(!finish_batch(batch('preview',$good)),'three private previews');
 $old=get_user_meta(1,'pagesathi_preview_'.get_current_blog_id().'_'.$a,true);
@@ -71,7 +79,7 @@ verify_bulk(count($errors)===1 && get_post_meta($b,'_pagesathi_data',true)==='Ed
 verify_bulk(get_post_meta($a,'_elementor_edit_mode',true)==='builder' && !metadata_exists('post',$a,M::BACKUP),'safe page restored');
 verify_bulk(!finish_batch(batch('preview',[$a,$c]))&&!finish_batch(batch('apply',[$a,$c]))&&!finish_batch(batch('rollback',[$a,$c])),'two-page rollback');
 verify_bulk(!get_post_meta($bad,'_pagesathi_edit_mode',true),'incompatible page unchanged');
-verify_bulk(count(get_post_meta($a,M::HISTORY,false))===2,'two independent backups');
+verify_bulk(count(get_post_meta($a,M::HISTORY,false))===3,'three independent backups');
 function recovery_html($id){
  $_GET['recovery']=$id;
  try{return manager_html();}finally{unset($_GET['recovery']);}
