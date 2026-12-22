@@ -4,7 +4,7 @@ Tags: page builder, local business, hindi, whatsapp, visual editor
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.5.21
+Stable tag: 4.5.22
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -82,7 +82,7 @@ No. The link opens WhatsApp when a visitor chooses it. Leave the phone field bla
 
 The editor includes optional integrations for browser model context and the Angie SDK. The editor entry point does not start these adapters automatically. Other installed code can explicitly start them. Review that integration before enabling it.
 
-Optional AI Studio sends your prompt, the chosen model and API authentication to OpenAI when you request a draft or image. Refinement also sends the displayed draft. Three-page previews are stored temporarily on your server for up to 15 minutes. Creating drafts requires a separate click. Testing a configured key contacts the model endpoint. An OpenAI account and usage charges may apply. Avoid putting sensitive content in prompts.
+When connected, PageSathi AI sends your prompt, model and authentication to OpenAI for a preview. Edit also sends the selected text. Local mode makes no OpenAI requests. Older API clients may still request images or submit drafts for refinement. Three-page previews are stored temporarily on your server for up to 15 minutes. Creating drafts requires a separate click. Testing a configured key contacts the model endpoint. An OpenAI account and usage charges may apply. Avoid putting sensitive content in prompts.
 [OpenAI terms](https://openai.com/policies/services-agreement/) and [privacy](https://openai.com/policies/privacy-policy/).
 
 The Local Card generates ordinary links. Visitors who choose WhatsApp open wa.me with the public number and any suggested message. The visitor decides whether to send it. Avoid private data in the message.
@@ -115,6 +115,9 @@ Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled 
 Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
 
 == Changelog ==
+
+= 4.5.22 =
+* Simplify PageSathi AI to Create page, Redesign and Edit. Preview changes before applying them.
 
 = 4.5.21 =
 * Remove the Design dropdown and let AI Studio select a palette, heading style, card layout and spacing from the brief.

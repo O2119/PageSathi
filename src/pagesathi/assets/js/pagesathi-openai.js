@@ -16,245 +16,269 @@
     const container = elements => ({
         id: makeId(), elType: 'container', settings: { content_width: 'full', flex_direction: 'column' }, elements,
     });
-    const tools = {
-        section: ['Section', 'Describe one section, such as a pricing comparison for a design studio.', 'Insert section'],
-        page: ['Full page', 'Describe your business, audience and goal. Include the sections you need.', 'Insert page layout'],
-        site: ['Website', 'Describe your business and three pages. Include real contact details only if public.', 'Create 3 drafts'],
-        rewrite: ['Rewrite', 'Paste the text and describe the changes you want.', 'Copy text'],
-        seo: ['SEO', 'Paste a page summary and your target search phrase.', 'Copy suggestions'],
-        css: ['CSS', 'Describe the colors, border, corner radius and spacing for a custom block.', 'Copy CSS'],
-        image: ['Image', 'Describe the subject, setting, colors and composition.', 'Download image']
+    const modes = {
+        page: ['Create page','What should the page include?', 'A homepage for a Jaipur cafe with a short menu and a booking button.', 'Add to page'],
+        redesign: ['Redesign','How should it look?', 'Use a dark background, serif headings and more space.', 'Apply design'],
+        edit: ['Edit','What should change?', 'Shorten this text and make it friendlier.', 'Apply edit']
     };
-    let dialog, mode, draft, active, request, busy;
-    const get = id => dialog.querySelector('[data-' + id + ']');
-    const status = text => { get('status').textContent = text; };
-    function node(tag, text, parent) {
+    const current = () => pagesathi.documents.getCurrent();
+    const escapeText = text => {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span.innerHTML;
+    };
+    const add = (parent,tag,text) => {
         const el = document.createElement(tag);
         el.textContent = text;
         parent.append(el);
         return el;
-    }
-    function reset() {
-        draft = null;
-        get('preview').replaceChildren();
-        get('preview').dataset.empty = 'true';
-        get('refine').hidden = true;
-        get('apply').disabled = true;
-        get('apply').textContent = tools[mode][2];
-        get('prompt').placeholder = tools[mode][1] + (['section','page','site'].includes(mode) ? ' Mention a style if you like.' : '');
-        get('sample').hidden = mode !== 'section';
-        get('generate').textContent = mode === 'image' ? 'Generate image' : 'Generate preview';
-        get('generate').disabled = !config.configured;
-        get('note').textContent = mode === 'site' ? 'Creates three new unpublished pages. Preview expires in 15 minutes.' :
-            mode === 'image' ? 'Image generation is billed separately. Download the result to use in Media Library.' :
-            mode === 'css' ? 'Copy the rule to your CSS and add ps-ai-block to the target container.' :
-            mode === 'seo' ? 'Copy the suggestions into your SEO settings.' :
-            mode === 'rewrite' ? 'Copy the result to your text widget.' : 'Appends editable widgets. Set button links before publishing.';
-        if (mode === 'rewrite' && headings[get('choices').value]) {
-            get('apply').textContent = 'Replace heading';
-            get('note').textContent = 'Review the result before replacing this heading. Undo is available.';
-        }
-        status(config.configured ? '' : 'Connect an OpenAI key to generate content.');
-    }
-    let headings = [];
-    function pageHeadings() {
-        const list = [];
-        const visit = parent => {
+    };
+    let dialog, active, mode, targets, pending, controller, saving;
+    const get = key => dialog.querySelector('[data-' + key + ']');
+    const status = text => { get('status').textContent = text; };
+    function collect(root) {
+        const all = [];
+        function visit(parent) {
             for (const item of parent.children || []) {
-                if (item.model?.get('widgetType') === 'heading') {
-                    const title = item.settings.get('title');
-                    if (typeof title === 'string' && title && title.length < 400 && !/[<>\[\]{}]/.test(title) && !item.settings.get('__dynamic__')?.title) list.push({item,title});
-                }
+                all.push(item);
                 if (item.children?.length) visit(item);
             }
-        };
-        visit(pagesathi.documents.getCurrent().container);
-        return list;
+        }
+        visit(root);
+        return all;
     }
-    function select(tool) {
-        mode = tool;
-        headings = mode === 'rewrite' ? pageHeadings() : [];
-        get('target').hidden = !headings.length;
-        const choices = get('choices');
-        choices.replaceChildren(new Option('Paste my own text',''));
-        headings.forEach(({title},i)=>choices.add(new Option((i+1) + '. ' + title, String(i))));
-        choices.onchange = () => {
-            const source = headings[choices.value];
-            get('prompt').value = source ? 'Rewrite this heading as one short line. Return only the heading.\\n' + source.title : '';
-            reset();
-        };
-        for (const b of get('tools').children) b.setAttribute('aria-pressed', String(b.value === tool));
+    function editable(item) {
+        const kind = item.model?.get('widgetType');
+        const key = {heading:'title',button:'text','text-editor':'editor'}[kind];
+        if (!key || item.settings.get('__dynamic__')?.[key]) return null;
+        const raw = item.settings.get(key);
+        if (typeof raw !== 'string') return null;
+        const plain = key === 'editor' ? raw.trim().replace(/^<p>([^<>]*)<\/p>$/i,'$1') : raw;
+        if (!plain.trim() || /[<>\[\]{}]/.test(plain) || plain.length > 3000) return null;
+        const box = document.createElement('textarea');
+        box.innerHTML = plain;
+        return {item,kind,key,raw,text:box.value};
+    }
+    function designChanges(design) {
+        const dark = design.palette === 'night', warm = design.palette === 'warm';
+        const ink = dark ? '#f8fafc' : '#16243c';
+        const bg = dark ? '#142238' : warm ? '#fff4e8' : '#edf4ff';
+        const amount = design.density === 'airy' ? '48' : design.density === 'compact' ? '20' : '32';
+        const font = design.type === 'editorial' ? 'Georgia' : 'Arial';
+        const changes = [];
+        function visit(parent) {
+            for (const item of parent.children || []) {
+                const kind = item.model?.get('widgetType');
+                const val = key => item.settings.get(key);
+                const addChange = settings => {
+                    const fields = {};
+                    for (const [key,value] of Object.entries(settings)) {
+                        if (val('__dynamic__')?.[key] || val('__globals__')?.[key]) continue;
+                        if (JSON.stringify(val(key)) !== JSON.stringify(value)) fields[key] = value;
+                    }
+                    if (Object.keys(fields).length) changes.push({item,fields});
+                };
+                if (item.model?.get('elType') === 'container') {
+                    if (val('background_image')?.url || val('__dynamic__')?.background_image ||
+                        val('__globals__')?.background_color || val('__dynamic__')?.background_color ||
+                        !['','classic',undefined,null].includes(val('background_background'))) continue;
+                    const children = item.children || [];
+                    const group = children.length > 1 && children.every(c => c.model.get('elType') === 'container');
+                    const settings = {background_background:'classic', background_color:bg};
+                    if (children.some(c=>c.model.get('widgetType') === 'heading')) {
+                        settings.padding = {unit:'px',top:amount,right:amount,bottom:amount,left:amount,isLinked:true};
+                    }
+                    if (group && val('flex_direction') === 'row' && design.layout === 'stack') settings.flex_direction = 'column';
+                    addChange(settings);
+                    visit(item);
+                } else if (kind === 'heading') {
+                    const settings = {title_color:ink};
+                    if (!val('__globals__')?.typography_typography) Object.assign(settings,{typography_typography:'custom',typography_font_family:font});
+                    addChange(settings);
+                } else if (kind === 'text-editor') addChange({text_color:ink});
+                else if (kind === 'button') addChange({background_color:warm ? '#a43912' : '#194fb5',button_text_color:'#ffffff'});
+            }
+        }
+        visit(current().container);
+        return changes;
+    }
+    function clear() {
+        pending = null;
+        get('preview').hidden = true;
+        get('preview').replaceChildren();
+        get('apply').hidden = true;
+        status('');
+    }
+    function select(id) {
+        clear();
+        mode = id;
+        const [name,label,placeholder,action] = modes[id];
+        for (const b of get('modes').children) b.setAttribute('aria-pressed', String(b.value === id));
+        get('apply').textContent = action;
+        const local = !config.configured;
+        const edit = id === 'edit';
+        get('target').hidden = !edit || !targets.length;
+        get('original').hidden = !edit || !targets.length;
+        get('original').textContent = targets[get('pick').value]?.text || '';
         get('prompt').value = '';
-        reset();
+        get('label').textContent = edit && local ? 'New text' : label;
+        get('prompt').placeholder = edit && local ? 'Type the replacement text.' : placeholder;
+        const empty = !current().container.children.length;
+        const issue = edit && !targets.length ? 'No plain headings, paragraphs or button labels to edit.' :
+            id === 'redesign' && empty ? 'Add some content first, then redesign it.' : '';
+        get('brief').hidden = !!issue || (local && id === 'page');
+        get('generate').hidden = !!issue;
+        get('generate').textContent = local && id === 'page' ? 'Preview sample page' : 'Preview';
+        get('hint').textContent = issue || (edit ? 'Only the selected text changes.' : id === 'page' ?
+            (local ? 'Try a sample layout without AI. ' : '') + (empty ? 'Add an editable layout to this page.' : 'The new layout will be added below your content.') :
+            (local ? 'Local styles recognize dark, warm, serif, stacked, compact and airy.' : 'Restyle supported containers and text. Keep existing content and links.'));
+        get('privacy').textContent = local ? 'Local mode' : 'OpenAI receives your prompt' + (edit ? ' and selected text' : '') + '. Usage charges may apply.';
+        get('settings').hidden = !local;
     }
-    function create() {
+    function makeDialog() {
         dialog = document.createElement('dialog');
         dialog.className = 'pagesathi-openai-dialog';
-        dialog.setAttribute('aria-labelledby','ps-studio-title');
-        dialog.innerHTML = `
-          <header><div><small>PAGESATHI</small><h2 id="ps-studio-title">AI Studio</h2></div><button type="button" data-close aria-label="Close">×</button></header>
-          <form><fieldset><nav data-tools aria-label="AI tools"></nav>
-          <div class="ps-work"><div class="ps-brief">
-            <label data-target hidden>Rewrite a plain heading<select data-choices></select></label><label for="ps-brief">Your brief</label>
-            <textarea id="ps-brief" data-prompt maxlength="2400" rows="6"></textarea>
-            <p data-note></p>
-            <button type="submit" data-generate>Generate preview</button>
-            <button type="button" data-sample>Try a sample without AI</button>
-            <a data-settings target="_blank" rel="noopener">OpenAI settings ↗</a>
-            <small>Your brief and any draft you refine go to OpenAI. Usage charges may apply. Leave out private information.</small>
-          </div><div class="ps-result">
-          <div data-preview aria-label="Draft preview"></div>
-          <div data-refine hidden><label for="ps-edit">Refine this draft</label><div><input id="ps-edit" maxlength="500" placeholder="Make it shorter, translate to Hindi…"><button type="button" data-update>Update</button></div></div>
-          <p data-status role="status"></p><button type="button" data-apply disabled></button>
-          </div></div></fieldset></form>`;
+        dialog.setAttribute('aria-labelledby','ps-ai-title');
+        dialog.innerHTML = `<header><h2 id="ps-ai-title">PageSathi AI</h2><button type="button" data-close aria-label="Close">×</button></header>
+        <form><fieldset><nav data-modes aria-label="Page actions"></nav>
+        <label data-target>Choose text<select data-pick></select></label><blockquote data-original></blockquote>
+        <label data-brief><span data-label></span><textarea rows="4" data-prompt maxlength="2400"></textarea></label>
+        <p data-hint></p><div data-preview hidden></div><p data-status role="status"></p>
+        <footer><small><span data-privacy></span> <a data-settings target="_blank" rel="noopener">Connect OpenAI ↗</a></small>
+        <button type="submit" data-generate>Preview</button><button type="button" data-apply hidden></button></footer></fieldset></form>`;
         document.body.append(dialog);
-        for (const [id, [title]] of Object.entries(tools)) {
-            const b = node('button', title, get('tools'));
-            b.type = 'button'; b.value = id; b.onclick = () => select(id);
+        for (const id of Object.keys(modes)) {
+            const button = add(get('modes'),'button',modes[id][0]);
+            button.value = id; button.type = 'button'; button.onclick = () => select(id);
         }
         get('settings').href = config.settingsUrl;
+        get('pick').onchange = () => select('edit');
+        get('prompt').oninput = clear;
         get('close').onclick = () => dialog.close();
-        dialog.onclose = () => { request?.abort(); request = null; };
-        dialog.oncancel = e => { if (busy === 'saving') e.preventDefault(); };
-        dialog.querySelector('form').onsubmit = e => { e.preventDefault(); generate(false); };
-        get('update').onclick = () => generate(true);
-        dialog.querySelector('#ps-edit').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); generate(true); } };
+        dialog.oncancel = e => { if (saving) e.preventDefault(); };
+        dialog.onclose = () => { controller?.abort(); clear(); targets = []; };
+        dialog.querySelector('form').onsubmit = preview;
         get('apply').onclick = apply;
-        get('prompt').oninput = () => { if (draft) reset(); };
-        get('sample').onclick = () => {
-            const title = 'Make room for better ideas';
-            const intro = 'A small design studio for growing brands.';
-            const heading = widget('heading',{title, header_size:'h2', title_color:'#16243c'});
-            const text = widget('text-editor',{editor:'<p>' + intro + '</p>',text_color:'#16243c'});
-            const model = container([heading,text]);
-            Object.assign(model.settings,{background_background:'classic',background_color:'#edf4ff',padding:{unit:'px',top:'32',bottom:'32',left:'32',right:'32',isLinked:true}});
-            show({title,intro,cards:[],model},true);
-        };
     }
-    function show(data, sample = false) {
-        draft = data;
-        const preview = get('preview');
-        preview.replaceChildren();
-        preview.dataset.empty = 'false';
-        preview.dataset.theme = draft.design?.palette || 'sky';
-        preview.dataset.layout = draft.design?.layout || 'grid';
-        preview.dataset.density = draft.design?.density || 'regular';
-        preview.dataset.type = draft.design?.type || 'modern';
-        if (draft.image) {
-            const img = node('img','',preview);
-            img.src = draft.image; img.alt = 'Generated image';
-        } else if (draft.copy) node('pre',draft.copy,preview);
-        else {
-            const pages = draft.pages || [{name:'',sections:draft.sections || [draft]}];
-            for (const page of pages) {
-                if (page.name) node('h4',page.name,preview);
-                for (const part of page.sections) {
-                    const block = node('section','',preview);
-                    node('h3',part.title,block);
-                    node('p',part.intro,block);
-                    if (part.cards.length) {
-                        const row = node('div','',block);
-                        for (const card of part.cards) {
-                            const item = node('article','',row);
-                            node('strong',card.title,item);
-                            node('p',card.text,item);
+    function sample() {
+        const sections = [
+            {title:'Design for growing businesses',intro:'We turn your ideas into clear, useful websites.',button:'Get in touch'},
+            {title:'Our services',intro:'Brand strategy, web design and development.'},
+            {title:'Start a project',intro:'Tell us what you want to build.',button:'Contact us'}
+        ];
+        const model = container(sections.map(s=>container([
+            widget('heading',{title:s.title,header_size:s===sections[0]?'h1':'h2'}),
+            widget('text-editor',{editor:'<p>'+s.intro+'</p>'}),
+            ...(s.button?[widget('button',{text:s.button,link:{url:'#'}})]:[])
+        ])));
+        return {sections,model};
+    }
+    function offline(prompt) {
+        if (mode === 'page') return sample();
+        if (mode === 'edit') return {copy:prompt};
+        if (!/dark|night|warm|light|blue|serif|stack|compact|airy|modern|डार्क|गहरा|हल्का/i.test(prompt)) throw new Error('Try a local style like “dark and airy”, or connect OpenAI.');
+        return {design:{
+            palette:/dark|night|डार्क|गहरा/i.test(prompt)?'night':/warm/i.test(prompt)?'warm':'sky',
+            type:/serif/i.test(prompt)?'editorial':'modern',layout:/stack/i.test(prompt)?'stack':'grid',
+            density:/compact/i.test(prompt)?'compact':/airy/i.test(prompt)?'airy':'regular'
+        }};
+    }
+    async function preview(event) {
+        event.preventDefault();
+        if (controller || saving) return;
+        clear();
+        const input = get('prompt').value.trim();
+        const target = targets[get('pick').value];
+        if (!get('brief').hidden && (!input || (config.configured && input.length < 3))) return status('Describe what you want first.');
+        if (mode === 'edit' && !target) return;
+        const req = controller = new AbortController();
+        dialog.querySelector('fieldset').disabled = true;
+        status('Preparing preview…');
+        try {
+            let data;
+            if (!config.configured) data = offline(input);
+            else {
+                const prompt = mode === 'edit' ? 'Return only the revised ' + target.kind + ' text. Instructions: ' + input + '\nOriginal text: ' + target.text : input;
+                const res = await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
+                    body:JSON.stringify({document_id:Number(active),mode:mode==='edit'?'rewrite':mode,prompt}),signal:req.signal});
+                data = await res.json();
+                if (req.signal.aborted) return;
+                if (!res.ok) throw new Error(data.message || 'Unable to generate a preview.');
+            }
+            const panel = get('preview');
+            panel.dataset.theme = data.design?.palette || 'sky';
+            panel.dataset.font = data.design?.type || 'modern';
+            panel.dataset.layout = data.design?.layout || 'grid';
+            if (mode === 'page') {
+                for (const section of data.sections) {
+                    const block = add(panel,'section','');
+                    add(block,'h3',section.title);
+                    add(block,'p',section.intro);
+                    if (section.cards?.length) {
+                        const row = add(block,'div','');
+                        for (const card of section.cards) {
+                            const item = add(row,'article','');
+                            add(item,'strong',card.title);
+                            add(item,'p',card.text);
                         }
                     }
-                    if (part.button) node('span',part.button,block);
+                    if (section.button) add(block,'span',section.button);
                 }
+                pending = {model:data.model};
+                status('Check button links before publishing.');
+            } else if (mode === 'edit') {
+                if (!data.copy || /[\[\]{}]/.test(data.copy)) throw new Error('Use plain text without shortcodes or template tags.');
+                const encoded = escapeText(data.copy);
+                pending = {target,changes:[{item:target.item,fields:{[target.key]:target.key==='editor'?'<p>'+encoded+'</p>':encoded}}]};
+                add(panel,'strong','New text');
+                add(panel,'p',data.copy);
+                status('');
+            } else {
+                const changes = designChanges(data.design);
+                if (!changes.length) throw new Error('No matching style changes. Try another style.');
+                const block = add(panel,'section','');
+                add(block,'h3',targets.find(t=>t.kind==='heading')?.text || 'Heading preview');
+                add(block,'p',targets.find(t=>t.kind==='text-editor')?.text || 'This is a sample of your new page style.');
+                add(block,'span',targets.find(t=>t.kind==='button')?.text || 'Sample button');
+                pending = {changes};
+                status('Style sample · ' + changes.length + ' elements will change. Review the page before publishing.');
             }
-        }
-        preview.scrollTop = 0;
-        get('apply').disabled = false;
-        get('refine').hidden = sample || !config.configured || mode === 'image';
-        dialog.querySelector('#ps-edit').value = '';
-        status(sample ? 'Local sample. No API request made.' : 'Preview ready. Review before using.');
-    }
-    function lock(state) {
-        busy = state;
-        dialog.querySelector('fieldset').disabled = !!state;
-        get('close').disabled = state === 'saving';
-    }
-    async function send(action, prompt) {
-        const current = new AbortController();
-        request = current;
-        const response = await fetch(config.endpoint, {
-            method:'POST', headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
-            body: JSON.stringify({document_id:Number(active),prompt,mode:action}),
-            signal:current.signal
-        });
-        const data = await response.json();
-        if (current.signal.aborted) throw new DOMException('Cancelled','AbortError');
-        if (!response.ok) throw new Error(data.message || 'Could not complete your request.');
-        return data;
-    }
-    async function generate(refine) {
-        if (busy || !config.configured) return;
-        let prompt = get('prompt').value.trim();
-        if (refine) {
-            const edit = dialog.querySelector('#ps-edit').value.trim();
-            if (!edit || !draft) return status('Describe a change first.');
-            const text = JSON.stringify(draft,(key,value) => ['model','token'].includes(key) ? undefined : value);
-            prompt = 'Revise this draft: ' + text + '\nRequested changes: ' + edit;
-        }
-        if (prompt.length < 3 || prompt.length > 16000) return status('Use a more concise brief of at least three characters.');
-        lock('generating');
-        status('Generating a preview…');
-        try { show(await send(mode,prompt)); }
-        catch (e) { if (dialog.open && e.name !== 'AbortError') status(e.message); }
-        finally { lock(false); }
+            panel.hidden = get('apply').hidden = false;
+            panel.scrollTop = 0;
+            get('apply').scrollIntoView({block:'nearest'});
+        } catch (err) { if (!req.signal.aborted) status(err.message); }
+        finally { controller = null; dialog.querySelector('fieldset').disabled = false; }
     }
     async function apply() {
-        if (busy || !draft) return;
-        if (String(pagesathi.documents.getCurrent()?.id) !== String(active)) return status('Reopen AI Studio on the active page.');
-        lock('saving');
+        if (!pending || saving || controller) return;
+        if (current()?.id !== active) return status('Reopen PageSathi AI on this page.');
+        saving = true;
+        get('close').disabled = dialog.querySelector('fieldset').disabled = true;
         try {
-            const target = headings[get('choices').value];
-            if (mode === 'rewrite' && target && draft.copy) {
-                if (!pageHeadings().some(h=>h.item === target.item && h.title === target.title)) throw new Error('Heading changed. Reopen Rewrite and select it again.');
-                if (draft.copy.length > 400) throw new Error('Refine this heading to fewer than 400 characters.');
-                const text = document.createElement('span');
-                text.textContent = draft.copy.replace(/\s+/g,' ').trim();
-                status('Updating heading…');
-                await $e.run('document/elements/settings',{container:target.item,settings:{title:text.innerHTML},options:{external:true}});
-                // Let the native settings transaction commit before Undo is accessible.
-                await new Promise(resolve => setTimeout(resolve, Number(pagesathi.config.document?.debounceDelay ?? 800) + 60));
-                dialog.close();
-            } else if (draft.copy) {
-                await navigator.clipboard.writeText(draft.copy);
-                status('Copied to clipboard.');
-            } else if (draft.image) {
-                const a = document.createElement('a');
-                a.href = draft.image;
-                a.download = 'pagesathi.' + draft.image.split(';')[0].split('/')[1];
-                a.click();
-            } else if (mode === 'site') {
-                const saved = await send('save',draft.token);
-                get('preview').replaceChildren();
-                for (const link of saved.links) {
-                    const a = node('a',link.name + ' ↗',get('preview'));
-                    a.href = link.url; a.target = '_blank'; a.rel = 'noopener';
-                }
-                status(saved.links.length + ' of ' + saved.total + ' drafts created. Check Pages before retrying.');
-                get('apply').disabled = true;
-                get('refine').hidden = true;
-                draft = null;
+            if (pending.model) {
+                const result = await $e.run('document/elements/create',{container:current().container,model:pending.model,options:{edit:false}});
+                if (!result) throw new Error('This template cannot accept the layout.');
             } else {
-                const result = await $e.run('document/elements/create',{container:pagesathi.getPreviewContainer(),model:draft.model,options:{edit:false}});
-                if (!result) throw new Error('This template does not support inserting this layout.');
-                dialog.close();
+                const {target,changes} = pending;
+                const items = new Set(collect(current().container));
+                if (changes.some(c=>!items.has(c.item)) || (target && editable(target.item)?.raw !== target.raw)) throw new Error('Page changed. Preview again.');
+                const settings = Object.fromEntries(changes.map(c=>[c.item.id,c.fields]));
+                status('Applying changes…');
+                await $e.run('document/elements/settings',{containers:changes.map(c=>c.item),settings,isMultiSettings:true,options:{external:true}});
+                await new Promise(resolve=>setTimeout(resolve,Number(pagesathi.config.document?.debounceDelay ?? 800)+60));
             }
-        } catch (e) { status(e.message || 'Could not apply this draft.'); }
-        finally { lock(false); }
+            dialog.close();
+        } catch (err) { status(err.message); }
+        finally { saving = false; get('close').disabled = dialog.querySelector('fieldset').disabled = false; }
     }
-    function openDialog() {
-        if (busy || dialog?.open) return;
-        active = window.pagesathi?.documents?.getCurrent()?.id;
-        if (!active) return;
-        if (!dialog) create();
-        select('section');
+    document.addEventListener(openEvent, () => {
+        if (controller || saving || dialog?.open || !current()?.container) return;
+        if (!dialog) makeDialog();
+        active = current().id;
+        targets = collect(current().container).map(editable).filter(Boolean);
+        get('pick').replaceChildren(...targets.map((t,i)=>new Option((i+1)+'. '+t.text.slice(0,80), String(i))));
+        select(current().container.children.length ? 'redesign' : 'page');
         dialog.showModal();
-        get('prompt').focus();
-    }
-    document.addEventListener(openEvent,openDialog);
+        if (!get('brief').hidden) get('prompt').focus();
+    });
 })();

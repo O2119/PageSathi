@@ -232,7 +232,7 @@ add_action( 'rest_api_init', static function () {
 		'args' => [
 			'document_id' => [ 'type' => 'integer', 'required' => true, 'minimum' => 1 ],
 			'prompt' => [ 'type' => 'string', 'required' => true, 'minLength' => 3, 'maxLength' => 16000 ],
-			'mode' => [ 'type'=>'string', 'enum'=>[ 'section','page','site','save','css','seo','rewrite','image' ], 'default'=>'section' ],
+			'mode' => [ 'type'=>'string', 'enum'=>[ 'section','page','site','redesign','save','css','seo','rewrite','image' ], 'default'=>'section' ],
 			'style' => [ 'type'=>'string', 'enum'=>[ 'sky','warm','night','auto' ], 'default'=>'auto' ],
 		],
 	] );
@@ -333,6 +333,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$section = pagesathi_studio_object( [ 'title'=>$str, 'intro'=>$str, 'cards'=>$list( $card ), 'button'=>$str ] );
 	$page = pagesathi_studio_object( [ 'name'=>$str, 'sections'=>$list( $section ) ] );
 	$tasks = [
+		'redesign'=>[ 'Choose a visual style for the existing page. Do not generate content.', pagesathi_studio_object( [] ) ],
 		'section'=>[ 'Draft one section.', $section ],
 		'page'=>[ 'Create a landing page with 3 to 5 sections including a hero, benefits and call to action.', $page ],
 		'site'=>[ 'Create exactly three distinct related pages (Home, Services and Contact unless requested otherwise), with two or three concise sections each.', pagesathi_studio_object( [ 'pages'=>$list( $page ) ] ) ],
@@ -344,7 +345,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		'palette'=>[ 'sky','warm','night' ], 'layout'=>[ 'grid','stack' ],
 		'density'=>[ 'regular','compact','airy' ], 'type'=>[ 'modern','editorial' ],
 	];
-	if ( in_array( $mode, [ 'section','page','site' ], true ) ) {
+	if ( in_array( $mode, [ 'section','page','site','redesign' ], true ) ) {
 		$fields = [];
 		foreach ( $choices as $field=>$values ) $fields[$field] = [ 'type'=>'string', 'enum'=>$values ];
 		$tasks[$mode][1]['properties']['design'] = pagesathi_studio_object( $fields );
@@ -410,6 +411,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		$value = $raw['design'][$field] ?? null;
 		$design[$field] = in_array( $value, $values, true ) ? $value : $values[0];
 	}
+	if ( 'redesign' === $mode ) return [ 'design'=>$design ];
 	// Honor explicit palette requests from earlier editor versions.
 	$legacy = $request->get_param( 'style' );
 	if ( in_array( $legacy, $choices['palette'], true ) ) $design['palette'] = $legacy;
