@@ -232,7 +232,7 @@ add_action( 'rest_api_init', static function () {
 		'args' => [
 			'document_id' => [ 'type' => 'integer', 'required' => true, 'minimum' => 1 ],
 			'prompt' => [ 'type' => 'string', 'required' => true, 'minLength' => 3, 'maxLength' => 16000 ],
-			'mode' => [ 'type'=>'string', 'enum'=>[ 'section','page','site','redesign','save','css','seo','rewrite','image' ], 'default'=>'section' ],
+			'mode' => [ 'type'=>'string', 'enum'=>[ 'product','section','page','site','redesign','save','css','seo','rewrite','image' ], 'default'=>'section' ],
 			'style' => [ 'type'=>'string', 'enum'=>[ 'sky','warm','night','auto' ], 'default'=>'auto' ],
 		],
 	] );
@@ -257,7 +257,12 @@ function pagesathi_studio_section( $raw ) {
 		$name = pagesathi_studio_text( $card['title'] ?? '', 100 );
 		if ( $name ) $cards[] = [ 'title'=>$name, 'text'=>pagesathi_studio_text( $card['text'] ?? '', 320 ) ];
 	}
-	return [ 'title'=>$title, 'intro'=>pagesathi_studio_text( $raw['intro'] ?? '' ), 'cards'=>$cards, 'button'=>pagesathi_studio_text( $raw['button'] ?? '', 60 ) ];
+	$format = in_array( $raw['format'] ?? '', [ 'icon-list','divider' ], true ) ? $raw['format'] : 'cards';
+	if ( 'cards' !== $format ) {
+		$widget = \PageSathi\Plugin::$instance->widgets_manager->get_widget_types( $format );
+		if ( ! $widget || ! $widget->show_in_panel() ) $format = 'cards';
+	}
+	return [ 'format'=>$format, 'title'=>$title, 'intro'=>pagesathi_studio_text( $raw['intro'] ?? '' ), 'cards'=>$cards, 'button'=>pagesathi_studio_text( $raw['button'] ?? '', 60 ) ];
 }
 
 function pagesathi_studio_layout( $sections, $design, $full ) {
@@ -286,6 +291,8 @@ function pagesathi_studio_layout( $sections, $design, $full ) {
 			return [ 'unit'=>'px', 'top'=>$value, 'right'=>$value, 'bottom'=>$value, 'left'=>$value, 'isLinked'=>true ];
 		};
 		$children = [ $heading( $section['title'], $full && ! $i ? 'h1' : 'h2' ) ];
+		$format = $section['format'] ?? 'cards';
+		if ( 'divider' === $format ) $children[] = $widget( 'divider', [ 'color'=>$ink ] );
 		if ( $section['intro'] ) $children[] = $paragraph( $section['intro'] );
 		$cards = [];
 		foreach ( $section['cards'] as $card ) {
@@ -293,7 +300,13 @@ function pagesathi_studio_layout( $sections, $design, $full ) {
 				'background_background'=>'classic', 'background_color'=>$dark ? '#243854' : '#ffffff', 'padding'=>$pad( '18' ),
 			] );
 		}
-		if ( $cards ) $children[] = $box( $cards, [ 'flex_direction'=>'stack' === $design['layout'] ? 'column' : 'row', 'flex_direction_mobile'=>'column' ] );
+		if ( $cards && 'icon-list' === $format ) {
+			$list = [];
+			foreach ( $section['cards'] as $card ) {
+				$list[] = [ '_id'=>wp_generate_password( 7, false ), 'text'=>esc_html( $card['title'] . ( $card['text'] ? ' — ' . $card['text'] : '' ) ), 'selected_icon'=>[ 'value'=>'fas fa-check', 'library'=>'fa-solid' ] ];
+			}
+			$children[] = $box( [ $widget( 'icon-list', [ 'icon_list'=>$list ] ) ], [ 'background_background'=>'classic', 'background_color'=>'#ffffff', 'padding'=>$pad( '18' ) ] );
+		} elseif ( $cards ) $children[] = $box( $cards, [ 'flex_direction'=>'stack' === $design['layout'] ? 'column' : 'row', 'flex_direction_mobile'=>'column' ] );
 		if ( $section['button'] ) $children[] = $widget( 'button', [
 			'text'=>esc_html( $section['button'] ), 'link'=>[ 'url'=>'#' ], 'background_color'=>$accent, 'button_text_color'=>'#ffffff',
 		] );
@@ -319,6 +332,70 @@ function pagesathi_studio_save( $token, $id ) {
 	return [ 'links'=>$links, 'total'=>count( $pages ) ];
 }
 
+// Use registered native widgets only. Product data stays in WooCommerce.
+function pagesathi_studio_product_widgets( $id, $available = null ) {
+	$ps = \PageSathi\Plugin::$instance;
+	$doc = $ps->documents->get( $id );
+	if ( ! $doc || 'product' !== $doc->get_name() || 'product' === get_post_type( $id ) ) {
+		return new WP_Error( 'product_template', 'Open Theme Builder → Single Product to create this layout.', [ 'status'=>400 ] );
+	}
+	$widgets = [];
+	foreach ( [ 'images','title','price','add-to-cart','rating','short-description','stock','meta','data-tabs','related','upsell','breadcrumb' ] as $role ) {
+		$name = 'breadcrumb' === $role ? 'woocommerce-breadcrumb' : 'woocommerce-product-' . $role;
+		$instance = $ps->widgets_manager->get_widget_types( $name );
+		if ( ( null === $available || ( is_array( $available ) && in_array( $name, $available, true ) ) ) && $instance && $instance->show_in_panel() ) $widgets[$role] = $name;
+	}
+	if ( ! $doc->is_editable_by_current_user() || ! class_exists( 'WooCommerce' ) || array_diff( [ 'images','title','price','add-to-cart' ], array_keys( $widgets ) ) ) {
+		return new WP_Error( 'product_widgets', 'Enable WooCommerce and PageSathi Pro product widgets first.', [ 'status'=>400 ] );
+	}
+	return $widgets;
+}
+
+function pagesathi_studio_product_layout( $raw, $design, $widgets ) {
+	if ( ! is_array( $raw['widgets'] ?? null ) ) return false;
+	$roles = [];
+	foreach ( $raw['widgets'] as $role ) {
+		if ( ! is_string( $role ) || ! isset( $widgets[$role] ) ) return false;
+		$roles[$role] = true;
+	}
+	foreach ( [ 'images','title','price','add-to-cart' ] as $role ) $roles[$role] = true;
+	$make = static function ( $role ) use ( $widgets ) {
+		$settings = [];
+		if ( 'title' === $role ) {
+			$settings['__dynamic__']['title'] = \PageSathi\Plugin::$instance->dynamic_tags->tag_data_to_tag_text( null, 'woocommerce-product-title-tag' );
+		}
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'widget', 'widgetType'=>$widgets[$role], 'settings'=>$settings ?: (object) [], 'elements'=>[] ];
+	};
+	$box = static function ( $title, $children, $settings = [] ) {
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'container', 'settings'=>$settings + [ '_title'=>$title, 'content_width'=>'full', 'flex_direction'=>'column' ], 'elements'=>$children ];
+	};
+	$pad = static function ( $size ) {
+		return [ 'top'=>$size, 'bottom'=>$size, 'left'=>$size, 'right'=>$size, 'unit'=>'px', 'isLinked'=>true ];
+	};
+	$stack = 'stack' === $design['layout'];
+	$width = [ 'width'=>[ 'unit'=>'%', 'size'=>$stack ? 100 : 50 ], 'width_mobile'=>[ 'unit'=>'%', 'size'=>100 ] ];
+	$panel = [ 'background_background'=>'classic', 'background_color'=>'#ffffff', 'padding'=>$pad( '20' ), 'padding_mobile'=>$pad( '12' ) ];
+	$details = [];
+	foreach ( [ 'title','rating','price','short-description','stock','add-to-cart','meta' ] as $role ) {
+		if ( isset( $roles[$role] ) ) $details[] = $make( $role );
+	}
+	$columns = [
+		$box( 'Gallery', [ $make( 'images' ) ], $width + $panel ),
+		$box( 'Product details', $details, $width + $panel ),
+	];
+	$blocks = [];
+	if ( isset( $roles['breadcrumb'] ) ) $blocks[] = $box( 'Breadcrumb', [ $make( 'breadcrumb' ) ], $panel );
+	$blocks[] = $box( 'Product overview', $columns, [ 'flex_direction'=>$stack ? 'column' : 'row', 'flex_direction_mobile'=>'column' ] );
+	foreach ( [ 'data-tabs','upsell','related' ] as $role ) {
+		if ( isset( $roles[$role] ) ) $blocks[] = $box( ucfirst( $role ), [ $make( $role ) ], $panel );
+	}
+	$color = [ 'sky'=>'#edf4ff', 'night'=>'#142238', 'warm'=>'#fff4e8' ][$design['palette']];
+	$space = [ 'regular'=>'24','compact'=>'12','airy'=>'40' ][$design['density']];
+	$model = $box( 'Product layout', $blocks, [ 'content_width'=>'boxed', 'background_background'=>'classic', 'background_color'=>$color, 'padding'=>$pad( $space ), 'padding_mobile'=>$pad( '10' ) ] );
+	return [ 'model'=>$model, 'sections'=>[ [ 'title'=>$stack ? 'Stacked product' : 'Two columns · stacked on mobile', 'intro'=>implode( ' · ', array_keys( $roles ) ) ] ] ];
+}
+
+
 function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$mode = $request->get_param( 'mode' ) ?: 'section';
 	$id = absint( $request->get_param( 'document_id' ) );
@@ -331,6 +408,20 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$list = static function ( $item ) { return [ 'type'=>'array', 'items'=>$item ]; };
 	$card = pagesathi_studio_object( [ 'title'=>$str, 'text'=>$str ] );
 	$section = pagesathi_studio_object( [ 'title'=>$str, 'intro'=>$str, 'cards'=>$list( $card ), 'button'=>$str ] );
+	if ( in_array( $mode, [ 'section','page','site' ], true ) ) {
+		$manager = \PageSathi\Plugin::$instance->widgets_manager;
+		$formats = [ 'cards' ];
+		foreach ( [ 'heading','text-editor','button','icon-list','divider' ] as $name ) {
+			$instance = $manager->get_widget_types( $name );
+			if ( $instance && $instance->show_in_panel() ) {
+				if ( in_array( $name, [ 'icon-list','divider' ], true ) ) $formats[] = $name;
+			} elseif ( in_array( $name, [ 'heading','text-editor','button' ], true ) ) {
+				return new WP_Error( 'missing_widget', 'Enable the required PageSathi widget: ' . $name, [ 'status'=>400 ] );
+			}
+		}
+		$section['properties']['format'] = [ 'type'=>'string','enum'=>$formats ];
+		$section['required'][] = 'format';
+	}
 	$page = pagesathi_studio_object( [ 'name'=>$str, 'sections'=>$list( $section ) ] );
 	$tasks = [
 		'redesign'=>[ 'Choose a visual style for the existing page. Do not generate content.', pagesathi_studio_object( [] ) ],
@@ -341,11 +432,19 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		'seo'=>[ 'Suggest a search title under 60 characters, meta description under 155 characters and a short slug.', pagesathi_studio_object( [ 'title'=>$str, 'description'=>$str, 'slug'=>$str ] ) ],
 		'css'=>[ 'Design a scoped CSS rule for the requested look. Return foreground, background and accent as six digit hex colors with strong contrast, plus numeric padding and radius in pixels.', pagesathi_studio_object( [ 'foreground'=>$str, 'background'=>$str, 'accent'=>$str, 'padding'=>[ 'type'=>'integer' ], 'radius'=>[ 'type'=>'integer' ] ] ) ],
 	];
+	if ( 'product' === $mode ) {
+		$widgets = pagesathi_studio_product_widgets( $id, $request->get_param( 'widgets' ) );
+		if ( is_wp_error( $widgets ) ) return $widgets;
+		$tasks['product'] = [
+			'Select native WooCommerce widget roles for a single product template. Include images, title, price and add-to-cart. Default to rating, short-description, data-tabs for reviews and related unless excluded. Use grid for gallery beside details, stack for one column. Never generate product data.',
+			pagesathi_studio_object( [ 'widgets'=>$list( [ 'type'=>'string', 'enum'=>array_keys( $widgets ) ] ) ] ),
+		];
+	}
 	$choices = [
 		'palette'=>[ 'sky','warm','night' ], 'layout'=>[ 'grid','stack' ],
 		'density'=>[ 'regular','compact','airy' ], 'type'=>[ 'modern','editorial' ],
 	];
-	if ( in_array( $mode, [ 'section','page','site','redesign' ], true ) ) {
+	if ( in_array( $mode, [ 'product','section','page','site','redesign' ], true ) ) {
 		$fields = [];
 		foreach ( $choices as $field=>$values ) $fields[$field] = [ 'type'=>'string', 'enum'=>$values ];
 		$tasks[$mode][1]['properties']['design'] = pagesathi_studio_object( $fields );
@@ -355,7 +454,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$image = 'image' === $mode;
 	$body = $image ? [ 'model'=>'gpt-image-2.5-flare', 'prompt'=>$prompt, 'n'=>1 ] : [
 		'model'=>pagesathi_openai_model(), 'store'=>false, 'max_output_tokens'=>in_array( $mode, [ 'site','page' ], true ) ? 5000 : 1600,
-		'instructions'=>$tasks[$mode][0] . ' Write in the requested language. Use plain text, no HTML, links or code. Do not invent facts or testimonials. Each website section has a short title, intro, zero to three optional cards and an optional button label (empty if not needed).',
+		'instructions'=>$tasks[$mode][0] . ' Where format is available, choose cards for columns, icon-list for a checklist of benefits (use cards as list items), divider for a separator after the heading. Write in the requested language. Use plain text, no HTML, links or code. Do not invent facts or testimonials. For landing pages only, each website section has a short title, intro, zero to three optional cards and an optional button label (empty if not needed).',
 		'input'=>$prompt, 'text'=>[ 'format'=>[ 'type'=>'json_schema', 'name'=>'pagesathi_' . $mode, 'strict'=>true, 'schema'=>$tasks[$mode][1] ] ],
 	];
 	$response = wp_safe_remote_post( $image ? 'https://api.openai.com/v1/images/generations' : 'https://api.openai.com/v1/responses', [
@@ -412,6 +511,7 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		$design[$field] = in_array( $value, $values, true ) ? $value : $values[0];
 	}
 	if ( 'redesign' === $mode ) return [ 'design'=>$design ];
+	if ( 'product' === $mode ) return pagesathi_studio_product_layout( $raw, $design, $widgets ) ?: $invalid;
 	// Honor explicit palette requests from earlier editor versions.
 	$legacy = $request->get_param( 'style' );
 	if ( in_array( $legacy, $choices['palette'], true ) ) $design['palette'] = $legacy;

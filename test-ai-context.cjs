@@ -17,7 +17,7 @@ const header = item('container',{html_tag:'header'},[heading]);
 const hero = item('container',{_title:'Main Hero'});
 const footer = item('container',{_element_id:'site-footer'});
 const doc={config:{type:'wp-page'},container:{children:[header,hero,footer]}};
-vm.runInNewContext(src.replace('    function setScope(item)', '    globalThis.resolve=contextFor; function setScope(item)'),sandbox);
+vm.runInNewContext(src.replace('    function setScope(item)', '    globalThis.detect=detect; globalThis.resolve=contextFor; function setScope(item)'),sandbox);
 const resolve=q=>sandbox.resolve(q,'redesign',selected[0]);
 assert.equal(resolve('header').target,header);
 assert.equal(resolve('footer').target,footer);
@@ -38,3 +38,14 @@ for(const role of ['header','footer']){
     assert.equal(resolve(role).label.toLowerCase(),role);
 }
 console.log('PASS region matching and template guards');
+
+doc.config.type='product';
+assert.equal(sandbox.detect('Gallery and price'),'product');
+assert.equal(resolve('redesign').label,'Single Product');
+doc.container.children=[hero];
+assert.equal(sandbox.detect('product page banao'),'product');
+assert.equal(sandbox.detect('redesign'),'redesign');
+doc.config.type='wp-page';
+assert.equal(sandbox.detect('Create a product page with images'),'product');
+assert.equal(sandbox.detect('add section'),'section');
+console.log('PASS Single Product routing');

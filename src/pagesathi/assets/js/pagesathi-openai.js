@@ -92,7 +92,7 @@
         visit(scope ? {children:[scope]} : current().container);
         return changes;
     }
-    const labels = {page:'Create page',section:'Add section',redesign:'Redesign',style:'Change style',mobile:'Fix mobile',edit:'Edit text',image:'Change image'};
+    const labels = {product:'Build product layout',page:'Create page',section:'Add section',redesign:'Redesign',style:'Change style',mobile:'Fix mobile',edit:'Edit text',image:'Change image'};
     const kind = item => item?.model?.get('widgetType') || item?.model?.get('elType');
     const frame = () => document.getElementById('pagesathi-preview-iframe')?.contentDocument;
     const history = () => current().history.getItems();
@@ -134,7 +134,7 @@
         Contact: /\bcontact\b|संपर्क/i,
         CTA: /\b(?:cta|call to action)\b/i
     };
-    const templates = {header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Post','single-page':'Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
+    const templates = {product:'Single Product','product-post':'Product description','product-archive':'Product archive',header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Post','single-page':'Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
     function docLabel() {
         const type=current().config?.type;
         if (Object.hasOwn(templates,type)) return templates[type];
@@ -181,7 +181,7 @@
         const nested=(node,ancestor)=>path(node).includes(ancestor);
         const hierarchy=item=>path(item).map(region).filter((v,i,a)=>v && v!==a[i-1] && v!==doc);
         const template=doc==='Header'||doc==='Footer';
-        const creating=action==='page' && !template;
+        const creating=action==='product' || action==='page' && !template;
         const wanted=creating ? [] : Object.keys(areas).filter(key=>areas[key].test(input));
         // Only interpret common copy words as targets when they name a section.
         const named=wanted.filter(key=>!['Contact','CTA','FAQ','Pricing'].includes(key) ||
@@ -254,6 +254,11 @@
         }
     }
     function detect(q,scope) {
+        const empty=!current().container.children.length;
+        const single=docLabel()==='Single Product';
+        const product=/\b(?:single[ -]+product|product[ -]+(?:detail[s]?[ -]+)?(?:page|template|layout))\b|(?:प्रोडक्ट|उत्पाद)\s*(?:पेज|टेम्पलेट)/i.test(q);
+        const build=/\b(?:create|generate|build|make|new|banao|bana|banaye|bnao)\b|बना|नया/i.test(q);
+        if ((single && empty) || (product && (empty || build || !single))) return 'product';
         if (/add.*section|new section|section.*(add|banao)|सेक्शन.*जोड़/i.test(q)) return 'section';
         if (!current().container.children.length || /(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(q)) return 'page';
         if (/mobile|responsive|मोबाइल/i.test(q)) return 'mobile';
@@ -377,13 +382,17 @@
             for (const s of plan.sections) {
                 const block=add(box,'section','');
                 add(block,'b',s.title);add(block,'p',s.intro);
+                if (s.format==='icon-list'||s.format==='divider') add(block,'small',s.format==='icon-list'?'Icon list':'Divider');
                 for(const c of s.cards||[]) add(block,'p',c.title+' — '+c.text);
                 if (s.button) add(block,'span',s.button);
             }
-            add(box,'small','Adds below existing content. Set button links before publishing.');
+            add(box,'small',plan.product?'Uses WooCommerce data. Choose a preview product and check display conditions before publishing.':'Adds below existing content. Set button links before publishing.');
         }
         get('review').hidden=false;
         get('review').scrollIntoView({block:'nearest'});
+    }
+    function productWidgets() {
+        return Object.keys(pagesathi.widgetsCache || {}).filter(k=>/^woocommerce-(?:product-[a-z-]+|breadcrumb)$/.test(k));
     }
     async function ask(mode,prompt,ctx) {
         // Send only fixed role names and counts, never raw HTML or widget settings.
@@ -391,7 +400,7 @@
         const req=controller=new AbortController();
         try {
             const res=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':config.nonce},
-                body:JSON.stringify({document_id:Number(active),mode,prompt}),signal:req.signal});
+                body:JSON.stringify({document_id:Number(active),mode,prompt,widgets:mode==='product'?productWidgets():undefined}),signal:req.signal});
             const data=await res.json();
             if (req.signal.aborted) throw new DOMException('Cancelled','AbortError');
             if (!res.ok) throw new Error(data.message||'Could not prepare a preview.');
@@ -416,6 +425,12 @@
             return status('Selection changed. Check the target and preview again.');
         }
         let id=detect(input,scope);
+        if (id==='product') {
+            if (docLabel()!=='Single Product') return status('Open PageSathi Pro → Theme Builder → Single Product with WooCommerce enabled.');
+            const available=productWidgets();
+            if (!['images','price','title','add-to-cart'].every(k=>available.includes('woocommerce-product-'+k))) return status('Product widgets are unavailable. Check WooCommerce and PageSathi Pro, then reopen Single Product.');
+            if (scope || current().container.children.length) return status('Use an empty Single Product template to build a layout. Select an existing section to edit it.');
+        }
         const template=['Header','Footer'].includes(docLabel());
         if (template && id==='page') id='section';
         const explicitPage=/(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(input);
@@ -445,9 +460,9 @@
         status('Preparing preview…');
         try {
             let plan;
-            if (id==='page'||id==='section') {
+            if (id==='product'||id==='page'||id==='section') {
                 const data=await ask(id,input,ctx);
-                plan={destination:target||current().container,model:data.model,sections:data.sections||[data]};
+                plan={product:id==='product',destination:target||current().container,model:data.model,sections:data.sections||[data]};
             } else if (id==='edit') {
                 const t=targets[0];
                 if (!t?.key) throw new Error('Select a plain heading, paragraph or button.');
@@ -471,7 +486,7 @@
         if (!pending||applying||controller) return;
         const plan=pending;
         const all=new Set(collect(current().container));
-        if(current().id!==active || selection().map(i=>i.id).join(',')!==chosen ||
+        if((plan.product && (docLabel()!=='Single Product'||all.size)) || current().id!==active || selection().map(i=>i.id).join(',')!==chosen ||
             (plan.destination && plan.destination!==current().container && !all.has(plan.destination)) || position()!==plan.marker || plan.changes?.some(c=>!all.has(c.item)||c.before!==JSON.stringify(Object.keys(c.fields).map(k=>c.item.settings.get(k))))) {
             reset();return status('Page changed. Preview again.');
         }
@@ -520,7 +535,7 @@
         dialog.className='ps-assistant';
         dialog.setAttribute('aria-label','PageSathi AI');
         dialog.innerHTML='<textarea data-prompt rows="3" maxlength="2400" enterkeyhint="send" aria-keyshortcuts="Enter Shift+Enter Escape"></textarea>'+
-            '<small data-notice hidden>AI previews send your prompt, layout types, widget counts and any text for rewriting to OpenAI. Usage charges may apply.</small>'+
+            '<small data-notice hidden>AI previews send your prompt, layout types, widget types, counts and any text for rewriting to OpenAI. Usage charges may apply.</small>'+
             '<p data-status role="status"></p><div data-review hidden><div data-preview></div><button data-compare hidden>Show before</button>'+
             '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div>';
         document.body.append(dialog);
