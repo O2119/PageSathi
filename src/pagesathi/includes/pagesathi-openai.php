@@ -231,56 +231,123 @@ add_action( 'rest_api_init', static function () {
 		'callback' => 'pagesathi_openai_generate_section',
 		'args' => [
 			'document_id' => [ 'type' => 'integer', 'required' => true, 'minimum' => 1 ],
-			'prompt' => [ 'type' => 'string', 'required' => true, 'minLength' => 3, 'maxLength' => 1000 ],
+			'prompt' => [ 'type' => 'string', 'required' => true, 'minLength' => 3, 'maxLength' => 16000 ],
+			'mode' => [ 'type'=>'string', 'enum'=>[ 'section','page','site','save','css','seo','rewrite','image' ], 'default'=>'section' ],
+			'style' => [ 'type'=>'string', 'enum'=>[ 'sky','warm','night' ], 'default'=>'sky' ],
 		],
 	] );
 } );
 
-function pagesathi_openai_generate_section( WP_REST_Request $request ) {
-	$key = pagesathi_openai_key();
-	if ( ! $key ) {
-		return new WP_Error( 'missing_key', 'Save an API key in PageSathi OpenAI settings first.', [ 'status' => 503 ] );
-	}
-	$prompt = trim( $request->get_param( 'prompt' ) );
-	if ( '' === $prompt ) {
-		return new WP_Error( 'empty_prompt', 'Describe the section you want to build.', [ 'status' => 400 ] );
-	}
+function pagesathi_studio_object( $props ) {
+	return [ 'type'=>'object', 'properties'=>$props, 'required'=>array_keys( $props ), 'additionalProperties'=>false ];
+}
 
-	$card = [
-		'type' => 'object',
-		'properties' => [ 'title' => [ 'type' => 'string' ], 'text' => [ 'type' => 'string' ] ],
-		'required' => [ 'title', 'text' ],
-		'additionalProperties' => false,
+function pagesathi_studio_text( $text, $limit = 500 ) {
+	if ( ! is_string( $text ) ) return '';
+	// Generated copy must stay plain text even in widgets that evaluate shortcodes.
+	return wp_html_excerpt( str_replace( [ '[', ']', '{', '}' ], [ '(', ')', '(', ')' ], sanitize_textarea_field( $text ) ), $limit );
+}
+
+function pagesathi_studio_section( $raw ) {
+	if ( ! is_array( $raw ) || ! is_array( $raw['cards'] ?? null ) ) return false;
+	$title = pagesathi_studio_text( $raw['title'] ?? '', 150 );
+	if ( ! $title ) return false;
+	$cards = [];
+	foreach ( array_slice( $raw['cards'], 0, 3 ) as $card ) {
+		$name = pagesathi_studio_text( $card['title'] ?? '', 100 );
+		if ( $name ) $cards[] = [ 'title'=>$name, 'text'=>pagesathi_studio_text( $card['text'] ?? '', 320 ) ];
+	}
+	return [ 'title'=>$title, 'intro'=>pagesathi_studio_text( $raw['intro'] ?? '' ), 'cards'=>$cards, 'button'=>pagesathi_studio_text( $raw['button'] ?? '', 60 ) ];
+}
+
+function pagesathi_studio_layout( $sections, $style, $full ) {
+	$widget = static function ( $type, $settings ) {
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'widget', 'widgetType'=>$type, 'settings'=>$settings, 'elements'=>[] ];
+	};
+	$box = static function ( $elements, $settings = [] ) {
+		return [ 'id'=>wp_generate_password( 7, false ), 'elType'=>'container', 'settings'=>$settings + [ 'content_width'=>'full', 'flex_direction'=>'column' ], 'elements'=>$elements ];
+	};
+	$blocks = [];
+	foreach ( $sections as $i=>$section ) {
+		$dark = 'night' === $style;
+		$ink = $dark ? '#f8fafc' : '#16243c';
+		$paper = $dark ? '#142238' : ( 'warm' === $style ? '#fff4e8' : '#edf4ff' );
+		$accent = 'warm' === $style ? '#a43912' : '#194fb5';
+		$heading = static function ( $text, $tag ) use ( $widget, $ink ) {
+			return $widget( 'heading', [ 'title'=>esc_html( $text ), 'header_size'=>$tag, 'title_color'=>$ink ] );
+		};
+		$paragraph = static function ( $text ) use ( $widget, $ink ) {
+			return $widget( 'text-editor', [ 'editor'=>'<p>' . esc_html( $text ) . '</p>', 'text_color'=>$ink ] );
+		};
+		$pad = static function ( $value ) {
+			return [ 'unit'=>'px', 'top'=>$value, 'right'=>$value, 'bottom'=>$value, 'left'=>$value, 'isLinked'=>true ];
+		};
+		$children = [ $heading( $section['title'], $full && ! $i ? 'h1' : 'h2' ) ];
+		if ( $section['intro'] ) $children[] = $paragraph( $section['intro'] );
+		$cards = [];
+		foreach ( $section['cards'] as $card ) {
+			$cards[] = $box( [ $heading( $card['title'], 'h3' ), $paragraph( $card['text'] ) ], [
+				'background_background'=>'classic', 'background_color'=>$dark ? '#243854' : '#ffffff', 'padding'=>$pad( '18' ),
+			] );
+		}
+		if ( $cards ) $children[] = $box( $cards, [ 'flex_direction'=>'row', 'flex_direction_mobile'=>'column' ] );
+		if ( $section['button'] ) $children[] = $widget( 'button', [
+			'text'=>esc_html( $section['button'] ), 'link'=>[ 'url'=>'#' ], 'background_color'=>$accent, 'button_text_color'=>'#ffffff',
+		] );
+		$blocks[] = $box( $children, [ 'padding'=>$pad( '32' ), 'padding_mobile'=>$pad( '16' ), 'background_background'=>'classic', 'background_color'=>$paper ] );
+	}
+	return $full ? $box( $blocks ) : $blocks[0];
+}
+
+function pagesathi_studio_save( $token, $id ) {
+	if ( ! current_user_can( 'edit_pages' ) || ! preg_match( '/^[a-f0-9]{32}$/D', $token ) ) return new WP_Error( 'forbidden', 'Draft access denied.', [ 'status'=>403 ] );
+	$key = 'ps_ai_' . get_current_user_id() . '_' . $id . '_' . $token;
+	$pages = get_transient( $key );
+	if ( ! $pages || ! delete_transient( $key ) ) return new WP_Error( 'expired', 'Preview expired or already saved. Generate a new preview.', [ 'status'=>409 ] );
+	$links = [];
+	foreach ( $pages as $page ) {
+		$post = wp_insert_post( wp_slash( [
+			'post_type'=>'page', 'post_status'=>'draft', 'post_title'=>$page['name'],
+			'meta_input'=>[ '_pagesathi_data'=>wp_json_encode( [ $page['model'] ] ), '_pagesathi_version'=>PAGESATHI_VERSION, '_pagesathi_edit_mode'=>'builder', '_pagesathi_document_type'=>'wp-page' ],
+		] ), true );
+		if ( is_wp_error( $post ) || ! $post || ! get_post_meta( $post, '_pagesathi_data', true ) ) break;
+		$links[] = [ 'name'=>$page['name'], 'url'=>admin_url( 'post.php?post=' . $post . '&action=pagesathi' ) ];
+	}
+	return [ 'links'=>$links, 'total'=>count( $pages ) ];
+}
+
+function pagesathi_openai_generate_section( WP_REST_Request $request ) {
+	$mode = $request->get_param( 'mode' ) ?: 'section';
+	$id = absint( $request->get_param( 'document_id' ) );
+	$prompt = trim( $request->get_param( 'prompt' ) );
+	if ( 'save' === $mode ) return pagesathi_studio_save( $prompt, $id );
+	if ( '' === $prompt ) return new WP_Error( 'empty_prompt', 'Enter a description.', [ 'status'=>400 ] );
+	$key = pagesathi_openai_key();
+	if ( ! $key ) return new WP_Error( 'missing_key', 'Save an API key in PageSathi OpenAI settings first.', [ 'status'=>503 ] );
+	$str = [ 'type'=>'string' ];
+	$list = static function ( $item ) { return [ 'type'=>'array', 'items'=>$item ]; };
+	$card = pagesathi_studio_object( [ 'title'=>$str, 'text'=>$str ] );
+	$section = pagesathi_studio_object( [ 'title'=>$str, 'intro'=>$str, 'cards'=>$list( $card ), 'button'=>$str ] );
+	$page = pagesathi_studio_object( [ 'name'=>$str, 'sections'=>$list( $section ) ] );
+	$tasks = [
+		'section'=>[ 'Draft one section.', $section ],
+		'page'=>[ 'Create a landing page with 3 to 5 sections including a hero, benefits and call to action.', $page ],
+		'site'=>[ 'Create exactly three distinct related pages (Home, Services and Contact unless requested otherwise), with two or three concise sections each.', pagesathi_studio_object( [ 'pages'=>$list( $page ) ] ) ],
+		'rewrite'=>[ 'Rewrite the supplied copy following the requested edits, preserving facts.', pagesathi_studio_object( [ 'copy'=>$str ] ) ],
+		'seo'=>[ 'Suggest a search title under 60 characters, meta description under 155 characters and a short slug.', pagesathi_studio_object( [ 'title'=>$str, 'description'=>$str, 'slug'=>$str ] ) ],
+		'css'=>[ 'Design a scoped CSS rule for the requested look. Return foreground, background and accent as six digit hex colors with strong contrast, plus numeric padding and radius in pixels.', pagesathi_studio_object( [ 'foreground'=>$str, 'background'=>$str, 'accent'=>$str, 'padding'=>[ 'type'=>'integer' ], 'radius'=>[ 'type'=>'integer' ] ] ) ],
 	];
-	$response = wp_safe_remote_post( 'https://api.openai.com/v1/responses', [
-		'timeout' => 40,
-		'redirection' => 0,
-		'limit_response_size' => 65536,
-		'headers' => [ 'Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json' ],
-		'body' => wp_json_encode( [
-			'model' => pagesathi_openai_model(),
-			'store' => false,
-			'max_output_tokens' => 1000,
-			'instructions' => 'Draft one website section in the language of the request. Use plain text, no HTML, URLs or code. Provide a short title, introduction and up to three short cards. Use an empty button label when no button is useful.',
-			'input' => $prompt,
-			'text' => [ 'format' => [
-				'type' => 'json_schema',
-				'name' => 'pagesathi_section',
-				'strict' => true,
-				'schema' => [
-					'type' => 'object',
-					'properties' => [
-						'title' => [ 'type' => 'string' ],
-						'intro' => [ 'type' => 'string' ],
-						'cards' => [ 'type' => 'array', 'items' => $card ],
-						'button' => [ 'type' => 'string' ],
-					],
-					'required' => [ 'title', 'intro', 'cards', 'button' ],
-					'additionalProperties' => false,
-				],
-			] ],
-		] ),
+	$image = 'image' === $mode;
+	$body = $image ? [ 'model'=>'gpt-image-2.5-flare', 'prompt'=>$prompt, 'n'=>1 ] : [
+		'model'=>pagesathi_openai_model(), 'store'=>false, 'max_output_tokens'=>in_array( $mode, [ 'site','page' ], true ) ? 5000 : 1600,
+		'instructions'=>$tasks[$mode][0] . ' Write in the requested language. Use plain text, no HTML, links or code. Do not invent facts or testimonials. Each website section has a short title, intro, zero to three optional cards and an optional button label (empty if not needed).',
+		'input'=>$prompt, 'text'=>[ 'format'=>[ 'type'=>'json_schema', 'name'=>'pagesathi_' . $mode, 'strict'=>true, 'schema'=>$tasks[$mode][1] ] ],
+	];
+	$response = wp_safe_remote_post( $image ? 'https://api.openai.com/v1/images/generations' : 'https://api.openai.com/v1/responses', [
+		'timeout'=>$image ? 120 : 75, 'redirection'=>0, 'limit_response_size'=>$image ? 12582912 : 131072,
+		'headers'=>[ 'Authorization'=>'Bearer ' . $key, 'Content-Type'=>'application/json' ], 'body'=>wp_json_encode( $body ),
 	] );
+
 	if ( is_wp_error( $response ) ) {
 		return new WP_Error( 'openai_unavailable', 'WordPress could not reach OpenAI.', [ 'status' => 502 ] );
 	}
@@ -290,28 +357,57 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		return new WP_Error( 'openai_rejected', $message, [ 'status' => 429 === $status ? 429 : 502 ] );
 	}
 	$data = json_decode( wp_remote_retrieve_body( $response ), true );
+	$invalid = new WP_Error( 'invalid_draft', 'No usable preview returned. Shorten your request and try again.', [ 'status'=>502 ] );
+	if ( $image ) {
+		$encoded = $data['data'][0]['b64_json'] ?? '';
+		$bytes = is_string( $encoded ) ? base64_decode( $encoded, true ) : false;
+		$info = $bytes ? @getimagesizefromstring( $bytes ) : false;
+		if ( ! $info || ! in_array( $info['mime'], [ 'image/png','image/jpeg','image/webp' ], true ) || max( $info[0], $info[1] ) > 4096 ) return $invalid;
+		return [ 'image'=>'data:' . $info['mime'] . ';base64,' . base64_encode( $bytes ) ];
+	}
 	$output = '';
 	foreach ( $data['output'] ?? [] as $item ) {
 		foreach ( $item['content'] ?? [] as $part ) {
-			if ( 'output_text' === ( $part['type'] ?? '' ) ) {
-				$output .= $part['text'] ?? '';
-			}
+			if ( 'output_text' === ( $part['type'] ?? '' ) ) $output .= $part['text'] ?? '';
 		}
 	}
-	$section = json_decode( $output, true );
-	if ( 'completed' !== ( $data['status'] ?? '' ) || ! is_string( $section['title'] ?? null ) || ! is_string( $section['intro'] ?? null ) || ! is_array( $section['cards'] ?? null ) || ! is_string( $section['button'] ?? null ) ) {
-		return new WP_Error( 'invalid_section', 'OpenAI did not return a usable section. Try a shorter prompt.', [ 'status' => 502 ] );
+	$raw = json_decode( $output, true );
+	if ( 'completed' !== ( $data['status'] ?? '' ) || ! is_array( $raw ) ) return $invalid;
+	if ( 'rewrite' === $mode ) {
+		$copy = pagesathi_studio_text( $raw['copy'] ?? '', 3500 );
+		return $copy ? [ 'copy'=>$copy ] : $invalid;
 	}
-	$cards = [];
-	foreach ( array_slice( $section['cards'], 0, 3 ) as $entry ) {
-		if ( is_string( $entry['title'] ?? null ) && is_string( $entry['text'] ?? null ) ) {
-			$cards[] = [ 'title' => sanitize_text_field( $entry['title'] ), 'text' => sanitize_textarea_field( $entry['text'] ) ];
+	if ( 'seo' === $mode ) {
+		$title = pagesathi_studio_text( $raw['title'] ?? '', 60 );
+		$desc = pagesathi_studio_text( $raw['description'] ?? '', 155 );
+		$slug = sanitize_title( pagesathi_studio_text( $raw['slug'] ?? '', 90 ) );
+		return $title && $desc && $slug ? [ 'copy'=>"Title\n$title\n\nMeta description\n$desc\n\nSlug\n$slug" ] : $invalid;
+	}
+	if ( 'css' === $mode ) {
+		foreach ( [ 'foreground','background','accent' ] as $field ) {
+			if ( ! is_string( $raw[$field] ?? null ) || ! preg_match( '/^#[a-f0-9]{6}$/iD', $raw[$field] ) ) return $invalid;
 		}
+		$padding = min( 96, absint( $raw['padding'] ?? 24 ) );
+		$radius = min( 80, absint( $raw['radius'] ?? 12 ) );
+		return [ 'copy'=>sprintf( ".ps-ai-block {\n  color: %s;\n  background-color: %s;\n  padding: %dpx;\n  border-radius: %dpx;\n  border: 1px solid %s;\n}", $raw['foreground'], $raw['background'], $padding, $radius, $raw['accent'] ) ];
 	}
-	return [
-		'title' => sanitize_text_field( $section['title'] ),
-		'intro' => sanitize_textarea_field( $section['intro'] ),
-		'cards' => $cards,
-		'button' => sanitize_text_field( $section['button'] ),
-	];
+	$style = $request->get_param( 'style' );
+	if ( 'section' === $mode ) {
+		$section = pagesathi_studio_section( $raw );
+		return $section ? $section + [ 'model'=>pagesathi_studio_layout( [ $section ], $style, false ) ] : $invalid;
+	}
+	$set = 'site' === $mode ? ( $raw['pages'] ?? [] ) : [ $raw ];
+	if ( ! is_array( $set ) || ( 'site' === $mode && count( $set ) !== 3 ) ) return $invalid;
+	$pages = [];
+	foreach ( $set as $entry ) {
+		if ( ! is_array( $entry['sections'] ?? null ) ) return $invalid;
+		$sections = array_map( 'pagesathi_studio_section', array_slice( $entry['sections'], 0, 5 ) );
+		$name = pagesathi_studio_text( $entry['name'] ?? '', 90 );
+		if ( ! $name || count( $sections ) < 2 || in_array( false, $sections, true ) ) return $invalid;
+		$pages[] = [ 'name'=>$name, 'sections'=>$sections, 'model'=>pagesathi_studio_layout( $sections, $style, true ) ];
+	}
+	if ( 'page' === $mode ) return $pages[0];
+	$token = str_replace( '-', '', wp_generate_uuid4() );
+	if ( ! set_transient( 'ps_ai_' . get_current_user_id() . '_' . $id . '_' . $token, $pages, 15 * MINUTE_IN_SECONDS ) ) return $invalid;
+	return [ 'pages'=>array_map( static function ( $p ) { unset( $p['model'] ); return $p; }, $pages ), 'token'=>$token ];
 }
