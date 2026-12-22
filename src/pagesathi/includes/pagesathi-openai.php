@@ -114,7 +114,7 @@ add_action( 'admin_post_pagesathi_openai_settings', static function () {
         wp_die( 'Invalid settings request.', '', [ 'response' => 403 ] );
     }
     $operation = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? sanitize_text_field( wp_unslash( $_POST['operation'] ) ) : '';
-    if ( $operation !== wp_unslash( $_POST['operation'] ?? '' ) || ! in_array( $operation, [ 'save', 'test', 'remove' ], true ) ) {
+    if ( ! isset( $_POST['operation'] ) || ! in_array( $_POST['operation'], [ 'save', 'test', 'remove' ], true ) ) {
         wp_die( 'Unknown operation.', '', [ 'response' => 400 ] );
     }
 	$settings = pagesathi_openai_settings();
@@ -126,8 +126,8 @@ add_action( 'admin_post_pagesathi_openai_settings', static function () {
 	} else {
 		$status = pagesathi_openai_save_settings(
             $settings,
-            isset( $_POST['model'] ) && is_string( $_POST['model'] ) ? wp_unslash( $_POST['model'] ) : null,
-            isset( $_POST['api_key'] ) && is_string( $_POST['api_key'] ) ? wp_unslash( $_POST['api_key'] ) : null
+            isset( $_POST['model'] ) && is_string( $_POST['model'] ) ? filter_var( wp_unslash( $_POST['model'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[ a-zA-Z0-9._:-]{1,120}\z/' ] ] ) : null,
+            isset( $_POST['api_key'] ) && is_string( $_POST['api_key'] ) ? filter_var( wp_unslash( $_POST['api_key'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[ a-zA-Z0-9_-]{0,512}\z/' ] ] ) : null
         );
 	}
 	set_transient( 'pagesathi_openai_notice_' . get_current_user_id(), $status, 60 );
@@ -649,7 +649,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 				}
 				break;
 			case 'search':
-				if ( 'header' === $type ) $s['search_input_placeholder_text'] = __( 'Search' );
+				if ( 'header' === $type ) $s['search_input_placeholder_text'] = __( 'Search', 'pagesathi' );
 				break;
 			case 'navigation':
 				$slug = pagesathi_studio_nav_slug( $type, $prompt );
@@ -660,7 +660,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 						continue 2;
 					}
 					$notes[] = 'Using a Home link. Assign a WordPress menu or specify menu:your-menu-slug in the prompt.';
-					$items['home'] = $make( 'button', [ 'text'=>__( 'Home' ), 'link'=>[ 'url'=>home_url( '/' ) ],'background_color'=>$accent,'button_text_color'=>$contrast ] );
+					$items['home'] = $make( 'button', [ 'text'=>__( 'Home', 'pagesathi' ), 'link'=>[ 'url'=>home_url( '/' ) ],'background_color'=>$accent,'button_text_color'=>$contrast ] );
 					continue 2;
 				}
 				$s = [ 'menu'=>$slug, 'layout'=>'header' === $type ? 'horizontal' : 'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>'header' === $type ? '#142238' : $ink ];
@@ -675,7 +675,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 			case 'home':
 				$account = 'account' === $role;
 				$url = $account ? ( function_exists( 'wc_get_page_id' ) && wc_get_page_id( 'myaccount' ) > 0 ? wc_get_page_permalink( 'myaccount' ) : wp_login_url() ) : home_url( '/' );
-				$s = [ 'text'=>$account ? __( 'Log in' ) : __( 'Home' ),'link'=>[ 'url'=>$url ],'background_color'=>$accent,'button_text_color'=>$contrast ];
+				$s = [ 'text'=>$account ? __( 'Log in', 'pagesathi' ) : __( 'Home', 'pagesathi' ),'link'=>[ 'url'=>$url ],'background_color'=>$accent,'button_text_color'=>$contrast ];
 				if ( 'header' === $type && $account ) {
 					$s['background_color'] = '#00000000';
 					$s['button_text_color'] = $ink;
@@ -683,7 +683,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 				break;
 			case 'links':
 				$links = [];
-				foreach ( [ home_url( '/' )=>__( 'Home' ), get_privacy_policy_url()=>__( 'Privacy Policy' ), get_post_type_archive_link( 'product' )=>__( 'Shop', 'pagesathi' ) ] as $url=>$text ) {
+				foreach ( [ home_url( '/' )=>__( 'Home', 'pagesathi' ), get_privacy_policy_url()=>__( 'Privacy Policy', 'pagesathi' ), get_post_type_archive_link( 'product' )=>__( 'Shop', 'pagesathi' ) ] as $url=>$text ) {
 					if ( $url ) $links[] = [ '_id'=>wp_generate_password( 7, false ),'text'=>$text,'link'=>[ 'url'=>$url ],'selected_icon'=>[ 'value'=>'','library'=>'' ] ];
 				}
 				$s = [ 'icon_list'=>$links, 'text_color'=>$ink ];

@@ -246,8 +246,8 @@ pagesathi/assets/js/packages/alpinejs/alpinejs.strings.js,elementor.4.4.1.zip/el
 pagesathi/assets/js/packages/capabilities-mcp/capabilities-mcp.js,src/pagesathi/assets/js/packages/capabilities-mcp/capabilities-mcp.js,copy,bc7b8741d684972e5531a68db9117ad5292cabbdfefe2d9518553ab597887ed6
 pagesathi/assets/js/packages/capabilities-mcp/capabilities-mcp.min.js,src/pagesathi/assets/js/packages/capabilities-mcp/capabilities-mcp.js,build.cjs,aaa9f1d6a1737a91db41c767ce9c2c40c975339600f988db9d9a20e4057bf443
 pagesathi/assets/js/packages/capabilities-mcp/capabilities-mcp.strings.js,elementor.4.4.1.zip/elementor/assets/js/packages/elementor-capabilities-mcp/elementor-capabilities-mcp.strings.js,identical,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,src/pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,copy,4a01d631134d5e817d8622a246509b64d8a97715ed8c2d8fa682f302960d3228
-pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.min.js,src/pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,build.cjs,10f6f5809f60a95458ba8c2a6ee776a4043f39cab94ffabf046f85611a8c7298
+pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,src/pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,copy,1cb492e8b94922d93f20e886e8f1efa7d0163736014695b4693c97129b44ad99
+pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.min.js,src/pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.js,build.cjs,db59a507bc2cabdafd0f74e58ea109e19e56a6f43a8b14806a5590f3135dc222
 pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.strings.js,src/pagesathi/assets/js/packages/editor-app-bar/editor-app-bar.strings.js,copy,5f7699b56db8c478bc4343764e2281a8a39cabdb89ede21c233627f59a12c564
 pagesathi/assets/js/packages/editor-audits/editor-audits.js,src/pagesathi/assets/js/packages/editor-audits/editor-audits.js,copy,0335b5e8a91f4d90b7f9b7d402e18d29426c0750d4fd34dd3f7080e76ca828a5
 pagesathi/assets/js/packages/editor-audits/editor-audits.min.js,src/pagesathi/assets/js/packages/editor-audits/editor-audits.js,build.cjs,2e28655138c404737581bc2db433cc5a9cf81fa22ada10b6a1fad2d3f42c60ef
@@ -418,7 +418,7 @@ pagesathi/assets/js/pagesathi-common-inspector.js,src/pagesathi/assets/js/pagesa
 pagesathi/assets/js/pagesathi-common-inspector.min.js,src/pagesathi/assets/js/pagesathi-common-inspector.js,custom.cjs,6d3e02db07a3ed6081acf3c964dcd335c1fdd1860672574f1f7609053b28da09
 pagesathi/assets/js/pagesathi-element-choices.js,src/pagesathi/assets/js/pagesathi-element-choices.js,copy,6208576288ec6c553c654a8df1caa609b7bbe738154298438c94127af488dd21
 pagesathi/assets/js/pagesathi-element-choices.min.js,src/pagesathi/assets/js/pagesathi-element-choices.js,custom.cjs,0f30f273e12bbb7063223f5f3333a0d315754ed85eee33b67e3ec3c18a22c4fb
-pagesathi/assets/js/pagesathi-openai.js,src/pagesathi/assets/js/pagesathi-openai.js,copy,d73a5010b2924d74815118495400c59c4b3dfaa14b53360741c0ef18fe725725
+pagesathi/assets/js/pagesathi-openai.js,src/pagesathi/assets/js/pagesathi-openai.js,copy,933952962cc686e4b597f6e7ddb52cdbb2833957b2dc000b3d80e71c84d066df
 pagesathi/assets/js/pagesathi-spacing-guides.js,src/pagesathi/assets/js/pagesathi-spacing-guides.js,copy,47edcae7c2488f044a86567afd4d0d3a2b512f91f8cc3ac94ce0b97bbb8c8a1d
 pagesathi/assets/js/pagesathi-theme-contact-form.js,src/pagesathi/assets/js/pagesathi-theme-contact-form.js,copy,9d8a660cb247e536ff47f18119afa7bef3ca0e63ef3a5f85fc78dbf65f520d1d
 pagesathi/assets/js/pagesathi-unified-elements.js,src/pagesathi/assets/js/pagesathi-unified-elements.js,copy,832b6d94508372fb933e3b26b92305190439ff0fb61d76ae01234445afbf9bc5

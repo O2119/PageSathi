@@ -277,7 +277,7 @@ class Module extends BaseModule {
 			return 'other';
 		}
 
-		$is_products_page = isset( $_GET['post_type'] ) && 'product' === $_GET['post_type'];
+		$is_products_page = 'product' === \PageSathi_View_Query::token( 'post_type' );
 		if ( $is_products_page ) {
 			return 'wc-products';
 		}

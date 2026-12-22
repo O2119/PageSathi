@@ -43,15 +43,15 @@ class Module extends BaseModule {
 	}
 
 	public static function is_new_woocommerce_product_editor_page() {
-		$page = Utils::get_super_global_value( $_GET, 'page' );
-		$path = Utils::get_super_global_value( $_GET, 'path' );
+		$page = \PageSathi_View_Query::token( 'page' );
+		$path = is_string( $_GET['path'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : null;
 
 		if ( ! isset( $page ) || 'wc-admin' !== $page || ! isset( $path ) ) {
 			return false;
 		}
 
 		$path_pieces = explode( '/', $path );
-		$route       = $path_pieces[1];
+		$route       = $path_pieces[1] ?? '';
 
 		return 'product' === $route || 'add-product' === $route;
 	}

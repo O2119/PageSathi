@@ -119,11 +119,8 @@ class Module extends BaseModule {
 	}
 
 	public function handle_kit_screenshot_generation() {
-		$is_kit_preview = PageSathiUtils::get_super_global_value( $_GET, 'kit_thumbnail' );
-		$nonce = PageSathiUtils::get_super_global_value( $_GET, 'nonce' );
-
-		if ( $is_kit_preview ) {
-			if ( ! wp_verify_nonce( $nonce, 'kit_thumbnail' ) ) {
+		if ( \PageSathi_View_Query::token( 'kit_thumbnail' ) ) {
+			if ( ! wp_verify_nonce( \PageSathi_View_Query::token( 'nonce' ) ?? '', 'kit_thumbnail' ) ) {
 				wp_die( esc_html__( 'Not Authorized', 'pagesathi' ), esc_html__( 'Error', 'pagesathi' ), 403 );
 			}
 

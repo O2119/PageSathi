@@ -61,7 +61,7 @@ class PageSathi_Safe_Mode {
 	}
 
 	public function is_editor_preview() {
-		return isset( $_GET['pagesathi-preview'] ) && is_string( $_GET['pagesathi-preview'] ) && ctype_digit( wp_unslash( $_GET['pagesathi-preview'] ) );
+		return isset( $_GET['pagesathi-preview'] ) && is_string( $_GET['pagesathi-preview'] ) && false !== filter_var( wp_unslash( $_GET['pagesathi-preview'] ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
 	}
 
 	public function is_editor_ajax() {

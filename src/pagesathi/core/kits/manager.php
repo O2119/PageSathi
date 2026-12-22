@@ -303,7 +303,7 @@ class Manager {
 	public function get_kit_for_frontend() {
 		$kit = false;
 		$active_kit = $this->get_active_kit();
-		$is_kit_preview = is_preview() && isset( $_GET['preview_id'] ) && $active_kit->get_main_id() === (int) $_GET['preview_id'];
+		$is_kit_preview = is_preview() && $active_kit && $active_kit->get_main_id() === \PageSathi_View_Query::id( 'preview_id' ) && current_user_can( 'edit_post', $active_kit->get_main_id() );
 
 		if ( $is_kit_preview ) {
 			$kit = Plugin::$instance->documents->get_doc_or_auto_save( $active_kit->get_main_id(), get_current_user_id() );

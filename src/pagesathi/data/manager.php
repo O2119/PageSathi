@@ -231,13 +231,9 @@ class Manager extends BaseModule {
 		$this->is_internal = true;
 
 		if ( ! $this->server ) {
-			// Remove all 'rest_api_init' actions.
-			remove_all_actions( 'rest_api_init' );
-
-			// Call custom reset api loader.
+			// WordPress owns the server and all registered routes, including other builders.
 			do_action( 'pagesathi_rest_api_before_init' );
-
-			$this->server = rest_get_server(); // Init API.
+			$this->server = rest_get_server();
 		}
 
 		return $this->server;
@@ -249,14 +245,11 @@ class Manager extends BaseModule {
 	 * Free server and controllers.
 	 */
 	public function kill_server() {
-		global $wp_rest_server;
-
 		$this->controllers = [];
 		$this->command_formats = [];
 		$this->server = false;
 		$this->is_internal = false;
 		$this->cache = [];
-		$wp_rest_server = false;
 	}
 
 	/**

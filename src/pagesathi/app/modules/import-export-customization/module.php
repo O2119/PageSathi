@@ -287,11 +287,7 @@ class Module extends BaseModule {
 	private function maybe_add_referrer_param( string $href ): string {
 		$param_name = 'referrer_kit';
 
-		if ( ! is_string( $_GET[ $param_name ] ?? null ) ) {
-			return $href;
-		}
-
-		$referrer = sanitize_key( wp_unslash( $_GET[ $param_name ] ) );
+		$referrer = sanitize_key( \PageSathi_View_Query::token( $param_name ) ?? '' );
 		return '' === $referrer || '0' === $referrer ? $href : add_query_arg( $param_name, $referrer, $href );
 	}
 

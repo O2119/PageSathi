@@ -533,7 +533,7 @@ class Settings extends Settings_Page {
 			'pagesathi-agent-access',
 		];
 
-		if ( empty( $_GET['page'] ) || ! in_array( $_GET['page'], $pagesathi_pages, true ) ) {
+		if ( ! in_array( \PageSathi_View_Query::token( 'page' ), $pagesathi_pages, true ) ) {
 			return;
 		}
 

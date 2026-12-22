@@ -37,10 +37,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<details class="ps-pro-widgets">
 		<summary><?php esc_html_e( 'Pro widgets', 'pagesathi' ); ?> <span>PRO</span></summary>
 		<div>
-		<?php foreach ( [ __( 'Form', 'pagesathi' ), __( 'Posts', 'pagesathi' ), __( 'Slides', 'pagesathi' ), __( 'Nav Menu', 'pagesathi' ) ] as $label ) : ?>
-			<a target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>" aria-label="<?php echo esc_attr( $label . ' — PageSathi Pro' ); ?>">
+		<?php foreach ( [ __( 'Form', 'pagesathi' ), __( 'Posts', 'pagesathi' ), __( 'Slides', 'pagesathi' ), __( 'Nav Menu', 'pagesathi' ) ] as $pagesathi_plan_label ) : ?>
+			<a target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( PAGESATHI_PLANS_URL ); ?>" aria-label="<?php echo esc_attr( $pagesathi_plan_label . ' — PageSathi Pro' ); ?>">
 				<svg width="14" height="16" viewBox="0 0 16 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 0 1 8 0v3m-4 3v3"/></svg>
-				<?php echo esc_html( $label ); ?>
+				<?php echo esc_html( $pagesathi_plan_label ); ?>
 			</a>
 		<?php endforeach; ?>
 		</div>

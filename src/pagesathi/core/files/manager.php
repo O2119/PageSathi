@@ -167,17 +167,23 @@ class Manager {
 	}
 
 	public function clear_custom_image_sizes() {
-		if ( ! defined( 'BFITHUMB_UPLOAD_DIR' ) ) {
+		$uploads = wp_upload_dir( null, false );
+		if ( ! empty( $uploads['error'] ) || empty( $uploads['basedir'] ) ) {
 			return;
 		}
-
-		$upload_info = wp_upload_dir();
-		$upload_dir = $upload_info['basedir'] . '/' . BFITHUMB_UPLOAD_DIR;
-
-		$path = $upload_dir . '/*';
-
-		foreach ( glob( $path ) as $file_path ) {
-			wp_delete_file( $file_path );
+		// Clear only our own cache. Another builder may define BFITHUMB_UPLOAD_DIR.
+		$base = realpath( $uploads['basedir'] );
+		if ( false === $base ) {
+			return;
+		}
+		$cache = $base . DIRECTORY_SEPARATOR . 'pagesathi' . DIRECTORY_SEPARATOR . 'thumbs';
+		if ( realpath( $cache ) !== $cache || ! is_dir( $cache ) ) {
+			return;
+		}
+		foreach ( new \DirectoryIterator( $cache ) as $entry ) {
+			if ( $entry->isFile() && ! $entry->isLink() && 0 === strpos( (string) wp_check_filetype( $entry->getFilename() )['type'], 'image/' ) ) {
+				wp_delete_file_from_directory( $entry->getPathname(), $cache );
+			}
 		}
 	}
 

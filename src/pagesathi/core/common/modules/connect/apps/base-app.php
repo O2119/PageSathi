@@ -190,9 +190,9 @@ abstract class Base_App {
 		}
 
 		// Validate the exact, single-use callback values before any exchange.
-		$state = isset( $_REQUEST['state'] ) && is_string( $_REQUEST['state'] ) ? wp_unslash( $_REQUEST['state'] ) : '';
-		$code = isset( $_REQUEST['code'] ) && is_string( $_REQUEST['code'] ) ? wp_unslash( $_REQUEST['code'] ) : '';
-		$client_id = '' !== $code && ! preg_match( '/[\x00-\x20\x7f]/', $code ) ? $this->consume_request_state( $state ) : false;
+		$state = isset( $_REQUEST['state'] ) && is_string( $_REQUEST['state'] ) ? filter_var( wp_unslash( $_REQUEST['state'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[a-f0-9]{32}\z/' ] ] ) : false;
+		$code = isset( $_REQUEST['code'] ) && is_string( $_REQUEST['code'] ) ? filter_var( wp_unslash( $_REQUEST['code'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[^\x00-\x20\x7f]+\z/' ] ] ) : false;
+		$client_id = false !== $state && false !== $code ? $this->consume_request_state( $state ) : false;
 		if ( false === $client_id ) {
 			$this->add_notice( 'Get Token: Invalid Request.', 'error' );
 			$this->redirect_to_admin_page();

@@ -126,7 +126,7 @@ class Deprecation {
 
 		if ( $version_explode_count < 3 || $version_explode_count > 4 ) {
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-				trigger_error( 'Invalid Semantic Version string provided' );
+				wp_trigger_error( __METHOD__, 'Invalid Semantic Version string provided' );
 			}
 
 			return false;
@@ -294,7 +294,8 @@ class Deprecation {
 				$translation_string = esc_html__( 'The %1$s argument is deprecated since version %2$s!', 'pagesathi' );
 			}
 
-			trigger_error(
+			wp_trigger_error(
+				__METHOD__,
 				vsprintf(
 					// PHPCS - $translation_string is already escaped above.
 					$translation_string,  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

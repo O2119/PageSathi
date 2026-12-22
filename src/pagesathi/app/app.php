@@ -76,7 +76,7 @@ class App extends BaseApp {
 	}
 
 	public function is_current() {
-		return ( ! empty( $_GET['page'] ) && self::PAGE_ID === $_GET['page'] );
+		return ( self::PAGE_ID === \PageSathi_View_Query::token( 'page' ) );
 	}
 
 	public function admin_init() {

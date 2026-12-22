@@ -80,12 +80,12 @@ class Preview extends App {
 			return;
 		}
 
-		if ( isset( $_GET['preview-debug'] ) ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && current_user_can( 'manage_options' ) && null !== \PageSathi_View_Query::token( 'preview-debug' ) ) {
 			register_shutdown_function( function () {
 				$e = error_get_last();
 				if ( $e ) {
 					echo '<div id="pagesathi-preview-debug-error"><pre>';
-					Utils::print_unescaped_internal_string( $e['message'] );
+					esc_html_e( 'A PHP error occurred while rendering the preview. Check the server error log for details.', 'pagesathi' );
 					echo '</pre></div>';
 				}
 			} );
@@ -181,8 +181,8 @@ class Preview extends App {
 	 * @return bool Whether preview mode is active.
 	 */
 	public function is_preview_mode( $post_id = 0 ) {
-		$requested_id = filter_var( wp_unslash( $_GET['pagesathi-preview'] ?? '' ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
-		if ( false === $requested_id ) {
+		$requested_id = \PageSathi_View_Query::id( 'pagesathi-preview' );
+		if ( ! $requested_id ) {
 			return false;
 		}
 

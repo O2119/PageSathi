@@ -117,8 +117,8 @@ function pagesathi_directory_home() {
 				<p><?php esc_html_e( 'Select Create New Page, enter a title and save the draft. Choose Edit with PageSathi, add a container and drag in a Heading widget. Preview your work before publishing.', 'pagesathi' ); ?></p></details>
 			</section>
 		</div>
-		<?php if ( empty( $_GET['source'] ) ) { pagesathi_plan_comparison(); } ?>
-		<?php if ( $can_import && ! empty( $_GET['source'] ) ) : ?>
+		<?php if ( empty( \PageSathi_View_Query::token( 'source' ) ) ) { pagesathi_plan_comparison(); } ?>
+		<?php if ( $can_import && ! empty( \PageSathi_View_Query::token( 'source' ) ) ) : ?>
 			<div id="ps-import" class="ps-import"><?php PageSathi_Migration::screen(); ?></div>
 		<?php endif; ?>
 	</div>

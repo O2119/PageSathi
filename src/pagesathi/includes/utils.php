@@ -538,10 +538,9 @@ class Utils {
 	 * @return \WP_Post|false Post autosave or false.
 	 */
 	public static function get_post_autosave( $post_id, $user_id = 0 ) {
-		global $wpdb;
-
 		$post_id = filter_var( $post_id, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
-		if ( false === $post_id ) {
+		$user_id = filter_var( $user_id, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 0 ] ] );
+		if ( false === $post_id || false === $user_id ) {
 			return false;
 		}
 		$post = get_post( $post_id );
@@ -549,21 +548,36 @@ class Utils {
 			return false;
 		}
 
-		$where = $wpdb->prepare( 'post_parent = %d AND post_name LIKE %s AND post_modified_gmt > %s', [ $post_id, "{$post_id}-autosave%", $post->post_modified_gmt ] );
-
+		// Include legacy autosave names. Avoid fetching all historic revision bodies.
+		$args = [
+			'post_type' => 'revision',
+			'post_status' => 'inherit',
+			'post_parent' => $post_id,
+			'orderby' => [ 'modified' => 'DESC', 'ID' => 'DESC' ],
+			'posts_per_page' => 10,
+			'offset' => 0,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		];
 		if ( $user_id ) {
-			$where .= $wpdb->prepare( ' AND post_author = %d', $user_id );
+			$args['author'] = $user_id;
 		}
-
-		$revision = $wpdb->get_row( "SELECT * FROM $wpdb->posts WHERE $where AND post_type = 'revision'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		if ( $revision ) {
-			$revision = new \WP_Post( $revision );
-		} else {
-			$revision = false;
+		if ( '0000-00-00 00:00:00' !== $post->post_modified_gmt ) {
+			$args['date_query'] = [
+				[ 'column' => 'post_modified_gmt', 'after' => $post->post_modified_gmt ],
+			];
 		}
+		do {
+			$revisions = get_posts( $args );
+			foreach ( $revisions as $revision ) {
+				if ( $revision->post_modified_gmt > $post->post_modified_gmt && 0 === strpos( $revision->post_name, $post_id . '-autosave' ) ) {
+					return $revision;
+				}
+			}
+			$args['offset'] += $args['posts_per_page'];
+		} while ( count( $revisions ) === $args['posts_per_page'] );
 
-		return $revision;
+		return false;
 	}
 
 	/**

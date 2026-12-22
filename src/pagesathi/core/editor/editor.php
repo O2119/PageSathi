@@ -98,21 +98,37 @@ class Editor {
 			return;
 		}
 
+		$document = Plugin::$instance->documents->get( $this->post_id );
+		if ( ! $document || ! $document->is_editable_by_current_user() ) {
+			return;
+		}
+		$first_edit = ! $document->is_built_with_pagesathi();
+		if ( $first_edit && ! wp_verify_nonce( \PageSathi_View_Query::token( 'pagesathi_start' ) ?? '', 'pagesathi_start_' . $document->get_main_id() ) ) {
+			// An old bookmark may have no nonce. Do not adopt the post until the editor confirms.
+			wp_die(
+				esc_html__( 'Open this document with PageSathi for the first time?', 'pagesathi' ) .
+				'<p><a class="button" href="' . esc_url( $document->get_edit_url() ) . '">' .
+				esc_html__( 'Continue to PageSathi', 'pagesathi' ) . '</a></p>',
+				esc_html__( 'Confirm editor', 'pagesathi' ),
+				[ 'response' => 403, 'back_link' => true ]
+			);
+			return;
+		}
+
 		// BC: From 2.9.0, the editor shouldn't handle the global post / current document.
 		// Use requested id and not the global in order to avoid conflicts with plugins that changes the global post.
-		query_posts( [
+		$GLOBALS['wp_query'] = new \WP_Query( [
 			'p' => $this->post_id,
 			'post_type' => get_post_type( $this->post_id ),
 		] );
 
 		Plugin::$instance->db->switch_to_post( $this->post_id );
 
-		$document = Plugin::$instance->documents->get( $this->post_id );
-
 		Plugin::$instance->documents->switch_to_document( $document );
 
-		// Change mode to Builder
-		$document->set_is_built_with_pagesathi( true );
+		if ( $first_edit ) {
+			$document->set_is_built_with_pagesathi( true );
+		}
 
 		// End BC.
 
@@ -199,7 +215,7 @@ class Editor {
 	 * @access public
 	 */
 	public function redirect_to_new_url() {
-		if ( ! isset( $_GET['pagesathi-edit'] ) ) {
+		if ( null === \PageSathi_View_Query::token( 'pagesathi-edit' ) ) {
 			return;
 		}
 
@@ -257,7 +273,7 @@ class Editor {
 			return false;
 		}
 
-		return isset( $_GET['action'] ) && 'pagesathi' === $_GET['action'] && in_array( $screen->base, [ 'post', 'toplevel_page_pagesathi-dashboard' ], true );
+		return 'pagesathi' === \PageSathi_View_Query::token( 'action' ) && in_array( $screen->base, [ 'post', 'toplevel_page_pagesathi-dashboard' ], true );
 	}
 
 	private function is_editor_ajax_request(): bool {
@@ -304,7 +320,7 @@ class Editor {
 		// Ajax request as Editor mode
 		$actions = self::EDITOR_REQUEST_ACTIONS;
 
-		if ( isset( $_REQUEST['action'] ) && in_array( $_REQUEST['action'], $actions ) ) {
+		if ( isset( $_REQUEST['action'] ) && in_array( $_REQUEST['action'], $actions, true ) ) {
 			return true;
 		}
 

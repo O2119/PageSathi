@@ -71,7 +71,7 @@ class Module extends BaseModule {
 			return;
 		}
 
-		$elementor = 'elementor' === ( $_GET['ps_builder'] ?? '' );
+		$elementor = 'elementor' === \PageSathi_View_Query::token( 'ps_builder' );
 		$filter = $elementor ? 'pagesathi/editor-one/menu/pagesathi_post_types' : 'elementor/editor-one/menu/elementor_post_types';
 		add_filter( $filter, static function ( array $types ): array {
 			unset( $types[ self::CPT_FLOATING_BUTTONS ] );
@@ -275,10 +275,10 @@ JS
 	}
 
 	public function is_preview_for_document( $post_id ) {
-		$preview_id = PageSathiUtils::get_super_global_value( $_GET, 'preview_id' );
-		$preview = PageSathiUtils::get_super_global_value( $_GET, 'preview' );
+		$preview_id = \PageSathi_View_Query::id( 'preview_id' );
+		$preview = \PageSathi_View_Query::token( 'preview' );
 
-		return 'true' === $preview && (int) $post_id === (int) $preview_id;
+		return $preview_id > 0 && 'true' === $preview && (int) $post_id === (int) $preview_id;
 	}
 
 	private function get_tracked_clicks( int $post_id ): int {
@@ -578,7 +578,7 @@ JS
 
 	private function render_floating_buttons(): void {
 		if ( Plugin::$instance->preview->is_preview_mode() ) {
-			$post_id = PageSathiUtils::get_super_global_value( $_GET, 'pagesathi-preview' );
+			$post_id = \PageSathi_View_Query::id( 'pagesathi-preview' );
 			$document = Plugin::$instance->documents->get( $post_id );
 
 			if (

@@ -441,20 +441,22 @@ class Widgets_Manager {
 		$force_locale = new Force_Locale( $locale );
 		$force_locale->force();
 
-		$controls = ( new Collection( $this->get_widget_types() ) )
-			->map( function ( Widget_Base $widget ) {
-				$controls = $widget->get_stack( false )['controls'];
+		try {
+			$controls = ( new Collection( $this->get_widget_types() ) )
+				->map( function ( Widget_Base $widget ) {
+					$controls = $widget->get_stack( false )['controls'];
 
-				return [
-					'controls' => $this->pluck_default_controls( $controls ),
-				];
-			} )
-			->filter( function ( $widget ) {
-				return ! empty( $widget['controls'] );
-			} )
-			->all();
-
-		$force_locale->restore();
+					return [
+						'controls' => $this->pluck_default_controls( $controls ),
+					];
+				} )
+				->filter( function ( $widget ) {
+					return ! empty( $widget['controls'] );
+				} )
+				->all();
+		} finally {
+			$force_locale->restore();
+		}
 
 		return $controls;
 	}

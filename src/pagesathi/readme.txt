@@ -8,13 +8,21 @@ Stable tag: 4.5.31
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Build responsive WordPress pages and add a bilingual business card with Hindi and English text, hours, phone and WhatsApp links.
+Build responsive pages, import selected Elementor pages and add bilingual contact cards. Optional AI editing uses your own OpenAI key.
 
 == Description ==
 
 PageSathi is an independent modification of the Elementor website builder. It is maintained by AppSathi and is not affiliated with or endorsed by Elementor.
 
 Create a service page for a local business, then add a contact card that visitors can use from their phone. Use the visual page builder for the layout or add the card directly in the WordPress block editor.
+
+**Migration Center**
+
+Keep Elementor active and select one or more pages to import as drafts. Compare the layouts before switching. Check unsupported widgets, forms and responsive views on staging first. Back up your site before migration.
+
+**Optional AI editing**
+
+An administrator can connect an OpenAI API key under Settings > PageSathi OpenAI. Describe a page or select a widget and request a change. Review the preview before applying it. See External services below for data sharing and separate usage costs.
 
 **Local Card**
 
@@ -62,7 +70,7 @@ Enter a name in at least one language and add a number in the Public phone and W
 
 = Does this migrate pages from another builder? =
 
-No automatic migration is promised. Test existing content on a separate site before changing builders.
+Use PageSathi > Migration Center > Import selected pages for Elementor pages. Full-site migration and template imports require the separate Pro extension. Check Backups & restore before making further edits, as later changes can prevent restoration.
 
 = Can I show only Hindi or only English? =
 

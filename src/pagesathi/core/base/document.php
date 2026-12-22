@@ -1135,6 +1135,11 @@ abstract class Document extends Controls_Stack {
 			admin_url( 'post.php' )
 		);
 
+		// A first edit binds a document to the builder. Existing documents need no transition.
+		if ( ! $this->is_built_with_pagesathi() && current_user_can( 'edit_post', $this->get_main_id() ) ) {
+			$url = add_query_arg( 'pagesathi_start', wp_create_nonce( 'pagesathi_start_' . $this->get_main_id() ), $url );
+		}
+
 		/**
 		 * Document edit url.
 		 *

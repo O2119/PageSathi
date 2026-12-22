@@ -167,7 +167,7 @@ final class PageSathi_Migration_Center {
 	private static function history( $backups ) {
 		global $wpdb;
 		$tab = $backups ? 'backups' : 'history';
-		$templates = self::pro() && 'templates' === ( $_GET['list'] ?? '' );
+		$templates = self::pro() && 'templates' === \PageSathi_View_Query::token( 'list' );
 		$live = self::site() ? get_option( '_ps_site_live' ) : false;
 		if ( ! $backups && self::site() ) {
 			do_action( 'pagesathi_migration_site_history' );
@@ -188,7 +188,7 @@ final class PageSathi_Migration_Center {
 				echo '<a class="mc-chip" aria-current="' . ( $selected ? 'page' : 'false' ) . '" href="' . esc_url( self::tab( $tab, [ 'list'=>$key ] ) ) . '">' . esc_html( $label ) . '</a>';
 			}
 		}
-		$number = max( 1, absint( $_GET['paged'] ?? 1 ) );
+		$number = max( 1, \PageSathi_View_Query::id( 'paged' ) );
 		$keys = $templates ? [ '_ps_template_origin' ] : ( $backups ? [ PageSathi_Migration::BACKUP, PageSathi_Migration::HISTORY ] : [ '_pagesathi_migration_log' ] );
 		$filter = [ 'relation'=>'OR' ];
 		foreach ( $keys as $key ) {
@@ -203,16 +203,22 @@ final class PageSathi_Migration_Center {
 			echo '<p>' . ( $backups ? 'No recovery items here yet. Saved designs will appear after a switch or restore.' : 'No activity in this list yet.' ) . '</p>';
 		} else {
 			$ids = array_map( 'absint', wp_list_pluck( $q->posts, 'ID' ) );
-			$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-			// Only fetch short log entries. Count large design snapshots without reading their content.
-			$records = $wpdb->get_results( $wpdb->prepare(
-				"SELECT post_id, meta_key, CASE WHEN meta_key IN ('_pagesathi_migration_log','_ps_template_history') THEN meta_value ELSE '' END AS log_text
-				FROM {$wpdb->postmeta} WHERE post_id IN ($in) AND meta_key IN (%s,%s,%s,%s)",
-				array_merge( $ids, [ PageSathi_Migration::BACKUP, PageSathi_Migration::HISTORY, '_pagesathi_migration_log', '_ps_template_history' ] )
-			) );
 			$info = [];
-			foreach ( $records as $record ) {
-				$info[ $record->post_id ][ $record->meta_key ][] = $record->log_text;
+			// Bind one screen at a time. Repeating the first ID in IN() adds no rows.
+			// Avoid loading large backup snapshots just to count them.
+			foreach ( array_chunk( array_unique( $ids ), 20 ) as $batch ) {
+				$batch = array_pad( $batch, 20, $batch[0] );
+				$records = $wpdb->get_results( $wpdb->prepare(
+					"SELECT post_id, meta_key, CASE WHEN meta_key IN ('_pagesathi_migration_log','_ps_template_history') THEN meta_value ELSE '' END AS log_text
+					FROM {$wpdb->postmeta} WHERE post_id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)
+					AND meta_key IN (%s,%s,%s,%s) ORDER BY meta_id ASC",
+					$batch[0], $batch[1], $batch[2], $batch[3], $batch[4], $batch[5], $batch[6], $batch[7], $batch[8], $batch[9],
+					$batch[10], $batch[11], $batch[12], $batch[13], $batch[14], $batch[15], $batch[16], $batch[17], $batch[18], $batch[19],
+					PageSathi_Migration::BACKUP, PageSathi_Migration::HISTORY, '_pagesathi_migration_log', '_ps_template_history'
+				) );
+				foreach ( $records as $record ) {
+					$info[ $record->post_id ][ $record->meta_key ][] = $record->log_text;
+				}
 			}
 			foreach ( $q->posts as $post ) {
 				$id = $post->ID;
@@ -281,7 +287,7 @@ final class PageSathi_Migration_Center {
 		if ( ! self::allowed() ) {
 			wp_die( 'Administrator access is required.', '', [ 'response'=>403 ] );
 		}
-		$tab = sanitize_key( wp_unslash( $_GET['tab'] ?? '' ) );
+		$tab = sanitize_key( \PageSathi_View_Query::token( 'tab' ) ?? '' );
 		$tab = isset( self::TABS[ $tab ] ) ? $tab : 'overview';
 		?>
 		<div class="wrap" id="ps-center">

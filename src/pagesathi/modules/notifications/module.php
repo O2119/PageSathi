@@ -104,7 +104,7 @@ add_action('pagesathi/app/init',static function(){
 add_action('wp_ajax_ps_news_seen',static function(){
  check_ajax_referer('ps_news_seen');
  if(!current_user_can('manage_options'))wp_send_json_error(null,403);
- $ids = isset( $_POST['ids'] ) ? array_map( 'sanitize_text_field', array_filter( (array) wp_unslash( $_POST['ids'] ), 'is_string' ) ) : [];
+ $ids = isset( $_POST['ids'] ) ? array_filter( map_deep( (array) wp_unslash( $_POST['ids'] ), 'sanitize_text_field' ), 'is_string' ) : [];
  $items=array_filter(API::get_notifications_by_conditions(),static function($i)use($ids){return in_array($i['id'],$ids,true);});
  Options::mark_notification_read($items);
  wp_send_json_success();

@@ -41,10 +41,10 @@ class Floating_Buttons extends PageBase {
 	}
 
 	public static function is_editing_existing_floating_buttons_page() {
-		$action = PageSathiUtils::get_super_global_value( $_GET, 'action' );
-		$post_id = PageSathiUtils::get_super_global_value( $_GET, 'post' );
+		$action = \PageSathi_View_Query::token( 'action' );
+		$post_id = \PageSathi_View_Query::id( 'post' );
 
-		return 'pagesathi' === $action && static::is_floating_buttons_type_meta_key( $post_id );
+		return $post_id > 0 && 'pagesathi' === $action && static::is_floating_buttons_type_meta_key( $post_id );
 	}
 
 	public static function is_creating_floating_buttons_page() {

@@ -185,13 +185,30 @@ abstract class Background_Task extends WP_Background_Process {
 		}
 	}
 
+	/**
+	 * Internal upgrade reads only. Callers bind dynamic values with wpdb::prepare.
+	 * Reject non-SELECT or compound statements before adding the batch limit.
+	 */
 	public function query_col( $sql ) {
 		global $wpdb;
+
+		if ( ! is_string( $sql ) ) {
+			throw new \InvalidArgumentException( 'Expected an upgrade SELECT.' );
+		}
+		$sql = rtrim( trim( $sql ), ';' );
+		if ( ! preg_match( '/\ASELECT\s/i', $sql ) || false !== strpos( $sql, ';' ) || false !== strpos( $sql, "\0" ) ) {
+			throw new \InvalidArgumentException( 'Expected one upgrade SELECT.' );
+		}
+		$offset = max( 0, (int) $this->get_current_offset() );
+		$limit = (int) $this->get_limit();
+		if ( $limit <= 0 ) {
+			throw new \InvalidArgumentException( 'Expected a positive batch size.' );
+		}
 
 		// Add Calc.
 		$item = $this->get_current_item();
 		if ( empty( $item['total'] ) ) {
-			$sql = preg_replace( '/^SELECT/', 'SELECT SQL_CALC_FOUND_ROWS', $sql );
+			$sql = preg_replace( '/^SELECT/i', 'SELECT SQL_CALC_FOUND_ROWS', $sql );
 		}
 
 		// Upgrade callers supply a finished SELECT with values bound at the call site.
@@ -199,7 +216,7 @@ abstract class Background_Task extends WP_Background_Process {
 		$sql = str_replace( '%', '%%', rtrim( $sql, "; \t\n\r" ) );
 		$sql .= ' LIMIT %d, %d;';
 
-		$results = $wpdb->get_col( $wpdb->prepare( $sql, $this->get_current_offset(), $this->get_limit() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$results = $wpdb->get_col( $wpdb->prepare( $sql, $offset, $limit ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 
 		if ( ! empty( $results ) ) {
 			$this->set_total();

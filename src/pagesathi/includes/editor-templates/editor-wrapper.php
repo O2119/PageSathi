@@ -20,7 +20,7 @@ if ( ! Plugin::$instance->role_manager->user_can( 'design' ) ) {
 	$pagesathi_body_classes[] = 'pagesathi-editor-content-only';
 }
 
-$notice = Plugin::$instance->editor->notice_bar->get_notice();
+$pagesathi_notice = Plugin::$instance->editor->notice_bar->get_notice();
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>

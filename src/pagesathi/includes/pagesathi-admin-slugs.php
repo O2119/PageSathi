@@ -119,29 +119,55 @@ add_filter('pagesathi/document/urls/wp_preview', 'pagesathi_branded_preview_url'
 add_filter('pagesathi/document/wp_preview_url', 'pagesathi_branded_preview_url', PHP_INT_MAX);
 
 // Only routing information is read here. Actions still require their own permissions and nonce.
+/**
+ * Read-only UI selectors. Never use a URL selector to authorize a write.
+ * Read the current request each time because the coexistence router can remap slugs.
+ * Reject arrays and invalid strings instead of silently turning them into valid IDs.
+ */
+final class PageSathi_View_Query {
+    public static function token( string $name ): ?string {
+        if ( ! isset( $_GET[ $name ] ) || ( ! is_string( $_GET[ $name ] ) && ! is_int( $_GET[ $name ] ) ) ) {
+            return null;
+        }
+        $value = filter_var( wp_unslash( $_GET[ $name ] ), FILTER_VALIDATE_REGEXP, [
+            'options' => [ 'regexp' => '/\A[A-Za-z0-9_.-]{0,191}\z/' ],
+        ] );
+        return false === $value ? null : $value;
+    }
+
+    public static function id( string $name ): int {
+        $value = self::token( $name );
+        return $value && ctype_digit( $value ) ? (int) filter_var( $value, FILTER_VALIDATE_INT, [
+            'options' => [ 'min_range' => 1 ],
+        ] ) : 0;
+    }
+
+    public static function routes( array $names ): array {
+        $routes = [];
+        foreach ( array_intersect_key( $_GET, array_fill_keys( $names, true ) ) as $name => $raw ) {
+            if ( 'post_type' === $name && is_array( $raw ) ) {
+                $types = filter_var( wp_unslash( $raw ), FILTER_VALIDATE_REGEXP, [
+                    'flags' => FILTER_REQUIRE_ARRAY,
+                    'options' => [ 'regexp' => '/\A[a-z0-9_-]+\z/' ],
+                ] );
+                $routes[ $name ] = array_values( array_filter( $types, 'is_string' ) );
+            } else {
+                $value = self::token( $name );
+                $routes[ $name ] = null === $value || '' === $value ? false : $value;
+            }
+        }
+        return $routes;
+    }
+}
+
 function pagesathi_route_query() {
-    $query = [];
     $routes = pagesathi_admin_route_values();
     $keys = array_merge(
         ['action','page','elementor','elementor-preview','pagesathi-preview','post_type','taxonomy','elementor-clear-log','elementor_usage_recalc'],
         array_keys($routes['edit.php']['post_type']),
         array_keys($routes['edit-tags.php']['taxonomy'])
     );
-    foreach ($keys as $name) {
-        if (!isset($_GET[$name])) {
-            continue;
-        }
-        $raw = wp_unslash($_GET[$name]);
-        $query[$name] = false;
-        if (is_string($raw) && preg_match('/\A[A-Za-z0-9_.-]+\z/', $raw)) {
-            $query[$name] = $raw;
-        } elseif ($name === 'post_type' && is_array($raw)) {
-            $query[$name] = array_values(array_filter($raw, static function ($type) {
-                return is_string($type) && preg_match('/\A[a-z0-9_-]+\z/', $type);
-            }));
-        }
-    }
-    return $query;
+    return PageSathi_View_Query::routes( $keys );
 }
 
 add_action('plugins_loaded', static function () {

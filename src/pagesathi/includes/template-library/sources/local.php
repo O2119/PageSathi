@@ -1661,7 +1661,7 @@ class Source_Local extends Source_Base {
 			'plural' => '',
 		];
 
-		$template_type = sanitize_key( Utils::get_super_global_value( $_GET, self::TAXONOMY_TYPE_SLUG ) ?? '' );
+		$template_type = sanitize_key( \PageSathi_View_Query::token( self::TAXONOMY_TYPE_SLUG ) ?? '' );
 
 		if ( $template_type ) {
 			return $this->get_template_labels_by_type( $template_type );
@@ -1839,8 +1839,8 @@ class Source_Local extends Source_Base {
 	}
 
 	public function get_current_tab_group() {
-		$current_tabs_group = Utils::get_super_global_value( $_GET, 'tabs_group' ) ?? '';
-		$type_slug = Utils::get_super_global_value( $_GET, self::TAXONOMY_TYPE_SLUG );
+		$current_tabs_group = \PageSathi_View_Query::token( 'tabs_group' ) ?? '';
+		$type_slug = \PageSathi_View_Query::token( self::TAXONOMY_TYPE_SLUG );
 
 		$current_tabs_group = is_string( $current_tabs_group ) ? sanitize_key( $current_tabs_group ) : '';
 		if ( is_string( $type_slug ) && '' !== $type_slug ) {

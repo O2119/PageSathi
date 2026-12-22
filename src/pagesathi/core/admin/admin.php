@@ -84,7 +84,7 @@ class Admin extends App {
 
 		delete_transient( 'pagesathi_activation_redirect' );
 
-		if ( is_network_admin() || isset( $_GET['activate-multi'] ) ) {
+		if ( is_network_admin() || null !== \PageSathi_View_Query::token( 'activate-multi' ) ) {
 			return;
 		}
 
@@ -718,7 +718,7 @@ class Admin extends App {
 		 *
 		 * @param array $meta Post meta data.
 		 */
-		$meta = $this->get_new_post_meta_from_request();
+		$meta = $this->get_new_post_meta_from_request( Utils::get_super_global_value( $_GET, 'meta' ) ?? [] );
 
 		$meta = apply_filters( 'pagesathi/admin/create_new_post/meta', $meta );
 
@@ -837,9 +837,7 @@ class Admin extends App {
 		);
 	}
 
-	private function get_new_post_meta_from_request(): array {
-		$request_meta = Utils::get_super_global_value( $_GET, 'meta' ) ?? [];
-
+	private function get_new_post_meta_from_request( $request_meta ): array {
 		if ( ! is_array( $request_meta ) ) {
 			return [];
 		}

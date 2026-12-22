@@ -4,6 +4,10 @@ This is the development source for the independent PageSathi distribution. It us
 
 [Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
+## Directory review changes
+
+AppSathi, 2026-12-22. The local directory build adds document-specific first-use authorization, input validation, isolated image helpers and cache handling, and WordPress REST, revision and locale compatibility fixes. It updates the JavaScript output hashes. Use the manifest in this source archive for this candidate. The previously published tag alone produces a different build.
+
 ## Build from an empty output directory
 
 Use a fresh checkout with Python 3.13 and Node 22.24.0 (npm 10.9.9). Put these two input archives beside this README, retaining their file names. Do not extract them. The build verifies the pinned digests first.

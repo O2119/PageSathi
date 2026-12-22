@@ -223,7 +223,7 @@ class Menu_Data_Provider {
 			return false;
 		}
 
-		$page = is_string( $_GET['page'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+		$page = \PageSathi_View_Query::token( 'page' ) ?? '';
 
 		if ( Menu_Config::PAGESATHI_HOME_MENU_SLUG === $page ) {
 			return false;
@@ -233,7 +233,7 @@ class Menu_Data_Provider {
 			return true;
 		}
 
-		$post_type = is_string( $_GET['post_type'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['post_type'] ) ) : '';
+		$post_type = \PageSathi_View_Query::token( 'post_type' ) ?? '';
 
 		return $this->is_pagesathi_post_type( $post_type );
 	}

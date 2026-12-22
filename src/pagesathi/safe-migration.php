@@ -277,9 +277,7 @@ final class PageSathi_Migration {
 			wp_die( 'Preview expired or unavailable.', '', [ 'response' => 403 ] );
 		}
 		self::$original = $id;
-		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true );
-		}
+		\PageSathi\Utils::do_not_cache();
 		add_action( 'template_redirect', static function () use ( $id ) {
 			nocache_headers();
 			header( 'Referrer-Policy: no-referrer' );
@@ -374,7 +372,7 @@ final class PageSathi_Migration {
 	public static function recover() {
 		$id = absint( $_POST['source'] ?? 0 );
 		$version = sanitize_key( wp_unslash( $_POST['version'] ?? '' ) );
-		if ( ! self::allowed( $id ) || 'yes' !== ( $_POST['confirmed'] ?? '' ) || ! $version ) {
+		if ( ! self::allowed( $id ) || ! isset( $_POST['confirmed'] ) || ! in_array( $_POST['confirmed'], [ 'yes' ], true ) || ! $version ) {
 			self::stop();
 		}
 		$revision = self::revision( $id );
@@ -632,7 +630,7 @@ final class PageSathi_Migration {
 		}
 		$result = self::run( $id, $step, $draft, true, $expected );
 		if ( is_wp_error( $result ) ) {
-			throw new RuntimeException( $result->get_error_message() );
+			throw new RuntimeException( esc_html( $result->get_error_message() ) );
 		}
 		return $result;
 	}
@@ -675,7 +673,7 @@ final class PageSathi_Migration {
 		check_admin_referer( 'pagesathi_batch' );
 		$op = sanitize_key( wp_unslash( $_POST['operation'] ?? '' ) );
 		$ids = array_unique( array_map( 'absint', (array) ( $_POST['ids'] ?? [] ) ) );
-		$confirmed = 'yes' === ( $_POST['confirmed'] ?? '' );
+		$confirmed = isset( $_POST['confirmed'] ) && in_array( $_POST['confirmed'], [ 'yes' ], true );
 		if ( ! self::permitted() || ! $ids || count( $ids ) > 50 || ! in_array( $op, [ 'check','preview','apply','switch','rollback' ], true )
 			|| ( in_array( $op, [ 'apply','switch','rollback' ], true ) && ! $confirmed ) ) {
 			self::stop();
@@ -769,13 +767,14 @@ final class PageSathi_Migration {
 		if ( ! self::permitted() ) {
 			wp_die( esc_html__( 'Migration requires permission to publish pages and edit unfiltered HTML.', 'pagesathi' ) );
 		}
-		if ( ! empty( $_GET['recovery'] ) ) {
-			self::recovery_screen( absint( $_GET['recovery'] ) );
+		$recovery_id = \PageSathi_View_Query::id( 'recovery' );
+		if ( $recovery_id ) {
+			self::recovery_screen( $recovery_id );
 			return;
 		}
 		$job = get_option( self::JOB . get_current_user_id() );
 		$busy = $job && $job['done'] < count( $job['items'] );
-		$number = max( 1, absint( $_GET['paged'] ?? 1 ) );
+		$number = max( 1, \PageSathi_View_Query::id( 'paged' ) );
 		$query = new WP_Query( [
 			'post_type'=>'page', 'post_status'=>'publish', 'posts_per_page'=>50, 'paged'=>$number,
 			'orderby'=>[ 'title'=>'ASC', 'ID'=>'ASC' ],
@@ -1025,7 +1024,7 @@ final class PageSathi_Migration {
 			};
 			go.onclick=()=>{if(mode==='choose')el('finish').click();else send(op.value)};
 			el('check').onclick=()=>{if(mode==='choose')send('check')};
-			const last=<?php echo wp_json_encode( isset( $_GET['batch'] ) ? ( $job['op'] ?? '' ) : '' ); ?>;
+			const last=<?php echo wp_json_encode( null !== \PageSathi_View_Query::token( 'batch' ) ? ( $job['op'] ?? '' ) : '' ); ?>;
 			const has=m=>rows.some(r=>state(r,m));
 			show(['switch','apply'].includes(last)&&has('done')?'done':
 				!rows.length||has('choose')?'choose':has('issues')?'issues':'done');

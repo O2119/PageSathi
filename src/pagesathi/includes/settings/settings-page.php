@@ -339,7 +339,7 @@ abstract class Settings_Page {
 		<div class="wrap" <?php if ( static::PAGE_ID === Settings::PAGE_ID ) : ?>id="ps-preferences"<?php endif; ?>>
 			<?php if ( static::PAGE_ID === Settings::PAGE_ID ) : ?>
 				<?php
-				if ( isset( $_GET['settings-updated'] ) ) {
+				if ( in_array( \PageSathi_View_Query::token( 'settings-updated' ), [ 'true', '1' ], true ) ) {
 					settings_errors();
 				}
 				require __DIR__ . '/settings-ui.php';

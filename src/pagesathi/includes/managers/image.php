@@ -116,7 +116,7 @@ class Images_Manager {
 
 				$url = Group_Control_Image_Size::get_attachment_image_src( $id, 'image', $instance );
 
-				$thumbs_path = BFITHUMB_UPLOAD_DIR . '/' . basename( $url );
+				$thumbs_path = PAGESATHI_BFITHUMB_UPLOAD_DIR . '/' . basename( $url );
 
 				$image_meta = wp_get_attachment_metadata( $id );
 

@@ -137,7 +137,9 @@ class Module extends BaseModule {
 
 		$editor_post_id = 0;
 		if ( isset( $_REQUEST['editor_post_id'] ) ) {
-			$editor_post_id = is_string( $_REQUEST['editor_post_id'] ) ? $this->validated_editor_id( wp_unslash( $_REQUEST['editor_post_id'] ) ) : false;
+			$editor_post_id = is_string( $_REQUEST['editor_post_id'] )
+				? $this->validated_editor_id( filter_var( wp_unslash( $_REQUEST['editor_post_id'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[0-9]*\z/' ] ] ) )
+				: false;
 			if ( false === $editor_post_id ) {
 				$this->add_response_data( false, esc_html__( 'Invalid editor document.', 'pagesathi' ) )
 					->send_error( Exceptions::BAD_REQUEST );
@@ -168,7 +170,10 @@ class Module extends BaseModule {
 
 		if ( isset( $_REQUEST['actions'] ) ) {
 			// Preserve structured editor data. Registered handlers validate their own fields.
-			$actions = is_string( $_REQUEST['actions'] ) ? json_decode( wp_unslash( $_REQUEST['actions'] ), true ) : null;
+			$payload = is_string( $_REQUEST['actions'] )
+				? filter_var( wp_unslash( $_REQUEST['actions'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[ \t\n\r]*[\[{]/' ] ] )
+				: false;
+			$actions = false !== $payload ? json_decode( $payload, true ) : null;
 			if ( ! is_array( $actions ) ) {
 				$this->add_response_data( false, esc_html__( 'Invalid request.', 'pagesathi' ) )
 					->send_error( Exceptions::BAD_REQUEST );

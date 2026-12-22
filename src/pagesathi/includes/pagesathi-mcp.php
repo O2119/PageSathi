@@ -93,16 +93,19 @@ final class Server {
 
 	public static function access(): void {
 		check_ajax_referer( 'pagesathi_mcp_access', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+		if ( ! current_user_can( 'manage_options' ) || ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
 			wp_send_json_error( null, 403 );
 		}
 		nocache_headers();
-		$mode = $_POST['mode'] ?? '';
+		if ( ! isset( $_POST['mode'] ) || ! in_array( $_POST['mode'], [ 'refresh', 'disable', 'enable', 'rotate', 'permission', 'revoke' ], true ) ) {
+			wp_send_json_error( null, 400 );
+		}
+		$mode = sanitize_key( wp_unslash( $_POST['mode'] ) );
 		if ( 'refresh' === $mode ) {
 			wp_send_json_success( self::state() );
 		}
 		$clients = self::clients();
-		$id = is_string( $_POST['id'] ?? null ) ? sanitize_key( $_POST['id'] ) : '';
+		$id = is_string( $_POST['id'] ?? null ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '';
 		$token = '';
 		if ( 'disable' === $mode ) {
 			delete_option( self::OPTION );
@@ -119,7 +122,7 @@ final class Server {
 			wp_send_json_error( null, 403 );
 		}
 		if ( 'enable' === $mode ) {
-			$platform = sanitize_key( $_POST['platform'] ?? '' );
+			$platform = is_string( $_POST['platform'] ?? null ) ? sanitize_key( wp_unslash( $_POST['platform'] ) ) : '';
 			$label = sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) );
 			if ( ! isset( self::PLATFORMS[ $platform ] ) || 'chatgpt' === $platform || count( $clients ) >= 20 || strlen( $label ) > 160 ) {
 				wp_send_json_error( null, 400 );
@@ -138,7 +141,10 @@ final class Server {
 				$event = 'enable' === $mode ? 'Token created' : 'Token replaced';
 				break;
 			case 'permission':
-				$enable = 'draft' === ( $_POST['scope'] ?? '' );
+				if ( ! isset( $_POST['scope'] ) || ! in_array( $_POST['scope'], [ 'draft', 'read' ], true ) ) {
+					wp_send_json_error( null, 400 );
+				}
+				$enable = 'draft' === sanitize_key( wp_unslash( $_POST['scope'] ) );
 				if ( $enable && ! current_user_can( 'edit_pages' ) ) {
 					wp_send_json_error( null, 403 );
 				}
