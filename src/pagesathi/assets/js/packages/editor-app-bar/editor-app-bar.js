@@ -374,143 +374,6 @@ react = __toESM(react);
 	}
 
 //#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/angie-consts.ts
-	var ANGIE_GUIDE_TOGGLE_EVENT = "pagesathi/editor/toggle-angie-guide";
-	var CREATE_WIDGET_EVENT = "pagesathi/editor/create-widget";
-	var ANGIE_BUTTON_ARIA_LABEL = (0, _wordpress_i18n.__)("Angie", "pagesathi");
-	var ANGIE_LEARN_MORE_URL = "https://go.elementor.com/angie-learn-more";
-	var ANGIE_DESCRIPTION = (0, _wordpress_i18n.__)("Angie lets you generate custom widgets, sections, and code using simple instructions.", "pagesathi");
-	var AI_WIDGET_CTA_VIEWED_EVENT = "ai_widget_cta_viewed";
-	var ANGIE_TOP_BAR_PROMOTION_IMAGE_URL = "https://assets.elementor.com/packages/v1/images/angie-top-bar-promotion-0926.svg";
-	var ANGIE_TOP_BAR_DESCRIPTION = (0, _wordpress_i18n.__)("Describe what you want to build in plain language and Angie generates a native editable structure that you can customize.", "pagesathi");
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/components/angie-guide-card.tsx
-	function AngieGuideCard({ imageUrl, description, learnMoreUrl, onInstall, onClose }) {
-		return /* @__PURE__ */ react.createElement(_pagesathi_ui.ClickAwayListener, { onClickAway: onClose }, /* @__PURE__ */ react.createElement(_pagesathi_ui.Stack, {
-			sx: { width: 296 },
-			"data-testid": "e-angie-guide-card"
-		}, /* @__PURE__ */ react.createElement(_pagesathi_ui.Box, { sx: {
-			position: "relative",
-			p: 1.5
-		} }, /* @__PURE__ */ react.createElement(_pagesathi_ui.Image, {
-			src: imageUrl,
-			alt: (0, _wordpress_i18n.__)("Angie", "pagesathi"),
-			sx: {
-				width: "100%",
-				maxHeight: 200,
-				objectFit: "cover",
-				objectPosition: "center top",
-				borderRadius: 1,
-				display: "block"
-			}
-		}), /* @__PURE__ */ react.createElement(_pagesathi_ui.CloseButton, {
-			sx: {
-				position: "absolute",
-				top: 15,
-				insetInlineEnd: 15,
-				color: "common.white",
-				filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))",
-				"&:hover": {
-					bgcolor: "rgba(255,255,255,0.2)",
-					color: "common.white"
-				}
-			},
-			slotProps: { icon: { fontSize: "small" } },
-			onClick: onClose
-		})), /* @__PURE__ */ react.createElement(_pagesathi_ui.Stack, {
-			px: 2,
-			pt: .5,
-			pb: .5
-		}, /* @__PURE__ */ react.createElement(_pagesathi_ui.Typography, { variant: "subtitle2" }, (0, _wordpress_i18n.__)("Generate full pages with AI", "pagesathi"))), /* @__PURE__ */ react.createElement(_pagesathi_ui.Stack, {
-			px: 2,
-			pt: .5,
-			pb: 1.5
-		}, /* @__PURE__ */ react.createElement(_pagesathi_ui.Typography, {
-			variant: "body2",
-			color: "secondary"
-		}, description)), /* @__PURE__ */ react.createElement(_pagesathi_ui.Stack, {
-			direction: "row",
-			justifyContent: "flex-end",
-			gap: 1,
-			pb: 1.5,
-			px: 2
-		}, /* @__PURE__ */ react.createElement(_pagesathi_ui.Button, {
-			variant: "text",
-			size: "small",
-			color: "secondary",
-			onClick: () => {
-				window.open(learnMoreUrl, "_blank", "noopener,noreferrer");
-				onClose();
-			}
-		}, (0, _wordpress_i18n.__)("Learn More", "pagesathi")), onInstall && /* @__PURE__ */ react.createElement(_pagesathi_ui.Button, {
-			variant: "contained",
-			size: "small",
-			color: "primary",
-			onClick: onInstall
-		}, (0, _wordpress_i18n.__)("Build with Angie", "pagesathi")))));
-	}
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/hooks/use-auto-show.ts
-	function useAutoShow() {
-		(0, react.useEffect)(() => {
-			if (!window.pagesathi?.config?.angie?.autoShow) return;
-			const id = setTimeout(() => {
-				window.dispatchEvent(new CustomEvent(CREATE_WIDGET_EVENT, { detail: { entry_point: "auto_show" } }));
-			}, 0);
-			return () => clearTimeout(id);
-		}, []);
-	}
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/components/angie-guide-location.tsx
-	function AngieGuideLocation() {
-		useAutoShow();
-		const [anchorEl, setAnchorEl] = (0, react.useState)(null);
-		const { dispatchEvent } = (0, _pagesathi_events.useMixpanel)();
-		const { isAdmin } = (0, _pagesathi_editor_current_user.useCurrentUserCapabilities)();
-		const isOpen = Boolean(anchorEl);
-		(0, react.useEffect)(() => {
-			const handleToggle = () => {
-				setAnchorEl((prev) => {
-					if (prev) return null;
-					return document.querySelector(`[aria-label="${ANGIE_BUTTON_ARIA_LABEL}"]`);
-				});
-			};
-			window.addEventListener(ANGIE_GUIDE_TOGGLE_EVENT, handleToggle);
-			return () => {
-				window.removeEventListener(ANGIE_GUIDE_TOGGLE_EVENT, handleToggle);
-			};
-		}, []);
-		const handleClose = () => setAnchorEl(null);
-		const handleInstall = async () => {
-			dispatchEvent?.(AI_WIDGET_CTA_VIEWED_EVENT, { entry_point: "top_bar_icon" });
-			window.dispatchEvent(new CustomEvent(CREATE_WIDGET_EVENT, { detail: { entry_point: "top_bar_icon" } }));
-			handleClose();
-		};
-		return /* @__PURE__ */ react.createElement(_pagesathi_editor_ui.ThemeProvider, null, /* @__PURE__ */ react.createElement(_pagesathi_ui.Infotip, {
-			content: /* @__PURE__ */ react.createElement(AngieGuideCard, {
-				imageUrl: ANGIE_TOP_BAR_PROMOTION_IMAGE_URL,
-				description: ANGIE_TOP_BAR_DESCRIPTION,
-				learnMoreUrl: ANGIE_LEARN_MORE_URL,
-				onInstall: isAdmin ? handleInstall : void 0,
-				onClose: handleClose
-			}),
-			placement: "bottom-start",
-			open: isOpen,
-			disableHoverListener: true,
-			PopperProps: {
-				anchorEl,
-				modifiers: [{
-					name: "offset",
-					options: { offset: [-4, -4] }
-				}]
-			}
-		}, /* @__PURE__ */ react.createElement("span", { style: { display: "contents" } })));
-	}
-
-//#endregion
 //#region packages/packages/core/editor-app-bar/src/components/ui/toolbar-menu.tsx
 	function ToolbarMenu({ children, ...props }) {
 		return /* @__PURE__ */ react.createElement(MenuContextProvider, { type: "toolbar" }, /* @__PURE__ */ react.createElement(_pagesathi_ui.Stack, {
@@ -691,7 +554,7 @@ react = __toESM(react);
 		const { tools: maxToolbarActions } = useMaxToolbarActions();
 		const toolbarMenuItems = menuItems.default.slice(0, maxToolbarActions);
 		const popoverMenuItems = menuItems.default.slice(maxToolbarActions);
-		return /* @__PURE__ */ react.createElement(ToolbarMenu, null, toolbarMenuItems.map(({ MenuItem, id }) => /* @__PURE__ */ react.createElement(MenuItem, { key: id })), /* @__PURE__ */ react.createElement(AngieGuideLocation, null), /* @__PURE__ */ react.createElement(SendFeedbackPopupLocation, null), /* @__PURE__ */ react.createElement(IntegrationsMenuLocation, null), popoverMenuItems.length > 0 && /* @__PURE__ */ react.createElement(ToolbarMenuMore, { id: "pagesathi-editor-app-bar-tools-more" }, popoverMenuItems.map(({ MenuItem, id }) => /* @__PURE__ */ react.createElement(MenuItem, { key: id }))));
+		return /* @__PURE__ */ react.createElement(ToolbarMenu, null, toolbarMenuItems.map(({ MenuItem, id }) => /* @__PURE__ */ react.createElement(MenuItem, { key: id })), /* @__PURE__ */ react.createElement(SendFeedbackPopupLocation, null), /* @__PURE__ */ react.createElement(IntegrationsMenuLocation, null), popoverMenuItems.length > 0 && /* @__PURE__ */ react.createElement(ToolbarMenuMore, { id: "pagesathi-editor-app-bar-tools-more" }, popoverMenuItems.map(({ MenuItem, id }) => /* @__PURE__ */ react.createElement(MenuItem, { key: id }))));
 	}
 
 //#endregion
@@ -742,66 +605,6 @@ react = __toESM(react);
 			}
 		}, /* @__PURE__ */ react.createElement(UtilitiesMenuLocation, null), /* @__PURE__ */ react.createElement(PrimaryActionLocation, null)))))));
 	}
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/hooks/use-is-angie-available.ts
-	function useIsAngieAvailable() {
-		const [available, setAvailable] = (0, react.useState)(() => (0, _pagesathi_editor_mcp.isAngieAvailable)());
-		(0, react.useEffect)(() => {
-			if (available) return;
-			if ((0, _pagesathi_editor_mcp.isAngieAvailable)()) {
-				setAvailable(true);
-				return;
-			}
-			const observer = new MutationObserver(() => {
-				if ((0, _pagesathi_editor_mcp.isAngieAvailable)()) {
-					observer.disconnect();
-					setAvailable(true);
-				}
-			});
-			observer.observe(document.body, {
-				childList: true,
-				subtree: true
-			});
-			return () => observer.disconnect();
-		}, [available]);
-		return available;
-	}
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/hooks/use-action-props.ts
-	function useActionProps$11() {
-		const visible = !useIsAngieAvailable();
-		(0, react.useEffect)(() => {
-			if (!visible) return;
-			(0, _pagesathi_events.trackEvent)({
-				eventName: AI_WIDGET_CTA_VIEWED_EVENT,
-				entry_point: "top_bar_icon",
-				has_angie_installed: false
-			});
-		}, [visible]);
-		return {
-			title: (0, _wordpress_i18n.__)("Angie", "pagesathi"),
-			icon: _pagesathi_icons.AngieIcon,
-			onClick: () => {
-				window.dispatchEvent(new CustomEvent(ANGIE_GUIDE_TOGGLE_EVENT));
-			},
-			selected: false,
-			visible
-		};
-	}
-	__name(useActionProps$11, "useActionProps");
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/angie/index.ts
-	function init$18() {
-		toolsMenu.registerToggleAction({
-			id: "toggle-angie",
-			priority: 2,
-			useProps: useActionProps$11
-		});
-	}
-	__name(init$18, "init");
 
 //#endregion
 //#region packages/packages/core/editor-app-bar/src/extensions/connect/hooks/use-connect-link-config.tsx
@@ -1714,7 +1517,6 @@ react = __toESM(react);
 //#endregion
 //#region packages/packages/core/editor-app-bar/src/extensions/index.ts
 	function init$1() {
-		init$18();
 		init$16();
 		init$15();
 		init$14();
