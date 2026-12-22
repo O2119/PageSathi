@@ -124,13 +124,8 @@
     const history = () => current().history.getItems();
     const position = () => history().find(m=>m.get('status')==='not_applied');
     const selection = () => pagesathi.selection?.getElements?.() || [];
-    let whole=false, scope, chosen, forced, interval, overlay, checkpoint, lastAction, applying = false;
+    let scope, chosen, interval, overlay, checkpoint, lastAction, applying = false;
     const trigger = document.querySelector.bind(document);
-    const btn = (el,text,fn) => {
-        const b = add(el,'button',text);
-        b.type = 'button'; b.onclick = fn;
-        return b;
-    };
     function reset() {
         overlay?.remove(); overlay = null;
         pending = null;
@@ -144,7 +139,7 @@
         reset();
         clearInterval(interval);
         dialog.hidden = true;
-        document.body.classList.remove('ps-assistant-open');
+        document.removeEventListener('pointerdown',outside);
         document.removeEventListener('keydown',escape);
     }
     function escape(e) {
@@ -154,23 +149,13 @@
     }
     function setScope(item) {
         controller?.abort(); reset();
-        whole=false; scope = item;
-        forced = '';
-        const all = item ? [item,...collect(item)] : collect(current().container);
-        targets = all.map(editable).filter(Boolean);
-        get('context').textContent = item ? 'Selected · ' + kind(item) : current().container.children.length ? 'Current page' : 'Blank page';
-        get('whole').hidden = !item && selection().length<2;
-        get('pick').hidden = true;
-        get('actions').replaceChildren();
-        const list = !all.length ? ['page','section'] : ['redesign','style','mobile','edit','section','image'];
-        for (const id of list) {
-            const b = btn(get('actions'),labels[id],()=>choose(id));
-            b.value = id;
-        }
-        get('prompt').placeholder = !all.length ? 'Describe the page you want…' :
-            item ? 'What should change here?' : 'Try “Make all buttons orange”';
-        get('intro').textContent = !all.length ? 'What would you like to build?' : item ? 'What would you like to change?' : 'Edit the page or select a widget on the canvas.';
-        get('prompt').value = '';
+        scope = item;
+        const field = get('prompt');
+        const context = item ? 'Selected ' + kind(item) : current().container.children.length ? 'Current page' : 'New page';
+        const hint = config.configured ? 'Describe your change' :
+            item && editable(item) ? 'Type replacement text' : current().container.children.length ? 'Try “Make buttons orange”' : 'Enter a starter page title';
+        field.placeholder = context + ' · ' + hint + '\nEnter to preview · Shift+Enter for a new line';
+        field.setAttribute('aria-label', context + '. ' + hint);
     }
     function scopeItems() {
         return scope ? [scope,...collect(scope)] : collect(current().container);
@@ -187,46 +172,11 @@
             setScope(target);
             if (items.length && !target) status('Select one widget, or use the current page.');
         }
-        const pos = history().indexOf(position());
-        get('undo').disabled = pos<0 || pos>=history().length-1;
-        get('redo').disabled = pos<=0;
-        get('restore').hidden = !checkpoint || position()!==lastAction || history().indexOf(checkpoint)<=pos;
         if (pending && pending.marker!==position()) {
             reset(); status('The page changed. Preview again.');
         }
     }
-    function choose(id) {
-        controller?.abort(); reset(); forced = id;
-        for (const b of get('actions').children) b.setAttribute('aria-pressed',String(b.value===id));
-        get('pick').hidden = true;
-        const input = get('prompt');
-        input.value = '';
-        input.placeholder = ({
-            page:'Describe your new page…', section:'Describe a new section…', style:'Try “Orange buttons” or “Heading size 36px”',
-            edit:config.configured?'How should this text change?':'Type the replacement text…',
-            redesign:'Try “Dark, serif headings and more space”', mobile:'Stack columns and reduce mobile spacing'
-        })[id] || 'Describe your change…';
-        if (id==='edit' || id==='image') {
-            targets = id==='edit' ? scopeItems().map(editable).filter(Boolean) :
-                scopeItems().filter(i=>kind(i)==='image' && !i.settings.get('__dynamic__')?.image).map(item=>({item,text:item.settings.get('image')?.url?.split('/').pop() || 'Image'}));
-            if (!targets.length) return status(id==='edit'?'Select a plain heading, paragraph or button.':'Select a standard image widget first.');
-            get('pick').replaceChildren(...targets.map((t,i)=>new Option((i+1)+'. '+t.text.slice(0,64),String(i))));
-            get('pick').hidden = targets.length===1;
-            if (id==='image') {
-                if (targets.length===1) return pickImage();
-                return status('Choose an image above, then click Preview to open Media Library.');
-            }
-            status('Editing “'+targets[0].text.slice(0,90)+'”');
-        }
-        if (id==='mobile') return generate();
-        if (!config.configured && (id==='page'||id==='section')) {
-            input.placeholder = 'Enter a title for a starter layout…';
-            status('Local template · enter a title or preview the sample.');
-        }
-        input.focus();
-    }
     function detect(q) {
-        if (forced) return forced;
         if (/add.*section|new section|section.*(add|banao)|सेक्शन.*जोड़/i.test(q)) return 'section';
         if (!current().container.children.length || /(?:create|new|add|नया)\s+(?:a\s+)?(?:page|पेज)/i.test(q)) return 'page';
         if (/mobile|responsive|मोबाइल/i.test(q)) return 'mobile';
@@ -289,7 +239,7 @@
     }
     function pickImage() {
         if (!window.wp?.media) return status('Media Library is unavailable. Open the image widget to choose an image.');
-        const target=targets[Number(get('pick').value)];
+        const target=targets[0];
         if (!target) return status('Select an image widget.');
         const media=wp.media({title:'Choose a replacement',library:{type:'image'},multiple:false});
         media.on('select',()=>{
@@ -378,22 +328,27 @@
         if (applying||controller) return;
         reset();
         const input=get('prompt').value.trim();
-        if (selection().length>1 && !whole) return status('Select one widget or click Use whole page.');
+        if (!input) return;
+        const command = input.toLowerCase();
+        if (['undo','redo','restore original'].includes(command)) {
+            get('prompt').value='';
+            return navigate(command==='restore original'?'restore':command);
+        }
+        if (selection().length>1) return status('Select one widget or clear the selection to edit the page.');
         const id=detect(input);
         if (id==='image') {
-            if (forced==='image') return pickImage();
-            return choose(id);
+            targets=scopeItems().filter(i=>kind(i)==='image' && !i.settings.get('__dynamic__')?.image).map(item=>({item}));
+            if (targets.length!==1) return status('Select one image widget on the canvas, then press Enter.');
+            return pickImage();
         }
-        if (id==='edit' && !forced) {
-            choose('edit');
+        if (id==='edit') {
+            targets=scopeItems().map(editable).filter(Boolean);
+            if (targets.length!==1) return status('Select one heading, paragraph or button on the canvas, then press Enter.');
             if (!config.configured && /rewrite|translate|shorten|बदल|करो|karo|kr do/i.test(input)) return status('Local mode: type the exact new text or connect OpenAI to rewrite it.');
-            get('prompt').value=input;
-            if (targets.length!==1) return;
         }
-        if (id!=='mobile' && !input && (config.configured || !['page','section'].includes(id))) return status('Enter a request or choose an action.');
         const marker=position();
         const originalScope=scope;
-        get('send').disabled=true;
+        get('prompt').setAttribute('aria-busy','true');
         status('Preparing preview…');
         try {
             let plan;
@@ -411,7 +366,7 @@
                 }
                 plan={model:data.model,sections:data.sections||[data]};
             } else if (id==='edit') {
-                const t=targets[Number(get('pick').value)];
+                const t=targets[0];
                 if (!t?.key) throw new Error('Select a plain heading, paragraph or button.');
                 const text=config.configured?(await ask('rewrite','Return only revised '+t.kind+' text. Instructions: '+input+'\nOriginal: '+t.text)).copy:input;
                 if (!text||/[\[\]{}]/.test(text)) throw new Error('Use plain text without template tags.');
@@ -427,7 +382,7 @@
             if (plan.changes && !plan.changes.length) throw new Error('No matching changes. Select a supported widget or try a different request.');
             review(plan,labels[id]);
         } catch (e) { if(e.name!=='AbortError') status(e.message); }
-        finally {get('send').disabled=false;}
+        finally {get('prompt').removeAttribute('aria-busy');}
     }
     async function apply() {
         if (!pending||applying||controller) return;
@@ -453,6 +408,8 @@
             lastAction=top;
             const items=selection();
             setScope(items.length===1?collect(current().container).find(c=>c.id===items[0].id):null);
+            get('prompt').value='';
+            get('notice').hidden=true;
             status('Applied in the editor. Review before publishing.');
         } catch(e){status(e.message);}
         finally {applying=false;dialog.inert=false;sync();}
@@ -469,33 +426,41 @@
         chosen=null;
         sync();
     }
+    function outside(event) {
+        if (applying || pending || controller || dialog.contains(event.target) ||
+            event.target.closest?.('[aria-label="PageSathi AI"],.media-modal,.media-modal-backdrop')) return;
+        if (!get('prompt').value.trim()) hide();
+    }
     function mount() {
         dialog=document.createElement('aside');
-        dialog.className='ps-assistant';dialog.setAttribute('aria-label','PageSathi AI');
-        dialog.innerHTML='<header><strong>✦ &nbsp;PageSathi AI</strong><button data-close aria-label="Close assistant">×</button></header>'+
-            '<div class="ps-chat"><div class="ps-scope"><b data-context></b><button data-whole>Use whole page</button></div>'+
-            '<h3 data-intro></h3><div data-actions></div><select data-pick aria-label="Choose widget" hidden></select>'+
-            '<form><textarea maxlength="2400" data-prompt rows="4" aria-label="Describe your change"></textarea><button data-send>Preview →</button></form>'+
-            '<small data-info></small><a data-connect target="_blank" rel="noopener">Connect OpenAI ↗</a>'+
+        dialog.className='ps-assistant';
+        dialog.setAttribute('aria-label','PageSathi AI');
+        dialog.innerHTML='<textarea data-prompt rows="3" maxlength="2400" enterkeyhint="send" aria-keyshortcuts="Enter Shift+Enter Escape"></textarea>'+
+            '<small data-notice hidden>OpenAI receives your prompt and any text selected for rewriting. Usage charges may apply.</small>'+
             '<p data-status role="status"></p><div data-review hidden><div data-preview></div><button data-compare hidden>Show before</button>'+
-            '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div></div>'+
-            '<footer><button data-undo>↶ Undo</button><button data-redo>↷ Redo</button><button data-restore hidden>Restore original</button></footer>';
+            '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div>';
         document.body.append(dialog);
-        get('info').textContent=config.configured?'OpenAI receives your prompt and text chosen for rewriting. Usage charges may apply.':'Local mode · Starter layouts, direct text edits and basic styles. ';
-        get('connect').hidden=config.configured; get('connect').href=config.settingsUrl;
-        get('close').onclick=hide;
-        get('whole').onclick=()=>{setScope(null);whole=true;get('whole').hidden=true;};
-        get('cancel').onclick=reset;
+        const field=get('prompt');
+        get('cancel').onclick=()=>{reset();field.focus();};
         get('apply').onclick=apply;
         get('compare').onclick=()=>{
             paint(!overlay);
             get('compare').textContent=overlay?'Show before':'Show after';
         };
-        get('pick').onchange=()=>{controller?.abort();reset();if(forced==='image')pickImage();else status(targets[get('pick').value].text.slice(0,90));};
-        get('prompt').oninput=()=>{if(pending)reset();controller?.abort();};
-        get('prompt').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing)generate(e);if(e.key==='Escape')escape(e);};
-        dialog.querySelector('form').onsubmit=generate;
-        for (const action of ['undo','redo','restore']) get(action).onclick=()=>navigate(action);
+        field.oninput=()=>{
+            reset();
+            controller?.abort();
+            get('notice').hidden=!config.configured || !field.value.trim();
+        };
+        field.onkeydown=e=>{
+            e.stopPropagation();
+            if (e.isComposing || e.keyCode===229) return;
+            if (e.key==='Escape') escape(e);
+            if (e.key==='Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!e.repeat && !pending) generate();
+            }
+        };
     }
     function open() {
         if (!current()?.container||applying) return;
@@ -504,8 +469,10 @@
         active=current().id;
         dialog.hidden=false;
         chosen=null;
-        document.body.classList.add('ps-assistant-open');
+        get('prompt').value='';
+        get('notice').hidden=true;
         document.addEventListener('keydown',escape);
+        document.addEventListener('pointerdown',outside);
         clearInterval(interval);sync();interval=setInterval(sync,350);
         get('prompt').focus();
     }
