@@ -1,30 +1,58 @@
-.psc-dialog{box-sizing:border-box;width:min(1140px,94vw);max-height:88vh;overflow:auto;border:0;border-radius:20px;background:#f5f7fb;color:#172238;padding:0;font:14px/1.55 system-ui,sans-serif;box-shadow:0 25px 90px #08132e42;margin:auto}
-.psc-dialog::backdrop{background:#0d1937a8}
-.psc-dialog header,.psc-dialog .psc-actions,.psc-dialog .psc-caption,.psc-dialog .psc-filters:not([hidden]){display:flex;align-items:center;gap:10px}
-.psc-dialog header{padding:20px 26px;background:#132440;color:white}
-.psc-dialog header>div{margin-right:auto}
-.psc-dialog small{font-weight:750;letter-spacing:.16em;color:#ffab74;font-size:11px;text-transform:uppercase}
+.psc-dialog .psc-actions,.psc-dialog .psc-caption,.psc-dialog .psc-filters:not([hidden]){display:flex;align-items:center;gap:10px}
 .psc-dialog h2,.psc-dialog h3{margin:0;font-size:24px;line-height:1.35;color:inherit;font-weight:740}
 .psc-dialog button,.psc-dialog input{font:inherit;padding:9px 13px;border-radius:9px;border:1px solid #c8d2e1;background:white;color:#203351;cursor:pointer;font-weight:600}
 .psc-dialog button:hover{border-color:#2857bb}
 .psc-dialog :focus-visible{outline:3px solid #367aff;outline-offset:3px}
-.psc-dialog .psc-close{font-size:23px;padding:2px 11px}
-.psc-dialog button.psc-primary,.psc-dialog button[aria-pressed=true]{background:#1548ba;border-color:#1548ba;color:white}
-.psc-dialog button.psc-primary:hover{background:#103988}
+.psc-dialog button.psc-primary,.psc-dialog button[aria-pressed=true]{background:#b43708;border-color:#b43708;color:white}
+.psc-dialog button.psc-primary:hover{background:#912c06}
 .psc-dialog .psc-intro{max-width:580px;text-align:center;padding:54px 24px 4px;margin:auto}
 .psc-dialog .psc-intro p{font-size:15px;color:#475a78;margin:16px 0}
 .psc-dialog .psc-filters{flex-wrap:wrap;padding:18px 22px 0;gap:7px}
 .psc-dialog .psc-filters button{padding:7px 11px}
 .psc-dialog .psc-search{flex:1;min-width:150px;cursor:text}
 .psc-dialog .psc-status:not(:empty){background:#e0eaff;color:#142e63;padding:14px 22px;margin:14px 22px 0;border-radius:10px}
-.psc-dialog .psc-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));padding:22px}
+.psc-dialog .psc-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(295px,100%),1fr));padding:22px}
 .psc-dialog article{background:white;border:1px solid #dbe2ed;border-radius:15px;padding:10px;min-width:0}
-.psc-dialog .psc-art{border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;height:185px;padding:20px;box-sizing:border-box}
-.psc-dialog .psc-art strong{font-size:24px;font-weight:730;line-height:1.1;letter-spacing:-.035em;max-width:320px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.psc-dialog .psc-art i{display:block;width:42px;height:5px;background:currentColor;border-radius:10px}
 .psc-dialog .psc-caption,.psc-dialog .psc-actions{justify-content:space-between;padding:10px 5px 4px}
 .psc-dialog .psc-caption b{font-size:16px;overflow-wrap:anywhere}
 .psc-dialog .psc-caption span{background:#daf5ea;color:#09563f;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:bold}
 .psc-dialog .psc-caption .psc-pro{background:#ffead4;color:#874003}
 .psc-dialog a{color:#1747ae;text-decoration:underline;font-weight:600;margin-right:8px}
-@media(max-width:560px){.psc-dialog header{padding:14px}.psc-dialog h2{font-size:18px}.psc-dialog .psc-grid{padding:12px}.psc-dialog .psc-actions{flex-wrap:wrap}}
+
+.psc-library #pagesathi-template-library-header-menu,
+.psc-library .pagesathi-template-library-filter-select-source,
+.psc-cloud .dialog-message>.dialog-content,
+.psc-cloud #pagesathi-template-library-header-tools,
+.psc-dialog[hidden],.psc-dialog [hidden]{display:none!important}
+.psc-library .psc-tabs{display:flex;justify-content:center;align-items:center;gap:4px}
+.psc-library .psc-tabs button{white-space:nowrap;background:transparent;border:1px solid transparent;padding:9px 13px;color:#55483f;border-radius:9px;font:600 13px/1.4 system-ui;cursor:pointer}
+.psc-library .psc-tabs button:hover{background:#faf5ef}
+.psc-library .psc-tabs button[aria-pressed=true]{background:#fff0e4;border-color:#ffbf96;color:#a73508}
+.psc-library .psc-tabs button:focus-visible{outline:2px solid #1747ae}
+.psc-dialog{box-sizing:border-box;overflow:auto;width:100%;height:100%;background:#faf8f6;color:#29201c;font:14px/1.5 system-ui,sans-serif;text-align:start}
+.psc-dialog select{font:inherit;background:white;border:1px solid #c8d2e1;border-radius:9px;color:#203351;padding:9px;min-height:42px}
+.psc-dialog article{position:relative;border-color:#eaded6}
+.psc-dialog button.psc-star{position:absolute;top:20px;inset-inline-end:20px;line-height:32px;font-size:22px;width:34px;padding:0;background:white;color:#493a30;border:1px solid #eaded6}
+.psc-dialog button.psc-star[aria-pressed=true]{color:#aa3b00;background:#fff6ef}
+.psc-dialog .psc-actions{flex-wrap:wrap}
+.psc-dialog .psc-actions button{font-size:13px}
+.psc-dialog .psc-grid>p{grid-column:1/-1;text-align:center;padding:30px}
+@media(max-width:1050px){
+.psc-library .pagesathi-templates-modal__header{flex-wrap:wrap;height:auto!important}
+.psc-library .pagesathi-templates-modal__header__menu-area{order:3;flex:1 0 100%!important;max-width:100%;overflow:auto}
+.psc-library .psc-tabs{width:max-content;margin:auto;padding:4px}
+.psc-library .psc-tabs button{padding:7px;font-size:12px}
+.psc-dialog .psc-grid{padding:12px}
+.psc-dialog .psc-filters{padding:12px}
+}
+.psc-dialog .psc-art{display:block;width:100%;height:auto;border-radius:10px}
+.psc-dialog .psc-filters select{width:auto;max-width:100%;padding-inline-end:32px}
+.psc-dialog .psc-filters .psc-search{width:auto;flex:1 1 190px}
+.psc-dialog .psc-filters button{min-height:42px}
+.psc-dialog .psc-filters:not([hidden]){gap:9px}
+@media(max-width:520px){
+.psc-library .psc-tabs{display:grid;grid-template-columns:1fr 1fr}
+.psc-library .psc-tabs button{padding:4px}
+.psc-dialog .psc-filters .psc-search{flex-basis:100%}
+.psc-dialog .psc-filters select{flex:auto}
+}

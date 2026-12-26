@@ -12,16 +12,22 @@ const PALETTES = [
 ];
 
 add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
-    wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], '1.0.0', true );
-    wp_enqueue_style( 'pagesathi-cloud', plugins_url( 'assets/css/pagesathi-cloud.css', PAGESATHI__FILE__ ), [], '1.0.0' );
+    wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], PAGESATHI_VERSION, true );
+    wp_enqueue_style( 'pagesathi-cloud', plugins_url( 'assets/css/pagesathi-cloud.css', PAGESATHI__FILE__ ), [], PAGESATHI_VERSION );
     wp_localize_script( 'pagesathi-cloud', 'PageSathiCloud', [
         'endpoint' => admin_url( 'admin-ajax.php' ),
         'nonce' => wp_create_nonce( 'pagesathi_cloud' ),
         'canKit' => current_user_can( 'manage_options' ) && current_user_can( 'edit_pages' ),
+        'favorites' => favorites(),
         'palette' => PALETTES,
         'hasPro' => class_exists( 'AppSathi_PageSathi_Activation' ) && ! empty( get_option( 'appsathi_ps_activation', [] )['key'] ),
     ] );
 } );
+
+function favorites() {
+    $saved = get_user_option( 'pagesathi_cloud_favorites' );
+    return is_array( $saved ) ? array_values( array_filter( array_map( 'absint', $saved ) ) ) : [];
+}
 
 function fetch_design( $id, $pro ) {
     $params = [];
@@ -151,6 +157,23 @@ add_action( 'wp_ajax_pagesathi_cloud', static function () {
         wp_send_json_error( 'You cannot edit this document.', 403 );
     }
     $id = absint( $_POST['design'] ?? 0 );
+    if ( isset( $_POST['favorite'] ) ) {
+        if ( ! $id || ! in_array( $_POST['favorite'], [ '0', '1' ], true ) ) {
+            wp_send_json_error( 'Invalid favorite.', 400 );
+        }
+        $saved = favorites();
+        $next = array_values( array_diff( $saved, [ $id ] ) );
+        if ( '1' === $_POST['favorite'] ) {
+            $next[] = $id;
+        }
+        if ( count( $next ) > 300 ) {
+            wp_send_json_error( 'Remove a favorite before adding another.' );
+        }
+        if ( $next !== $saved && ! update_user_option( get_current_user_id(), 'pagesathi_cloud_favorites', $next, false ) ) {
+            wp_send_json_error( 'Could not save favorites. Try again.' );
+        }
+        wp_send_json_success( $next );
+    }
     $kit = ! empty( $_POST['kit'] );
     if ( $kit && ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_pages' ) ) ) {
         wp_send_json_error( 'Only administrators can import kits.', 403 );

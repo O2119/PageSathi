@@ -3,7 +3,7 @@
     const cfg = window.PageSathiCloud;
     if (!cfg || window.parent !== window) return;
     const current = () => window.pagesathi?.documents?.getCurrent();
-    let modal, entries, selected = 'All', busy = false, documentId, loading = false;
+    let modal, entries, busy = false, documentId, loading = false;
     const node = (tag, text, cls) => {
         const el = document.createElement(tag);
         if (text) el.textContent = text;
@@ -49,6 +49,7 @@
     async function insert(d) {
         if (busy) return;
         if (String(current()?.id)!==documentId) return status('Reopen the library on your current page.');
+        const session = generation;
         const kit = d.group==='Website Kit';
         if (kit && !cfg.canKit) return status('Only an administrator can import a website kit.');
         if (d.tier==='Pro' && !cfg.hasPro) return status('Activate PageSathi Pro on this website, then reload the editor.');
@@ -65,26 +66,91 @@
                     get('status').append(a);
                 }
             } else {
-                if (!modal.open || String(current()?.id)!==documentId) return;
+                if (!modal.getClientRects().length || session !== generation || String(current()?.id)!==documentId) return;
                 const added=await window.$e.run('document/elements/create',{container:current().container,model:result.model,options:{edit:false}});
                 if (!added) throw Error('This document cannot accept the layout.');
-                modal.close();
+                root.querySelector('.pagesathi-templates-modal__header__close')?.click();
             }
         } catch(e) {status(e.message);}
         finally {busy=false;}
     }
+    const names=['Cloud Templates','Website Kits','My Templates','Favorites'];
+    const groups={Homepage:'Pages',Page:'Pages',Header:'Headers',Footer:'Footers',Section:'Sections',Product:'Products',Blog:'Blog',Popup:'Popups','404':'404 Pages'};
+    let root, tabs, view, saving=false, favorites=new Set(cfg.favorites || []);
+    let generation=0, pending=false, active=false;
+    // Draw a compact first-section image using only plain text and known palettes.
+    function thumbnail(d) {
+        const image=node('canvas',null,'psc-art');
+        image.width=720;
+        image.height=360;
+        const c=image.getContext('2d');
+        if (!c) return image;
+        c.scale(2,2);
+        c.direction='ltr';
+        const [paper,ink,accent]=Object.hasOwn(cfg.palette,d.theme)?cfg.palette[d.theme]:cfg.palette.Paper;
+        const {label,summary,button}=d.preview || {};
+        const compact=['Header','Footer'].includes(d.group);
+        const text=(value,x,y,size,color,weight,width)=>{
+            c.fillStyle=color;
+            c.font=weight+' '+size+'px system-ui';
+            c.fillText(String(value||'').slice(0,90),x,y,width);
+        };
+        c.fillStyle=compact?'#f1efec':paper;
+        c.fillRect(0,0,360,180);
+        if (compact) {
+            c.fillStyle=paper;
+            c.fillRect(0,57,360,66);
+            text(d.headline,15,94,14,ink,750,104);
+            text(summary,128,94,10,ink,500,126);
+            text(d.group.toUpperCase(),15,31,10,'#63554a',700,200);
+        } else {
+            text(String(label||d.group).toUpperCase(),22,32,10,accent,750,255);
+            text(d.headline,22,69,22,ink,750,305);
+            const excerpt=String(summary||'');
+            const split=excerpt.length>49?Math.max(30,excerpt.lastIndexOf(' ',49)):excerpt.length;
+            text(excerpt.slice(0,split),22,94,11,ink,400,312);
+            text(excerpt.slice(split).trim(),22,109,11,ink,400,312);
+        }
+        if (button) {
+            const [x,y,w]=compact?[266,77,78]:[22,128,104];
+            c.fillStyle=ink;
+            c.fillRect(x,y,w,26);
+            c.textAlign='center';
+            text(button,x+w/2,y+17,10,paper,700,w-14);
+        }
+        return image;
+    }
     function show() {
+        for (const option of get('category').options) {
+            option.hidden=!!option.value && !entries.some(d=>(view==='Favorites'?favorites.has(d.id):d.group!=='Website Kit') && (groups[d.group]||d.group)===option.value);
+        }
+        if (get('category').selectedOptions[0]?.hidden) get('category').value='';
+
         const grid=get('grid');
         grid.replaceChildren();
         const term=get('search').value.toLowerCase().trim();
         for (const d of entries || []) {
-            if (selected!=='All' && selected!==d.tier && selected!==d.group) continue;
-            if (![d.title,d.group,d.headline].join(' ').toLowerCase().includes(term)) continue;
-            const card=node('article'), art=node('div',null,'psc-art');
-            const colors=Object.hasOwn(cfg.palette,d.theme)?cfg.palette[d.theme]:cfg.palette.Paper;
-            art.style.backgroundColor=colors[0];art.style.color=colors[1];
-            const tag=node('small',d.group);tag.style.color=colors[2];
-            art.append(tag,node('strong',d.headline),node('i'));
+            if (view==='Favorites' ? !favorites.has(d.id) : (view==='Website Kits') !== (d.group==='Website Kit')) continue;
+            const category=groups[d.group] || d.group;
+            if (get('category').value && category!==get('category').value) continue;
+            if (get('tier').value && d.tier!==get('tier').value) continue;
+            if (![d.title,d.group,category,d.headline].join(' ').toLowerCase().includes(term)) continue;
+            const card=node('article'), art=thumbnail(d);
+            const saved = favorites.has(d.id);
+            const star = button(saved ? '★' : '☆', async () => {
+                if (saving) return;
+                saving=true;
+                try {
+                    favorites = new Set(await request({design:d.id,favorite:saved?'0':'1'}));
+                    show();
+                    (grid.querySelector('[data-design="'+d.id+'"]') || grid.querySelector('button') || get('search')).focus();
+                } catch(e) {status(e.message);}
+                finally {saving=false;}
+            },'psc-star');
+            star.dataset.design=d.id;
+            star.setAttribute('aria-pressed',String(saved));
+            star.title=(saved?'Remove from favorites — ':'Add to favorites — ')+d.title;
+            star.setAttribute('aria-label',star.title);
             const caption=node('div',null,'psc-caption');
             caption.append(node('b',d.title),node('span',d.tier,d.tier==='Pro'?'psc-pro':''));
             const actions=node('div',null,'psc-actions');
@@ -92,50 +158,99 @@
             preview.href='https://appsathi.com/?as_design_preview='+d.id;
             preview.target='_blank';preview.rel='noopener noreferrer';
             const label=d.tier==='Pro'&&!cfg.hasPro?'Pro required':d.group==='Website Kit'?'Import '+d.count+' pages':'Insert design';
+            art.setAttribute('aria-hidden','true');
             actions.append(preview,button(label,()=>insert(d),'psc-primary'));
-            card.append(art,caption,actions);grid.append(card);
+            card.append(art,star,caption,actions);grid.append(card);
         }
-        if (!grid.children.length) grid.append(node('p','No matching designs. Try another category or search.'));
+        if (!grid.children.length) grid.append(node('p',view==='Favorites' && !favorites.size?'Select the star on a cloud template or kit to save it here.':'No matching designs. Try another category or search.'));
+    }
+    function switchView(name) {
+        view=name;
+        generation++;
+        const local=name==='My Templates';
+        root.classList.toggle('psc-cloud',!local);
+        modal.hidden=local;
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.textContent===name));
+        get('category').hidden=name==='Website Kits';
+        get('category').value=get('tier').value=get('search').value='';
+        modal.scrollTop=0;
+        if (!busy) status('');
+        if (entries && !local) show();
+    }
+    function select(cls,label,options) {
+        const el=node('select',null,'psc-'+cls);
+        el.setAttribute('aria-label',label);
+        el.add(new Option(label,''));
+        for (const option of options) el.add(new Option(option,option));
+        el.onchange=show;
+        return el;
     }
     function mount() {
-        modal=node('dialog',null,'psc-dialog');
-        modal.setAttribute('aria-label','PageSathi Cloud Library');
-        modal.oncancel=e=>{if(busy && !loading)e.preventDefault();};
-        const header=node('header');
-        const title=node('div');title.append(node('small','PAGESATHI'),node('h2','Cloud Library'));
-        const local=button('My Templates',async()=>{
-            if (busy && !loading) return;
-            modal.close();
-            await window.$e.run('library/open');
-            window.$e.route('library/templates/my-templates');
-        });
-        const close=button('×',()=>{if(!busy || loading)modal.close();},'psc-close');close.setAttribute('aria-label','Close');
-        header.append(title,local,close);
+        tabs=node('nav',null,'psc-tabs');
+        tabs.setAttribute('aria-label','Template collections');
+        for (const name of names) tabs.append(button(name,()=>switchView(name)));
+        modal=node('section',null,'psc-dialog');
         const intro=node('section',null,'psc-intro');
         intro.append(node('h3','Start with a ready-made layout'), node('p','Browse Free and Pro designs from AppSathi. Inserts are editable. Website kits create drafts and leave published pages alone.'),node('p','Loading contacts appsathi.com. Pro requests also send your existing license key, site ID and URL for verification. Saved templates stay on your site.'),button('Browse cloud designs',load,'psc-primary'));
         const filters=node('div',null,'psc-filters');filters.hidden=true;
         const search=node('input',null,'psc-search');search.type='search';search.placeholder='Search designs';search.setAttribute('aria-label','Search designs');search.oninput=show;
-        filters.append(search);
-        for (const name of ['All','Free','Pro','Website Kit','Homepage','Header','Footer','Product','Blog']) {
-            const tab=button(name,()=>{
-                selected=name;
-                filters.querySelectorAll('[aria-pressed]').forEach(el=>el.setAttribute('aria-pressed',String(el===tab)));
-                show();
-            });
-            tab.setAttribute('aria-pressed',String(name===selected));filters.append(tab);
-        }
-        filters.append(button('Refresh',load));
+        filters.append(search,select('category','All categories',new Set([...Object.values(groups),'Website Kit'])),select('tier','All plans',['Free','Pro']),button('Refresh',load));
         const message=node('div',null,'psc-status');message.setAttribute('role','status');
-        modal.append(header,intro,filters,message,node('div',null,'psc-grid'));
-        document.body.append(modal);
+        modal.append(intro,filters,message,node('div',null,'psc-grid'));
     }
-    function open() {
-        if (!current()?.container || busy) return;
+    function sync() {
+        const library=document.getElementById('pagesathi-template-library-modal');
+        const menu=library?.querySelector('#pagesathi-template-library-header-menu');
+        const body=library?.querySelector('.dialog-message');
+        if (!menu || !body || !library.getClientRects().length || !body.querySelector('#pagesathi-template-library-filter-toolbar-local')) {
+            if (active) {
+                active=false;
+                generation++;
+                root.classList.remove('psc-library','psc-cloud');
+                tabs.remove();
+                modal.remove();
+            }
+            return;
+        }
         if (!modal) mount();
-        documentId=String(current().id);
-        status('');
-        modal.showModal();
-        if (entries) show();
+        if (tabs.parentNode!==menu.parentNode) menu.after(tabs);
+        if (modal.parentNode!==body) body.append(modal);
+        if (!active || root!==library || pending) {
+            root=library;
+            root.classList.add('psc-library');
+            documentId=String(current()?.id);
+            active=true;
+            switchView(pending?'Cloud Templates':'My Templates');
+            pending=false;
+        }
+    }
+    let queued=false;
+    function schedule() {
+        if (queued) return;
+        queued=true;
+        requestAnimationFrame(()=>{queued=false;sync();});
+    }
+    // Observe only the library's contents while the native editor manages its views.
+    const inside=new MutationObserver(schedule);
+    let watched;
+    function observe() {
+        const library=document.getElementById('pagesathi-template-library-modal');
+        if (watched===library) return;
+        inside.disconnect();
+        watched=library;
+        if (library) inside.observe(library,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
+        schedule();
+    }
+    new MutationObserver(observe).observe(document.body,{childList:true});
+    observe();
+    async function open() {
+        if (!current()?.container || busy) return;
+        pending=true;
+        try {
+            await window.$e.run('library/open');
+            window.$e.route('library/templates/my-templates');
+            schedule();
+        } catch(e) {pending=false;throw e;}
     }
     const bar=window.pagesathiV2?.editorAppBar?.utilitiesMenu;
     const icons=window.pagesathiV2?.icons;
