@@ -73,7 +73,96 @@ function element( $settings, $children = [], $widget = '' ) {
     }
     return $node;
 }
+
+// Rebuild portable layouts from known controls. Never trust remote widget IDs, HTML or CSS.
+function portable( $node, &$budget, $depth = 0 ) {
+    if ( ! is_array( $node ) || --$budget < 0 || $depth > 10 ) {
+        return null;
+    }
+    $type = $node['elType'] ?? '';
+    $widget = 'container' === $type ? '' : ( $node['widgetType'] ?? null );
+    if ( ! in_array( $type, [ 'container', 'widget' ], true ) || ! in_array( $widget, [ '', 'heading', 'button', 'text-editor', 'divider', 'spacer' ], true ) || ( 'widget' === $type && ! $widget ) ) {
+        return null;
+    }
+    $raw = $node['settings'] ?? [];
+    if ( ! is_array( $raw ) || ! empty( $raw['__dynamic__'] ) || ! is_array( $node['elements'] ?? [] ) ) {
+        return null;
+    }
+    $children = [];
+    foreach ( $node['elements'] ?? [] as $child ) {
+        $item = portable( $child, $budget, $depth + 1 );
+        if ( ! $item || $widget ) {
+            return null;
+        }
+        $children[] = $item;
+    }
+    $out = [];
+    foreach ( [ 'background_color', 'title_color', 'button_text_color', 'text_color', 'hover_color', 'button_background_hover_color', 'border_color', 'color' ] as $key ) {
+        if ( isset( $raw[ $key ] ) && is_string( $raw[ $key ] ) && preg_match( '/^#(?:[a-f0-9]{3}|[a-f0-9]{6}|[a-f0-9]{8})$/iD', $raw[ $key ] ) ) {
+            $out[ $key ] = $raw[ $key ];
+        }
+    }
+    $options = [
+        'background_background' => [ 'classic' ], 'content_width' => [ 'boxed', 'full' ],
+        'flex_direction' => [ 'row', 'column', 'row-reverse', 'column-reverse' ],
+        'flex_wrap' => [ 'wrap', 'nowrap' ], 'flex_align_items' => [ 'flex-start', 'center', 'flex-end', 'stretch' ],
+        'flex_justify_content' => [ 'flex-start', 'center', 'flex-end', 'space-between', 'space-around', 'space-evenly' ],
+        'align' => [ 'left', 'center', 'right', 'justify', 'start', 'end' ],
+        'header_size' => [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span' ],
+        'typography_typography' => [ 'custom' ], 'typography_font_weight' => [ '100','200','300','400','500','600','700','800','900','bold','normal' ],
+        'typography_text_transform' => [ 'uppercase', 'capitalize', 'lowercase', 'none' ],
+        'border_border' => [ 'solid', 'dashed', 'dotted', 'double', 'none' ],
+    ];
+    foreach ( [ '', '_mobile', '_tablet' ] as $suffix ) {
+        foreach ( $options as $key => $values ) {
+            $k = $key . $suffix;
+            if ( in_array( $raw[ $k ] ?? '', $values, true ) ) {
+                $out[ $k ] = $raw[ $k ];
+            }
+        }
+        foreach ( [ 'padding', '_padding', 'margin', '_margin', 'border_radius', 'border_width', 'text_padding', 'width', 'boxed_width', 'min_height', 'typography_font_size', 'typography_line_height', 'space', 'gap', 'flex_gap' ] as $key ) {
+            $k = $key . $suffix;
+            $v = $raw[ $k ] ?? null;
+            if ( ! is_array( $v ) || ! in_array( $v['unit'] ?? '', [ 'px', '%', 'em', 'rem', 'vh', 'vw' ], true ) ) {
+                continue;
+            }
+            $value = [ 'unit' => $v['unit'] ];
+            foreach ( [ 'size', 'top', 'right', 'bottom', 'left', 'row', 'column' ] as $field ) {
+                if ( isset( $v[ $field ] ) && is_numeric( $v[ $field ] ) && abs( (float) $v[ $field ] ) <= 4000 ) {
+                    $value[ $field ] = (float) $v[ $field ];
+                }
+            }
+            if ( count( $value ) > 1 ) {
+                $value['isLinked'] = ! empty( $v['isLinked'] );
+                $out[ $k ] = $value;
+            }
+        }
+    }
+    $field = [ 'heading' => 'title', 'button' => 'text', 'text-editor' => 'editor' ][ $widget ] ?? '';
+    if ( $field ) {
+        $text = $raw[ $field ] ?? '';
+        if ( ! is_string( $text ) || strlen( $text ) > 12000 || false !== strpos( html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ), '[' ) ) {
+            return null;
+        }
+        $text = esc_html( plain( html_entity_decode( wp_strip_all_tags( str_replace( '</p>', ' ', $text ) ), ENT_QUOTES, 'UTF-8' ) ) );
+        $out[ $field ] = 'editor' === $field ? '<p>' . $text . '</p>' : $text;
+    }
+    if ( in_array( $widget, [ 'button', 'heading' ], true ) && ! empty( $raw['link']['url'] ) ) {
+        $url = plain( $raw['link']['url'] );
+        if ( ! preg_match( '~^(?:https://|/(?!/)|#)~i', $url ) || false !== strpos( $url, '\\' ) ) {
+            return null;
+        }
+        $out['link'] = [ 'url' => esc_url_raw( $url, [ 'https' ] ) ];
+    }
+    return element( $out, $children, $widget );
+}
+
+
 function model( $page, $group ) {
+    if ( isset( $page['visual'] ) ) {
+        $budget = 160;
+        return portable( $page['visual'], $budget );
+    }
     if ( ! is_array( $page ) || empty( $page['sections'] ) || ! is_array( $page['sections'] ) || count( $page['sections'] ) > 24 ) {
         return null;
     }

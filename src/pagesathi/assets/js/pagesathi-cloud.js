@@ -87,7 +87,13 @@
         if (!c) return image;
         c.scale(2,2);
         c.direction='ltr';
-        const [paper,ink,accent]=Object.hasOwn(cfg.palette,d.theme)?cfg.palette[d.theme]:cfg.palette.Paper;
+        let [paper,ink,accent]=Object.hasOwn(cfg.palette,d.theme)?cfg.palette[d.theme]:cfg.palette.Paper;
+        const bg=d.preview?.background;
+        if (typeof bg==='string' && /^#[a-f0-9]{6}$/i.test(bg)) {
+            paper=bg;
+            const rgb=bg.slice(1).match(/../g).map(v=>parseInt(v,16));
+            ink=accent=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>145?'#172238':'#ffffff';
+        }
         const {label,summary,button}=d.preview || {};
         const compact=['Header','Footer'].includes(d.group);
         const text=(value,x,y,size,color,weight,width)=>{
