@@ -4,7 +4,7 @@ Tags: page builder, local business, hindi, whatsapp, visual editor
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.5.37
+Stable tag: 4.5.38
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -127,6 +127,9 @@ Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled 
 Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
 
 == Changelog ==
+
+= 4.5.38 =
+* Add editable dropdown links to headings, with keyboard navigation and responsive submenus.
 
 = 4.5.37 =
 * Responsive cloud headers with compact navigation, keyboard controls and touch-friendly actions. Reinsert your selected header to apply the new layout.

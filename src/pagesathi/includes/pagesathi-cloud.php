@@ -115,6 +115,9 @@ function portable( $node, &$budget, $depth = 0 ) {
         $children[] = $item;
     }
     $out = [];
+    if ( 'heading' === $widget && ! empty( $raw['psh_items'] ) ) {
+        $out['psh_items'] = dropdown_links( $raw['psh_items'] );
+    }
     $class_key = $widget ? '_css_classes' : 'css_classes';
     $classes = $raw[ $class_key ] ?? '';
     if ( is_string( $classes ) && preg_match( '/^psh-(?:root|summit|olive|phase|terrace|pine|bar|extra|brand|action|link|aux|nav)(?: psh-(?:summit|olive|phase|terrace|pine|bar|aux)){0,2}$/D', $classes ) ) {
@@ -318,6 +321,61 @@ add_action( 'wp_ajax_pagesathi_cloud', static function () {
     wp_send_json_success( [ 'links' => $result ] );
 } );
 
+function dropdown_controls( $widget ) {
+    $fields = new \PageSathi\Repeater();
+    $fields->add_control( 'label', [
+        'type' => 'text', 'label' => esc_html__( 'Link name', 'pagesathi' ), 'label_block' => true,
+    ] );
+    $fields->add_control( 'path', [
+        'type' => 'text', 'label' => esc_html__( 'Destination', 'pagesathi' ),
+        'placeholder' => '/events/', 'label_block' => true,
+        'description' => esc_html__( 'Use a site path, #anchor or HTTPS URL.', 'pagesathi' ),
+    ] );
+    $widget->start_controls_section( 'psh_dropdown', [ 'label' => esc_html__( 'Dropdown', 'pagesathi' ) ] );
+    $widget->add_control( 'psh_items', [
+        'type' => 'repeater', 'fields' => $fields->get_controls(), 'default' => [],
+        'label' => esc_html__( 'Menu links', 'pagesathi' ), 'prevent_empty' => false,
+        'title_field' => '{{ label }}',
+        'description' => esc_html__( 'Add a link to turn this heading into a menu. Include the original link here if needed. Remove all items to restore normal behavior.', 'pagesathi' ),
+    ] );
+    $widget->end_controls_section();
+}
+add_action( 'pagesathi/element/heading/section_title/after_section_end', __NAMESPACE__ . '\\dropdown_controls' );
+
+function dropdown_links( $items ) {
+    $links = [];
+    foreach ( is_array( $items ) ? $items : [] as $item ) {
+        if ( ! is_string( $item['label'] ?? null ) || ! is_string( $item['path'] ?? null ) ) {
+            continue;
+        }
+        $label = sanitize_text_field( $item['label'] );
+        $path = trim( $item['path'] );
+        if ( '' === $label || ! preg_match( '~^(?:/(?!/)|#[\w-]+|https://[^/])~i', $path ) || preg_match( '~[\s\\\\]~', $path ) ) {
+            continue;
+        }
+        $id = $item['_id'] ?? '';
+        $links[] = [
+            '_id' => is_string( $id ) && preg_match( '/^[a-z0-9]{1,16}$/iD', $id ) ? $id : substr( wp_generate_uuid4(), 0, 7 ),
+            'label' => $label, 'path' => esc_url_raw( $path, [ 'https' ] ),
+        ];
+    }
+    return $links;
+}
+function dropdown_marker( $settings ) {
+    $links = dropdown_links( $settings['psh_items'] ?? [] );
+    return $links ? '<span hidden class="psh-data" data-links="' . esc_attr( wp_json_encode( $links ) ) . '"></span>' : '';
+}
+add_filter( 'pagesathi/widget/render_content', static function ( $html, $widget ) {
+    return 'heading' === $widget->get_name() ? $html . dropdown_marker( $widget->get_settings_for_display() ) : $html;
+}, 10, 2 );
+add_filter( 'pagesathi/widget/print_template', static function ( $html, $widget ) {
+    if ( 'heading' === $widget->get_name() && $html ) {
+        $html .= '<# if ( settings.psh_items && settings.psh_items.length ) { #><span hidden class="psh-data" data-links="{{ JSON.stringify(settings.psh_items) }}"></span><# } #>';
+    }
+    return $html;
+}, 10, 2 );
+
+
 function header_css() {
     return <<<'CSS'
 .psh-root{--psh-ink:#101d35;--psh-accent:#2546c6;--psh-line:#18243b22;--psh-hover:#2546c60c;--psh-pad:clamp(18px,4vw,74px);position:relative;isolation:isolate;box-shadow:0 1px 0 var(--psh-line);font-family:system-ui,sans-serif;box-sizing:border-box}
@@ -377,6 +435,23 @@ function header_css() {
 .psh-root.psh-small.psh-terrace .psh-nav .psh-aux{display:flex!important;color:#fcf5eb!important}
 .psh-root.psh-small.psh-terrace .psh-nav .psh-aux .pagesathi-heading-title{color:#fcf5eb!important}
 
+.psh-holder:has(.psh-edit-toggle){display:flex;align-items:center;flex-wrap:wrap}
+.psh-holder button.psh-edit-toggle{position:relative;z-index:3;margin:0 22px 0 4px;padding:0;width:36px;min-width:36px;height:36px;display:grid;place-items:center;border:1px solid #cbd5e1;border-radius:9px;color:#152940;background:white}
+.psh-holder button.psh-edit-toggle::after{margin:0}
+.psh-small .psh-nav .psh-holder:has(.psh-edit-toggle){flex-direction:row;flex-wrap:wrap}
+.psh-small .psh-nav .psh-holder:has(.psh-edit-toggle) .pagesathi-heading-title{width:auto!important}
+.psh-holder{position:relative;overflow:visible!important}
+.psh-holder:has(.psh-sub:not([hidden])),.psh-root:has(.psh-sub:not([hidden])){z-index:100}
+.psh-trigger{cursor:pointer}
+.psh-trigger::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;margin-inline-start:10px;transform:translateY(-2px) rotate(45deg)}
+.psh-trigger[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.psh-sub[hidden]{display:none!important}
+.psh-sub{box-sizing:border-box;position:absolute;top:calc(100% + 4px);left:0;width:min(248px,calc(100vw - 24px));max-height:55vh;overflow:auto;background:#fff;color:#182338;padding:6px;border:1px solid #18233822;border-radius:14px;box-shadow:0 14px 32px #11182725;z-index:101;text-align:start}
+.psh-holder .psh-sub a,.psh-root .psh-link .psh-sub a{display:flex;align-items:center;justify-content:flex-start;min-height:44px;box-sizing:border-box;padding:9px 14px;font:600 15px/1.4 system-ui;color:#182338;border-radius:9px;overflow-wrap:anywhere;text-decoration:none}
+.psh-holder .psh-sub a:is(:hover,:focus-visible){background:#ecf1f7;text-decoration:underline}
+.psh-small .psh-nav .psh-holder{flex-direction:column}
+.psh-small .psh-nav .psh-sub{position:static;width:100%;margin:4px 0 10px;box-shadow:none}
+
 CSS;
 }
 
@@ -402,6 +477,7 @@ function header_js() {
         menu.setAttribute('aria-label','Main navigation');
         const edit=document.body.classList.contains('pagesathi-editor-active')||document.body.classList.contains('pagesathi-editor-preview');
         const set=open=>{
+            if(!open&&active&&root.contains(active.host))closeSub();
             root.classList.toggle('psh-expanded',open);
             toggle.setAttribute('aria-expanded',String(open));
             toggle.setAttribute('aria-label',open?'Close menu':'Open menu');
@@ -427,7 +503,7 @@ function header_js() {
                     bar.append(cta,toggle);
                 }
             }else if(!toggle.isConnected)bar.append(toggle);
-            set(edit&&small);
+            set(false);
         };
         toggle.addEventListener('click',()=>set(!root.classList.contains('psh-expanded')));
         root.addEventListener('keydown',e=>{
@@ -438,13 +514,95 @@ function header_js() {
         });
         if(!edit){
             root.addEventListener('focusout',e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))set(false);});
-            root.addEventListener('click',e=>{if(e.target.closest('a'))set(false);});
+            root.addEventListener('click',e=>{if(e.target.closest('a')&&!e.target.closest('.psh-trigger'))set(false);});
         }
         sync();
         if(window.ResizeObserver)new ResizeObserver(sync).observe(root);
         else window.addEventListener('resize',sync);
     }
-    const start=()=>document.querySelectorAll('.psh-root').forEach(setup);
+    let active=null;
+    function closeSub(){
+        if(!active)return;
+        active.panel.hidden=true;
+        active.trigger.setAttribute('aria-expanded','false');
+        active=null;
+    }
+    function dropdown(data){
+        const host=data.parentElement;
+        const trigger=host.querySelector('.pagesathi-heading-title a,.pagesathi-heading-title,a');
+        if(!trigger||data.dataset.bound)return;
+        const editing=!!data.closest('.pagesathi-element-edit-mode');
+        const target=editing?document.createElement('button'):(trigger.querySelector('a')||trigger);
+        let items;
+        try{items=JSON.parse(data.dataset.links);}catch{return;}
+        if(!Array.isArray(items))return;
+        const panel=document.createElement('div');
+        panel.className='psh-sub';
+        panel.id='psh-sub-'+(++serial);
+        panel.hidden=true;
+        for(const item of items){
+            const path=item?.path?.trim?.();
+            if(!path||!item.label?.trim?.()||!/^(?:\/(?!\/)|#[\w-]+|https:\/\/[^/])/i.test(path)||/[\s\\]/.test(path))continue;
+            const link=document.createElement('a');
+            link.textContent=item.label;
+            link.href=path;
+            if(host.closest('.as-widget')||document.body.matches('.pagesathi-editor-active,.pagesathi-editor-preview'))link.addEventListener('click',e=>e.preventDefault());
+            panel.append(link);
+        }
+        if(!panel.childElementCount)return;
+        if(editing){
+            target.type='button';
+            target.setAttribute('aria-label','Toggle dropdown');
+            target.className='psh-edit-toggle';
+            target.addEventListener('mousedown',e=>e.stopPropagation());
+            trigger.closest('.pagesathi-heading-title').after(target);
+        }
+        data.dataset.bound='1';
+        host.classList.add('psh-holder');
+        target.classList.add('psh-trigger');
+        target.tabIndex=0;
+        target.removeAttribute('aria-disabled');
+        target.setAttribute('role','button');
+        target.setAttribute('aria-expanded','false');
+        target.setAttribute('aria-controls',panel.id);
+        host.append(panel);
+        const open=()=>{
+            closeSub();
+            active={panel,trigger:target,host};
+            target.setAttribute('aria-expanded','true');
+            panel.hidden=false;
+            panel.style.transform='';
+            if(getComputedStyle(panel).position==='absolute'){
+                const rect=panel.getBoundingClientRect();
+                panel.style.transform='translateX('+Math.max(8-rect.left,Math.min(0,document.documentElement.clientWidth-8-rect.right))+'px)';
+            }
+        };
+        target.addEventListener('click',e=>{
+            e.preventDefault();
+            if(editing)e.stopPropagation();
+            if(active?.trigger===target)closeSub();else open();
+        });
+        host.addEventListener('keydown',e=>{
+            if(e.key==='Escape'&&active?.trigger===target){
+                e.stopPropagation();closeSub();target.focus();
+            }else if(e.target===target&&[' ','Enter','ArrowDown'].includes(e.key)){
+                e.preventDefault();
+                if(e.key==='ArrowDown'){open();panel.firstElementChild.focus();}
+                else target.click();
+            }
+        });
+        host.addEventListener('focusout',e=>{if(active?.host===host&&e.relatedTarget&&!host.contains(e.relatedTarget))closeSub();});
+    }
+    document.addEventListener('click',e=>{if(active&&!active.trigger.contains(e.target))closeSub();},true);
+    window.addEventListener('resize',closeSub);
+    function start(){
+        document.querySelectorAll('.psh-root').forEach(setup);
+        document.querySelectorAll('.psh-data:not([data-bound])').forEach(dropdown);
+    }
+    if(window.MutationObserver)new MutationObserver(records=>{
+        if(records.some(row=>Array.from(row.addedNodes).some(el=>el.nodeType===1&&(el.matches('.psh-data,.psh-root')||el.querySelector('.psh-data,.psh-root')))))start();
+    }).observe(document.documentElement,{childList:true,subtree:true});
+
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
     document.addEventListener('click',e=>document.querySelectorAll('.psh-root.psh-expanded').forEach(root=>{
         if(!root.contains(e.target)&&!document.body.classList.contains('pagesathi-editor-active'))root.querySelector('.psh-toggle')?.click();
