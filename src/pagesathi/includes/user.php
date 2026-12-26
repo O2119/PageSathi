@@ -110,6 +110,13 @@ class User {
 			return false;
 		}
 
+		if ( 'pagesathi_library' === $post->post_type && (
+			\PageSathi\Cloud\requires_builder( get_post_meta( $post->ID, '_pagesathi_document_type', true ) )
+			|| \PageSathi\Cloud\requires_builder( get_post_meta( $post->ID, '_pagesathi_template_type', true ) )
+		) && ! \PageSathi\Cloud\pro_active() ) {
+			return false;
+		}
+
 		if ( 'trash' === get_post_status( $post->ID ) ) {
 			return false;
 		}

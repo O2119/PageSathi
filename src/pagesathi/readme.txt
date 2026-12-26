@@ -4,7 +4,7 @@ Tags: page builder, local business, hindi, whatsapp, visual editor
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.5.35
+Stable tag: 4.5.36
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -127,6 +127,9 @@ Editor icons are adapted from [Lucide](https://lucide.dev/) 1.94.0. The bundled 
 Derived from the open-source Elementor project by Elementor and contributors. Original code and bundled libraries retain their respective copyright and licensing notices. AppSathi maintains the modifications, including the Local Card. See license.txt and third-party-notices.txt.
 
 == Changelog ==
+
+= 4.5.36 =
+* Preview cloud headers and footers for free. Use PageSathi Pro to import and edit Theme Builder headers and footers. Other free layouts remain available.
 
 = 4.5.35 =
 * Import visual cloud templates with nested containers, editable headings, text, buttons, dividers and spacers. Validate portable controls and rebuild widget IDs on import.

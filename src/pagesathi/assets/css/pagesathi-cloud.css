@@ -56,3 +56,5 @@
 .psc-dialog .psc-filters .psc-search{flex-basis:100%}
 .psc-dialog .psc-filters select{flex:auto}
 }
+.psc-dialog .psc-actions a.psc-upgrade{background:#b43708;color:#fff;border-radius:9px;padding:10px 13px;font-size:13px;text-decoration:none;margin:0}
+.psc-dialog .psc-actions a.psc-upgrade:hover{background:#912c06;text-decoration:underline}

@@ -38,7 +38,8 @@
         try {
             const data = await request({});
             if (!Array.isArray(data)) throw Error('Invalid catalog.');
-            entries = data.filter(d => d && Number.isInteger(d.id) && d.id>0 && typeof d.title==='string');
+            entries = data.filter(d => d && Number.isInteger(d.id) && d.id>0 && typeof d.title==='string')
+                .map(d=>['Header','Footer'].includes(d.group)?{...d,tier:'Pro'}:d);
             get('intro').hidden = true;
             get('filters').hidden = false;
             status('');
@@ -163,9 +164,18 @@
             const preview=node('a','Live preview ↗');
             preview.href='https://appsathi.com/?as_design_preview='+d.id;
             preview.target='_blank';preview.rel='noopener noreferrer';
-            const label=d.tier==='Pro'&&!cfg.hasPro?'Pro required':d.group==='Website Kit'?'Import '+d.count+' pages':'Insert design';
+            const label=d.group==='Website Kit'?'Import '+d.count+' pages':'Insert design';
             art.setAttribute('aria-hidden','true');
-            actions.append(preview,button(label,()=>insert(d),'psc-primary'));
+            actions.append(preview);
+            if (d.tier==='Pro' && !cfg.hasPro) {
+                const upgrade=node('a','Upgrade to Pro','psc-upgrade');
+                upgrade.href=cfg.plans;
+                upgrade.target='_blank';
+                upgrade.rel='noopener noreferrer';
+                actions.append(upgrade);
+            } else {
+                actions.append(button(label,()=>insert(d),'psc-primary'));
+            }
             card.append(art,star,caption,actions);grid.append(card);
         }
         if (!grid.children.length) grid.append(node('p',view==='Favorites' && !favorites.size?'Select the star on a cloud template or kit to save it here.':'No matching designs. Try another category or search.'));

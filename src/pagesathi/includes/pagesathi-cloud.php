@@ -11,6 +11,17 @@ const PALETTES = [
     'Paper' => [ '#f5f6fb', '#172238', '#3547ac' ],
 ];
 
+function pro_active() {
+    return defined( 'PAGESATHI_PRO_VERSION' )
+        && is_callable( [ 'AppSathi_PageSathi_Activation', 'current_status' ] )
+        && 'active' === \AppSathi_PageSathi_Activation::current_status()
+        && ! empty( get_option( 'appsathi_ps_activation', [] )['key'] );
+}
+
+function requires_builder( $type ) {
+    return is_string( $type ) && in_array( strtolower( $type ), [ 'header', 'footer' ], true );
+}
+
 add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
     wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], PAGESATHI_VERSION, true );
     wp_enqueue_style( 'pagesathi-cloud', plugins_url( 'assets/css/pagesathi-cloud.css', PAGESATHI__FILE__ ), [], PAGESATHI_VERSION );
@@ -20,7 +31,8 @@ add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
         'canKit' => current_user_can( 'manage_options' ) && current_user_can( 'edit_pages' ),
         'favorites' => favorites(),
         'palette' => PALETTES,
-        'hasPro' => class_exists( 'AppSathi_PageSathi_Activation' ) && ! empty( get_option( 'appsathi_ps_activation', [] )['key'] ),
+        'hasPro' => pro_active(),
+        'plans' => esc_url_raw( PAGESATHI_PLANS_URL ),
     ] );
 } );
 
@@ -31,7 +43,10 @@ function favorites() {
 
 function fetch_design( $id, $pro ) {
     $params = [];
-    if ( $id && $pro && class_exists( 'AppSathi_PageSathi_Activation' ) ) {
+    if ( $id && $pro && ! pro_active() ) {
+        return new \WP_Error( 'license', 'Connect an active PageSathi Pro license on this site.' );
+    }
+    if ( $id && $pro ) {
         $receipt = get_option( 'appsathi_ps_activation', [] );
         $params = [ 'key' => $receipt['key'] ?? '', 'site_id' => get_option( 'appsathi_ps_installation' ), 'site_url' => home_url( '/' ) ];
     }
@@ -58,6 +73,9 @@ function fetch_design( $id, $pro ) {
     }
     if ( 200 !== $status || ! is_array( $data ) || ( $id && (int) ( $data['id'] ?? 0 ) !== $id ) ) {
         return new \WP_Error( 'offline', 'Cloud Library is unavailable. Try refreshing or use My Templates.' );
+    }
+    if ( $id && ( requires_builder( $data['group'] ?? '' ) || 'Pro' === ( $data['tier'] ?? '' ) ) && ( ! $pro || ! pro_active() ) ) {
+        return new \WP_Error( 'license', 'This design requires PageSathi Pro.' );
     }
     return $data;
 }

@@ -436,6 +436,10 @@ class Documents_Manager {
 		}
 
 		$type = $this->type_aliases[ $type ] ?? $type;
+		if ( \PageSathi\Cloud\requires_builder( $type ) && ! \PageSathi\Cloud\pro_active() ) {
+			return new \WP_Error( 'pagesathi_pro_required', esc_html__( 'Headers and footers require PageSathi Pro.', 'pagesathi' ) );
+		}
+
 		if ( isset( $post_data['post_type'], $this->type_aliases[ $post_data['post_type'] ] ) && $this->type_aliases[ $post_data['post_type'] ] === $type ) {
 			$post_data['post_type'] = $type;
 		}
