@@ -41,7 +41,7 @@
         return tab === 'style' ? 'style' : 'advanced';
     }
     function rememberTab(id, tab) { write(`tab:${id}`, mainTab(tab)); write('last-tab', mainTab(tab)); }
-    function initialTab(id, fallback = 'content') { return read(`tab:${id}`, read('last-tab', mainTab(fallback))); }
+    function initialTab(id, fallback = 'content') { return read(`tab:${id}`, 'content'); }
     const icons = {
         content: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
         style: 'M14 3l7 7-10 10H4v-7zM12 5l7 7M4 20h7',
@@ -313,7 +313,13 @@
         }
         const requested = supportedClassicTab(view.model, mainTab(options.tab || view.activeTab || 'content'));
         view.activeTab = requested;
-        view.activeSection = read(`section:${view.model.id}:${requested}`, null);
+        // Start Content at the first usable group. Do not reopen it during field edits.
+        const visible = model => model.get('type') === 'section' && !model.get('ps_inspector_empty') &&
+            !model.get('ps_inspector_unavailable') && view.isVisibleSectionControl(model);
+        const saved = requested === 'content' ? null : read(`section:${view.model.id}:${requested}`, null);
+        const section = (saved && view.collection.find(model => model.get('name') === saved && visible(model))) ||
+            view.collection.find(visible);
+        view.activeSection = section?.get('name') ?? null;
         rememberTab(view.model.id, requested);
         view.listenTo(view.model.get('settings'), 'change', () => scheduleClassic(view));
         view.listenTo(window.pagesathi.selection, 'add remove reset', () => scheduleClassic(view));

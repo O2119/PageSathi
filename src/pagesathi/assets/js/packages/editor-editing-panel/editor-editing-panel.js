@@ -2180,10 +2180,10 @@ react = __toESM(react);
 
 //#endregion
 //#region packages/packages/core/editor-editing-panel/src/components/section.tsx
-	function Section({ title, children, defaultExpanded = false, titleEnd, unmountOnExit = true, action }) {
+	function Section({ title, children, firstContent = false, defaultExpanded = false, titleEnd, unmountOnExit = true, action }) {
 		const { element } = useElement();
 		const sharedInspector = window.PageSathiInspector.enabled(element.type);
-		const [isOpen, setIsOpen] = useStateByElement(title, sharedInspector ? false : !!defaultExpanded);
+		const [isOpen, setIsOpen] = useStateByElement(title, sharedInspector ? firstContent : !!defaultExpanded);
 		const ref = (0, react.useRef)(null);
 		const isDisabled = !!action;
 		const handleClick = () => {
@@ -2649,6 +2649,7 @@ react = __toESM(react);
 		const currentSettings = settings;
 		const contentOnlyAccess = (0, _pagesathi_editor_current_user.useHasContentOnlyAccess)();
 		const canMoveAdvanced = !contentOnlyAccess && !(0, _pagesathi_editor_elements.getWidgetsCache)()?.[element.type]?.meta?.hide_design_tabs;
+		let hasContentSection = false;
 		const isDefaultExpanded = (sectionId) => !!sectionId && settingsDefault.defaultSectionsExpanded.settings?.includes(sectionId);
 		return /* @__PURE__ */ react.createElement(_pagesathi_session.SessionStorageProvider, { prefix: element.id }, /* @__PURE__ */ react.createElement(SectionsList, null, (window.PageSathiInspector.enabled(element.type) ? window.PageSathiInspector.atomicControls(elementType.controls, category, canMoveAdvanced) : elementType.controls).map((control, index) => {
 			if (isControl(control)) return /* @__PURE__ */ react.createElement(SettingsControl, {
@@ -2664,9 +2665,12 @@ react = __toESM(react);
 					settings: currentSettings
 				});
 				if (!sectionItems.length) return null;
+				const firstContent = category === "content" && !hasContentSection;
+				hasContentSection = true;
 				return /* @__PURE__ */ react.createElement(Section, {
 					title: value.label,
 					key: type + "." + index,
+					firstContent,
 					defaultExpanded: isDefaultExpanded(value.id)
 				}, sectionItems);
 			}
