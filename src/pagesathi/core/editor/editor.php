@@ -676,7 +676,7 @@ class Editor {
 	 * @return bool
 	 */
 	public function filter_replace_editor( $replace, $post ) {
-		if ( isset( $_REQUEST['action'] ) && 'pagesathi' === $_REQUEST['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'pagesathi' === \PageSathi_View_Query::request_choice( 'action', [ 'pagesathi' ] ) ) {
 			return true;
 		}
 

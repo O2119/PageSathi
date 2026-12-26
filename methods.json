@@ -2549,7 +2549,7 @@
   "pagesathi/modules/usage/element-usage-calculator-registry.php": "upstream",
   "pagesathi/modules/usage/module.php": "local",
   "pagesathi/modules/usage/settings-reporter.php": "upstream",
-  "pagesathi/modules/usage/usage-reporter.php": "upstream",
+  "pagesathi/modules/usage/usage-reporter.php": "local",
   "pagesathi/modules/variables/adapters/prop-type-adapter.php": "upstream",
   "pagesathi/modules/variables/classes/css-renderer.php": "upstream",
   "pagesathi/modules/variables/classes/fonts.php": "upstream",

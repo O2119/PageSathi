@@ -1069,10 +1069,8 @@ final class PageSathi_Migration {
 		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'unfiltered_html' ) ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only selection.
-		$id = absint( $_GET['source'] ?? 0 );
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview.
-		$draft = absint( $_GET['draft'] ?? 0 );
+		$id = \PageSathi_View_Query::id( 'source' );
+		$draft = \PageSathi_View_Query::id( 'draft' );
 		$pages = get_posts( [
 			'post_type' => 'page',
 			'post_status' => 'publish',

@@ -39,11 +39,6 @@ class WP_Exporter {
 	 */
 	private $args;
 
-	/**
-	 * @var \wpdb
-	 */
-	private $wpdb;
-
 	private $terms;
 
 	private $exported_posts = [];
@@ -55,46 +50,45 @@ class WP_Exporter {
 	 * @return array
 	 */
 	public function run() {
+		global $wpdb;
 		if ( 'all' !== $this->args['content'] && post_type_exists( $this->args['content'] ) ) {
 			$ptype = get_post_type_object( $this->args['content'] );
 			if ( ! $ptype->can_export ) {
 				$this->args['content'] = 'post';
 			}
 
-			$where = $this->wpdb->prepare( "{$this->wpdb->posts}.post_type = %s", $this->args['content'] );// phpcs:ignore
+			$where = $wpdb->prepare( "{$wpdb->posts}.post_type = %s", $this->args['content'] );
 		} else {
 			$post_types = get_post_types( [ 'can_export' => true ] );
-			$esses = array_fill( 0, count( $post_types ), '%s' );
-
-			$where = $this->wpdb->prepare( "{$this->wpdb->posts}.post_type IN (" . implode( ',', $esses ) . ')', $post_types );// phpcs:ignore
+			$where = $wpdb->prepare( "{$wpdb->posts}.post_type IN (" . implode( ',', array_fill( 0, count( $post_types ), '%s' ) ) . ')', $post_types );
 		}
 
 		if ( $this->args['status'] && ( 'post' === $this->args['content'] || 'page' === $this->args['content'] || 'nav_menu_item' === $this->args['content'] ) ) {
-			$where .= $this->wpdb->prepare( " AND {$this->wpdb->posts}.post_status = %s", $this->args['status'] );// phpcs:ignore
+			$where .= $wpdb->prepare( " AND {$wpdb->posts}.post_status = %s", $this->args['status'] );
 		} else {
-			$where .= " AND {$this->wpdb->posts}.post_status != 'auto-draft'";
+			$where .= " AND {$wpdb->posts}.post_status != 'auto-draft'";
 		}
 
 		$join = '';
 		if ( $this->args['category'] && 'post' === $this->args['content'] ) {
 			$term = term_exists( $this->args['category'], 'category' );
 			if ( $term ) {
-				$join = "INNER JOIN {$this->wpdb->term_relationships} ON ({$this->wpdb->posts}.ID = {$this->wpdb->term_relationships}.object_id)";
-				$where .= $this->wpdb->prepare( " AND {$this->wpdb->term_relationships}.term_taxonomy_id = %d", $term['term_taxonomy_id'] );// phpcs:ignore
+				$join = "INNER JOIN {$wpdb->term_relationships} ON ({$wpdb->posts}.ID = {$wpdb->term_relationships}.object_id)";
+				$where .= $wpdb->prepare( " AND {$wpdb->term_relationships}.term_taxonomy_id = %d", $term['term_taxonomy_id'] );
 			}
 		}
 
 		if ( in_array( $this->args['content'], [ 'post', 'page', 'attachment' ], true ) ) {
 			if ( $this->args['author'] ) {
-				$where .= $this->wpdb->prepare( " AND {$this->wpdb->posts}.post_author = %d", $this->args['author'] );// phpcs:ignore
+				$where .= $wpdb->prepare( " AND {$wpdb->posts}.post_author = %d", $this->args['author'] );
 			}
 
 			if ( $this->args['start_date'] ) {
-				$where .= $this->wpdb->prepare( " AND {$this->wpdb->posts}.post_date >= %s", gmdate( 'Y-m-d', strtotime( $this->args['start_date'] ) ) );// phpcs:ignore
+				$where .= $wpdb->prepare( " AND {$wpdb->posts}.post_date >= %s", gmdate( 'Y-m-d', strtotime( $this->args['start_date'] ) ) );
 			}
 
 			if ( $this->args['end_date'] ) {
-				$where .= $this->wpdb->prepare( " AND {$this->wpdb->posts}.post_date < %s", gmdate( 'Y-m-d', strtotime( '+1 month', strtotime( $this->args['end_date'] ) ) ) );// phpcs:ignore
+				$where .= $wpdb->prepare( " AND {$wpdb->posts}.post_date < %s", gmdate( 'Y-m-d', strtotime( '+1 month', strtotime( $this->args['end_date'] ) ) ) );
 			}
 		}
 
@@ -104,9 +98,20 @@ class WP_Exporter {
 		}
 
 		if ( ! empty( $this->args['include'] ) ) {
-			$include_ids = array_map( 'absint', $this->args['include'] );
-			$include_placeholders = implode( ',', array_fill( 0, count( $include_ids ), '%d' ) );
-			$where .= $this->wpdb->prepare( " AND {$this->wpdb->posts}.ID IN ($include_placeholders)", $include_ids ); // phpcs:ignore
+			$include_ids = [];
+			foreach ( (array) $this->args['include'] as $value ) {
+				if ( is_string( $value ) || is_int( $value ) ) {
+					$id = filter_var( $value, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
+					if ( $id ) {
+						$include_ids[] = $id;
+					}
+				}
+			}
+			// Do not turn an invalid selection into an unrestricted export.
+			if ( ! $include_ids ) {
+				$include_ids = [ 0 ];
+			}
+			$where .= $wpdb->prepare( " AND {$wpdb->posts}.ID IN (" . implode( ',', array_fill( 0, count( $include_ids ), '%d' ) ) . ')', $include_ids );
 		}
 
 		if ( ! empty( $this->args['meta_query'] ) ) {
@@ -120,8 +125,6 @@ class WP_Exporter {
 
 			$meta_query = new \WP_Meta_Query( $this->args['meta_query'] );
 
-			global $wpdb;
-
 			$query_clauses = $meta_query->get_sql( 'post', $wpdb->posts, 'ID' );
 
 			$join .= $query_clauses['join'];
@@ -129,15 +132,22 @@ class WP_Exporter {
 		}
 
 		// Grab a snapshot of post IDs, just in case it changes during the export.
-		$post_ids = $this->wpdb->get_col( "SELECT ID FROM {$this->wpdb->posts} $join WHERE $where $limit" );// phpcs:ignore
+		$this->exported_posts = [];
+		$post_ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} $join WHERE $where $limit" );// phpcs:ignore
 		$thumbnail_ids = [];
 
 		if ( ! empty( $this->args['include_post_featured_image_as_attachment'] ) ) {
+			$selected_ids = array_fill_keys( $post_ids, true );
 			foreach ( $post_ids as $post_id ) {
-				$thumbnail_id = get_post_meta( $post_id, '_thumbnail_id', true );
+				$raw_id = get_post_meta( $post_id, '_thumbnail_id', true );
+				if ( ! is_int( $raw_id ) && ! is_string( $raw_id ) ) {
+					continue;
+				}
+				$thumbnail_id = filter_var( $raw_id, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
 
-				if ( $thumbnail_id && ! in_array( $thumbnail_id, $post_ids, true ) ) {
-					$thumbnail_ids [] = $thumbnail_id;
+				if ( $thumbnail_id && ! isset( $selected_ids[ $thumbnail_id ] ) && 'attachment' === get_post_type( $thumbnail_id ) ) {
+					$selected_ids[ $thumbnail_id ] = true;
+					$thumbnail_ids[] = $thumbnail_id;
 				}
 			}
 		}
@@ -299,8 +309,9 @@ class WP_Exporter {
 	 * @return string
 	 */
 	private function wxr_term_meta( $term ) {
+		global $wpdb;
 		$result = '';
-		$termmeta = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->termmeta} WHERE term_id = %d", $term->term_id ) );// phpcs:ignore
+		$termmeta = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE term_id = %d", $wpdb->termmeta, $term->term_id ) );// phpcs:ignore
 
 		foreach ( $termmeta as $meta ) {
 			/**
@@ -331,17 +342,22 @@ class WP_Exporter {
 	 * @return string
 	 */
 	private function wxr_authors_list( array $post_ids = null ) {
+		global $wpdb;
 		$result = '';
+
+		if ( [] === $post_ids ) {
+			return '';
+		}
 
 		if ( ! empty( $post_ids ) ) {
 			$post_ids = array_map( 'absint', $post_ids );
-			$and = 'AND ID IN ( ' . implode( ', ', $post_ids ) . ')';
+			$and = $wpdb->prepare( 'AND ID IN (' . implode( ',', array_fill( 0, count( $post_ids ), '%d' ) ) . ')', $post_ids );
 		} else {
 			$and = '';
 		}
 
 		$authors = [];
-		$results = $this->wpdb->get_results( "SELECT DISTINCT post_author FROM {$this->wpdb->posts} WHERE post_status != 'auto-draft' $and" );// phpcs:ignore
+		$results = $wpdb->get_results( "SELECT DISTINCT post_author FROM {$wpdb->posts} WHERE post_status != 'auto-draft' $and" );// phpcs:ignore
 		foreach ( (array) $results as $r ) {
 			$authors[] = get_userdata( $r->post_author );
 		}
@@ -450,6 +466,7 @@ class WP_Exporter {
 	 * @return string
 	 */
 	private function wxr_posts_list( array $post_ids ) {
+		global $wpdb;
 		$result = '';
 
 		if ( $post_ids ) {
@@ -460,8 +477,7 @@ class WP_Exporter {
 
 			// Fetch 20 posts at a time rather than loading the entire table into memory.
 			while ( $next_posts = array_splice( $post_ids, 0, 20 ) ) {
-				$where = 'WHERE ID IN (' . implode( ',', $next_posts ) . ')';
-				$posts = $this->wpdb->get_results( "SELECT * FROM {$this->wpdb->posts} $where" );// phpcs:ignore
+				$posts = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE ID IN (" . implode( ',', array_fill( 0, count( $next_posts ), '%d' ) ) . ')', array_merge( [ $wpdb->posts ], $next_posts ) ) );// phpcs:ignore
 
 				// Begin Loop.
 				foreach ( $posts as $post ) {
@@ -521,7 +537,7 @@ class WP_Exporter {
 
 					$result .= $this->wxr_post_taxonomy( $post );
 
-					$postmeta = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->postmeta} WHERE post_id = %d", $post->ID ) );// phpcs:ignore
+					$postmeta = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE post_id = %d", $wpdb->postmeta, $post->ID ) );// phpcs:ignore
 					foreach ( $postmeta as $meta ) {
 						/**
 						 * Filters whether to selectively skip post meta used for WXR exports.
@@ -547,7 +563,7 @@ class WP_Exporter {
 						$result .= $this->indent( 3 ) . '</wp:postmeta>' . PHP_EOL;
 					}
 
-					$_comments = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->comments} WHERE comment_post_ID = %d AND comment_approved <> 'spam'", $post->ID ) );// phpcs:ignore
+					$_comments = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE comment_post_ID = %d AND comment_approved <> 'spam'", $wpdb->comments, $post->ID ) );// phpcs:ignore
 					$comments  = array_map( 'get_comment', $_comments );
 					foreach ( $comments as $c ) {
 
@@ -566,7 +582,7 @@ class WP_Exporter {
 						$result .= $this->indent( 4 ) . '<wp:comment_parent>' . $this->wxr_cdata( $c->comment_parent ) . '</wp:comment_parent>' . PHP_EOL;
 						$result .= $this->indent( 4 ) . '<wp:comment_user_id>' . (int) $c->user_id . '</wp:comment_user_id>' . PHP_EOL;
 
-						$c_meta = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->commentmeta} WHERE comment_id = %d", $c->comment_ID ) );// phpcs:ignore
+						$c_meta = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE comment_id = %d", $wpdb->commentmeta, $c->comment_ID ) );// phpcs:ignore
 						foreach ( $c_meta as $meta ) {
 							/**
 							 * Filters whether to selectively skip comment meta used for WXR exports.
@@ -587,7 +603,7 @@ class WP_Exporter {
 							$result .= $this->indent( 4 ) . '<wp:commentmeta>' . PHP_EOL;
 
 							$result .= $this->indent( 5 ) . '<wp:meta_key>' . $this->wxr_cdata( $meta->meta_key ) . '</wp:meta_key>' . PHP_EOL;
-							$result .= $this->indent( 5 ) . '<wp:meta_value>' . $this->wxr_cdata( $meta->meta_key ) . '</wp:meta_value>' . PHP_EOL;
+							$result .= $this->indent( 5 ) . '<wp:meta_value>' . $this->wxr_cdata( $meta->meta_value ) . '</wp:meta_value>' . PHP_EOL;
 
 							$result .= $this->indent( 4 ) . '</wp:commentmeta>' . PHP_EOL;
 						}
@@ -742,10 +758,6 @@ class WP_Exporter {
 	}
 
 	public function __construct( array $args = [] ) {
-		global $wpdb;
-
 		$this->args = wp_parse_args( $args, self::$default_args );
-
-		$this->wpdb = $wpdb;
 	}
 }

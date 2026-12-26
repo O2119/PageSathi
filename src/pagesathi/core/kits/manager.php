@@ -420,6 +420,13 @@ class Manager {
 		}
 	}
 
+	private function has_kit_confirmation( $post_id, $permanent ): bool {
+		$nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		return '1' === \PageSathi_View_Query::token( 'force_delete_kit' )
+			&& current_user_can( 'delete_post', $post_id )
+			&& wp_verify_nonce( $nonce, ( $permanent ? 'delete-post_' : 'trash-post_' ) . $post_id );
+	}
+
 	/**
 	 * Send a confirm message before move a kit to trash, or if delete permanently not for trash.
 	 *
@@ -436,7 +443,7 @@ class Manager {
 		if (
 			! $document ||
 			! $this->is_kit( $post_id ) ||
-			isset( $_GET['force_delete_kit'] ) ||  // phpcs:ignore -- nonce validation is not require here.
+			$this->has_kit_confirmation( $post_id, $is_permanently_delete ) ||
 			( $is_permanently_delete && $document->is_trash() )
 		) {
 			return;

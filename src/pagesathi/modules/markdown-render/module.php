@@ -163,7 +163,7 @@ class Module extends BaseModule {
 	}
 
 	private function is_markdown_request(): bool {
-		if ( isset( $_GET['format'] ) && 'markdown' === $_GET['format'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'markdown' === \PageSathi_View_Query::token( 'format' ) ) {
 			return true;
 		}
 
