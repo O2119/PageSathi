@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/pagesathi-admin-slugs.php';
 require_once __DIR__ . '/pagesathi-canonical-markup.php';
 require_once __DIR__ . '/pagesathi-openai.php';
+require_once __DIR__ . '/pagesathi-cloud.php';
 require_once __DIR__ . '/pagesathi-code-view.php';
 require_once __DIR__ . '/pagesathi-inspector.php';
 

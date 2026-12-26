@@ -4,6 +4,10 @@ This is the development source for the independent PageSathi distribution. It us
 
 [Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
+## Cloud Library
+
+The optional editor action opens the AppSathi catalog after consent. Remote layouts are converted to native widgets using a restricted set of fields. No remote HTML or scripts are imported. Kit pages are saved as drafts. The AppSathi catalog and license service runs separately on the provider site.
+
 ## Local review 27
 
 AppSathi, 2026-12-26. Keep shared document slugs registered once with Elementor. Maintain PageSathi editor support and taxonomy associations. Omit builder documents from the user-selectable post types. Saved content and settings are not rewritten.
@@ -124,7 +128,7 @@ Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` 
 
 ## What the build does
 
-- Reads 674 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
+- Reads 677 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
 - Restores 2,027 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
 - Copies Motion's development file, production file and license from its original archive.
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.

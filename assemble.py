@@ -20,7 +20,7 @@ require(sri=='sha512-'+base64.b64encode(hashlib.sha512(motion.read_bytes()).dige
 methods=json.loads((root/'methods.json').read_bytes())
 pairs=json.loads((root/'build-inputs.json').read_bytes())
 with open('manifest.csv',encoding='utf8',newline='') as f:files={r['path']:r for r in csv.DictReader(f)}
-require(set(methods)==set(files) and len(files)==2850,'File set mismatch')
+require(set(methods)==set(files) and len(files)==2853,'File set mismatch')
 require(set(pairs)<={n for n in methods if methods[n]=='generate'},'Build list mismatch')
 inputs={p.relative_to(root/'src').as_posix() for p in (root/'src').rglob('*') if p.is_file()}
 require(inputs=={n for n,m in methods.items() if m=='local'},'Unexpected or missing source inputs')

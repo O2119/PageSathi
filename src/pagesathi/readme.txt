@@ -88,6 +88,8 @@ No. The link opens WhatsApp when a visitor chooses it. Leave the phone field bla
 
 == External services ==
 
+Optional PageSathi Cloud Library contacts appsathi.com only when you choose Browse cloud designs, refresh, preview or import. Catalog requests include the requesting IP address. Design requests include a design ID. For Pro designs the server also sends your existing PageSathi license key, installation ID and site URL to AppSathi to check access. My Templates remains local. Previews open on appsathi.com. Kit imports create unpublished pages and do not change your homepage. Review sample links and content before publishing. [AppSathi privacy](https://appsathi.com/privacy-policy/) and [terms](https://appsathi.com/terms/).
+
 The editor includes optional integrations for browser model context and the Angie SDK. The editor entry point does not start these adapters automatically. Other installed code can explicitly start them. Review that integration before enabling it.
 
 PageSathi AI is optional. Only administrators with permission to edit the document can request a preview. The plugin sends the API key to OpenAI as a bearer credential. It does not include the key in the prompt. A saved key is encrypted using a key derived from the WordPress authentication salt. Rotating that salt can require entering the API key again.

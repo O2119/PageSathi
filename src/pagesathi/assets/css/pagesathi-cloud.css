@@ -1,0 +1,30 @@
+.psc-dialog{box-sizing:border-box;width:min(1140px,94vw);max-height:88vh;overflow:auto;border:0;border-radius:20px;background:#f5f7fb;color:#172238;padding:0;font:14px/1.55 system-ui,sans-serif;box-shadow:0 25px 90px #08132e42;margin:auto}
+.psc-dialog::backdrop{background:#0d1937a8}
+.psc-dialog header,.psc-dialog .psc-actions,.psc-dialog .psc-caption,.psc-dialog .psc-filters:not([hidden]){display:flex;align-items:center;gap:10px}
+.psc-dialog header{padding:20px 26px;background:#132440;color:white}
+.psc-dialog header>div{margin-right:auto}
+.psc-dialog small{font-weight:750;letter-spacing:.16em;color:#ffab74;font-size:11px;text-transform:uppercase}
+.psc-dialog h2,.psc-dialog h3{margin:0;font-size:24px;line-height:1.35;color:inherit;font-weight:740}
+.psc-dialog button,.psc-dialog input{font:inherit;padding:9px 13px;border-radius:9px;border:1px solid #c8d2e1;background:white;color:#203351;cursor:pointer;font-weight:600}
+.psc-dialog button:hover{border-color:#2857bb}
+.psc-dialog :focus-visible{outline:3px solid #367aff;outline-offset:3px}
+.psc-dialog .psc-close{font-size:23px;padding:2px 11px}
+.psc-dialog button.psc-primary,.psc-dialog button[aria-pressed=true]{background:#1548ba;border-color:#1548ba;color:white}
+.psc-dialog button.psc-primary:hover{background:#103988}
+.psc-dialog .psc-intro{max-width:580px;text-align:center;padding:54px 24px 4px;margin:auto}
+.psc-dialog .psc-intro p{font-size:15px;color:#475a78;margin:16px 0}
+.psc-dialog .psc-filters{flex-wrap:wrap;padding:18px 22px 0;gap:7px}
+.psc-dialog .psc-filters button{padding:7px 11px}
+.psc-dialog .psc-search{flex:1;min-width:150px;cursor:text}
+.psc-dialog .psc-status:not(:empty){background:#e0eaff;color:#142e63;padding:14px 22px;margin:14px 22px 0;border-radius:10px}
+.psc-dialog .psc-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));padding:22px}
+.psc-dialog article{background:white;border:1px solid #dbe2ed;border-radius:15px;padding:10px;min-width:0}
+.psc-dialog .psc-art{border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;height:185px;padding:20px;box-sizing:border-box}
+.psc-dialog .psc-art strong{font-size:24px;font-weight:730;line-height:1.1;letter-spacing:-.035em;max-width:320px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.psc-dialog .psc-art i{display:block;width:42px;height:5px;background:currentColor;border-radius:10px}
+.psc-dialog .psc-caption,.psc-dialog .psc-actions{justify-content:space-between;padding:10px 5px 4px}
+.psc-dialog .psc-caption b{font-size:16px;overflow-wrap:anywhere}
+.psc-dialog .psc-caption span{background:#daf5ea;color:#09563f;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:bold}
+.psc-dialog .psc-caption .psc-pro{background:#ffead4;color:#874003}
+.psc-dialog a{color:#1747ae;text-decoration:underline;font-weight:600;margin-right:8px}
+@media(max-width:560px){.psc-dialog header{padding:14px}.psc-dialog h2{font-size:18px}.psc-dialog .psc-grid{padding:12px}.psc-dialog .psc-actions{flex-wrap:wrap}}

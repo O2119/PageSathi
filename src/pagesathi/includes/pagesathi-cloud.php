@@ -1,0 +1,184 @@
+<?php
+namespace PageSathi\Cloud;
+defined( 'ABSPATH' ) || exit;
+
+const BASE = 'https://appsathi.com/wp-json/appsathi-cloud/v1/designs';
+const PALETTES = [
+    'Ocean' => [ '#132955', '#ffffff', '#b9dcff' ],
+    'Sunset' => [ '#ffdfce', '#402119', '#a5390c' ],
+    'Mint' => [ '#d7f6e6', '#09372e', '#126750' ],
+    'Ink' => [ '#241c36', '#ffffff', '#e3caff' ],
+    'Paper' => [ '#f5f6fb', '#172238', '#3547ac' ],
+];
+
+add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
+    wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], '1.0.0', true );
+    wp_enqueue_style( 'pagesathi-cloud', plugins_url( 'assets/css/pagesathi-cloud.css', PAGESATHI__FILE__ ), [], '1.0.0' );
+    wp_localize_script( 'pagesathi-cloud', 'PageSathiCloud', [
+        'endpoint' => admin_url( 'admin-ajax.php' ),
+        'nonce' => wp_create_nonce( 'pagesathi_cloud' ),
+        'canKit' => current_user_can( 'manage_options' ) && current_user_can( 'edit_pages' ),
+        'palette' => PALETTES,
+        'hasPro' => class_exists( 'AppSathi_PageSathi_Activation' ) && ! empty( get_option( 'appsathi_ps_activation', [] )['key'] ),
+    ] );
+} );
+
+function fetch_design( $id, $pro ) {
+    $params = [];
+    if ( $id && $pro && class_exists( 'AppSathi_PageSathi_Activation' ) ) {
+        $receipt = get_option( 'appsathi_ps_activation', [] );
+        $params = [ 'key' => $receipt['key'] ?? '', 'site_id' => get_option( 'appsathi_ps_installation' ), 'site_url' => home_url( '/' ) ];
+    }
+    $path = $id ? '/' . $id : '';
+    $method = $id ? 'POST' : 'GET';
+    $json = $id ? wp_json_encode( $params ) : '';
+    if ( 'https://appsathi.com' === untrailingslashit( home_url() ) && function_exists( 'AppSathi\Cloud\catalog' ) ) {
+        $request = new \WP_REST_Request( $method, '/appsathi-cloud/v1/designs' . $path );
+        $request->set_header( 'Content-Type', 'application/json' );
+        $request->set_body( $json );
+        $response = rest_do_request( $request );
+        $status = $response->get_status();
+        $data = $response->get_data();
+    } else {
+        $response = wp_safe_remote_request( BASE . $path, [
+            'method' => $method, 'timeout' => 15, 'redirection' => 0,
+            'limit_response_size' => 1048576, 'headers' => [ 'Content-Type' => 'application/json' ], 'body' => $json,
+        ] );
+        $status = wp_remote_retrieve_response_code( $response );
+        $data = json_decode( wp_remote_retrieve_body( $response ), true );
+    }
+    if ( 403 === $status ) {
+        return new \WP_Error( 'license', 'Connect an active PageSathi Pro license on this site.' );
+    }
+    if ( 200 !== $status || ! is_array( $data ) || ( $id && (int) ( $data['id'] ?? 0 ) !== $id ) ) {
+        return new \WP_Error( 'offline', 'Cloud Library is unavailable. Try refreshing or use My Templates.' );
+    }
+    return $data;
+}
+
+// Only build known native widgets. Never evaluate remote markup, shortcodes or scripts.
+function plain( $value ) {
+    return is_string( $value ) ? str_replace( [ '[', ']' ], '', sanitize_text_field( $value ) ) : '';
+}
+function element( $settings, $children = [], $widget = '' ) {
+    $node = [ 'id' => substr( str_replace( '-', '', wp_generate_uuid4() ), 0, 7 ), 'elType' => $widget ? 'widget' : 'container', 'settings' => $settings, 'elements' => $children ];
+    if ( $widget ) {
+        $node['widgetType'] = $widget;
+    }
+    return $node;
+}
+function model( $page, $group ) {
+    if ( ! is_array( $page ) || empty( $page['sections'] ) || ! is_array( $page['sections'] ) || count( $page['sections'] ) > 24 ) {
+        return null;
+    }
+    $blocks = [];
+    foreach ( $page['sections'] as $section ) {
+        if ( ! is_array( $section ) || ! plain( $section['title'] ?? '' ) ) {
+            return null;
+        }
+        $colors = PALETTES[ plain( $section['theme'] ?? '' ) ] ?? PALETTES['Paper'];
+        $compact = in_array( $group, [ 'Header', 'Footer' ], true );
+        $nodes = [];
+        foreach ( [ 'label' => 'h6', 'title' => $compact ? 'h3' : 'h2' ] as $field => $tag ) {
+            $text = plain( $section[ $field ] ?? '' );
+            if ( $text ) {
+                $nodes[] = element( [ 'title' => esc_html( $text ), 'header_size' => $tag, 'title_color' => 'title' === $field ? $colors[1] : $colors[2] ], [], 'heading' );
+            }
+        }
+        $text = plain( $section['text'] ?? '' );
+        if ( $text ) {
+            $nodes[] = element( [ 'editor' => '<p>' . esc_html( $text ) . '</p>', 'text_color' => $colors[1] ], [], 'text-editor' );
+        }
+        $button = plain( $section['button'] ?? '' );
+        if ( $button ) {
+            $url = plain( $section['url'] ?? '' );
+            $url = preg_match( '~^(?:https://|/(?!/)|#)~i', $url ) ? esc_url_raw( $url, [ 'https' ] ) : '#';
+            $nodes[] = element( [ 'text' => esc_html( $button ), 'link' => [ 'url' => $url ], 'background_color' => $colors[1], 'button_text_color' => $colors[0] ], [], 'button' );
+        }
+        $pad = $compact ? '20' : '56';
+        $blocks[] = element( [
+            'background_background' => 'classic', 'background_color' => $colors[0],
+            'flex_direction' => $compact ? 'row' : 'column', 'flex_direction_mobile' => 'column',
+            'flex_align_items' => $compact ? 'center' : 'flex-start', 'flex_justify_content' => 'space-between',
+            'padding' => [ 'unit' => 'px', 'top' => $pad, 'bottom' => $pad, 'left' => '32', 'right' => '32', 'isLinked' => false ],
+        ], $nodes );
+    }
+    return count( $blocks ) === 1 ? $blocks[0] : element( [ 'flex_direction' => 'column', 'content_width' => 'full' ], $blocks );
+}
+function drafts( $id, $pages ) {
+    $lock = 'pagesathi_cloud_kit_' . $id;
+    $previous = get_option( $lock, [] );
+    $links = [];
+    foreach ( (array) $previous as $post_id ) {
+        if ( $post_id && 'page' === get_post_type( $post_id ) && 'trash' !== get_post_status( $post_id ) && current_user_can( 'edit_post', $post_id ) ) {
+            $links[] = $post_id;
+        }
+    }
+    if ( ! $links ) {
+        if ( $previous ) {
+            delete_option( $lock );
+        }
+        if ( ! add_option( $lock, [], '', false ) ) {
+            return new \WP_Error( 'busy', 'This kit is already being imported.' );
+        }
+        foreach ( $pages as $page ) {
+            $json = wp_json_encode( [ $page['model'] ] );
+            $post_id = wp_insert_post( wp_slash( [
+                'post_type' => 'page', 'post_status' => 'draft', 'post_title' => $page['title'],
+                'meta_input' => [ '_pagesathi_data' => $json, '_pagesathi_version' => PAGESATHI_VERSION, '_pagesathi_edit_mode' => 'builder', '_pagesathi_document_type' => 'wp-page' ],
+            ] ), true );
+            if ( ! is_wp_error( $post_id ) && $post_id ) {
+                $links[] = $post_id;
+            }
+            if ( is_wp_error( $post_id ) || ! $post_id || $json !== get_post_meta( $post_id, '_pagesathi_data', true ) ) {
+                foreach ( $links as $created ) {
+                    wp_delete_post( $created, true );
+                }
+                delete_option( $lock );
+                return new \WP_Error( 'failed', 'Could not create all kit drafts.' );
+            }
+        }
+        update_option( $lock, $links, false );
+    }
+    return array_map( static function ( $post_id ) {
+        return [ 'title' => get_the_title( $post_id ), 'url' => admin_url( 'post.php?post=' . $post_id . '&action=pagesathi' ) ];
+    }, $links );
+}
+add_action( 'wp_ajax_pagesathi_cloud', static function () {
+    check_ajax_referer( 'pagesathi_cloud', 'nonce' );
+    $post_id = absint( $_POST['document'] ?? 0 );
+    if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) || ! \PageSathi\User::is_current_user_can_edit( $post_id ) ) {
+        wp_send_json_error( 'You cannot edit this document.', 403 );
+    }
+    $id = absint( $_POST['design'] ?? 0 );
+    $kit = ! empty( $_POST['kit'] );
+    if ( $kit && ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_pages' ) ) ) {
+        wp_send_json_error( 'Only administrators can import kits.', 403 );
+    }
+    $data = fetch_design( $id, ! empty( $_POST['pro'] ) );
+    if ( is_wp_error( $data ) ) {
+        wp_send_json_error( $data->get_error_message() );
+    }
+    if ( ! $id ) {
+        wp_send_json_success( $data );
+    }
+    if ( empty( $data['pages'] ) || ! is_array( $data['pages'] ) || count( $data['pages'] ) > 24 || $kit !== ( 'Website Kit' === ( $data['group'] ?? '' ) ) ) {
+        wp_send_json_error( 'Refresh the library and try again.' );
+    }
+    $pages = [];
+    foreach ( $data['pages'] as $page ) {
+        $layout = model( $page, $data['group'] );
+        if ( ! $layout || ! plain( $page['title'] ?? '' ) ) {
+            wp_send_json_error( 'Invalid cloud layout.' );
+        }
+        $pages[] = [ 'title' => plain( $page['title'] ), 'model' => $layout ];
+    }
+    if ( ! $kit ) {
+        wp_send_json_success( [ 'model' => $pages[0]['model'] ] );
+    }
+    $result = drafts( $id, $pages );
+    if ( is_wp_error( $result ) ) {
+        wp_send_json_error( $result->get_error_message() );
+    }
+    wp_send_json_success( [ 'links' => $result ] );
+} );
