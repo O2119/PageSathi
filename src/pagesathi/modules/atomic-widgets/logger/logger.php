@@ -7,8 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Simple logger for Atomic Widgets that writes to wp-content/debug.log (if WP_DEBUG_LOG enabled
- * and WP_DEBUG_DISPLAY disabled) or optionally to PageSathi's DB logger.
+ * Dispatch allowlisted debug events to subscribers or the opt-in PageSathi logger.
  * Never displays errors on screen.
  */
 class Logger {
@@ -34,8 +33,7 @@ class Logger {
 			'Invalid migration operation JSON',
 			'Migrations manifest not found',
 			'Invalid migrations manifest JSON',
-			'Failed to read migration cache keys',
-			'No migration cache entries were cleared for this key',
+			'Migration cache invalidation failed',
 		];
 		$event = in_array( $message, $events, true ) ? $message : 'Atomic widget diagnostic';
 
@@ -44,8 +42,8 @@ class Logger {
 			return;
 		}
 
-		if ( self::should_log_to_file() ) {
-			error_log( '[PageSathi Atomic Widgets] [' . strtoupper( $level ) . '] ' . $event );
+		if ( self::should_dispatch_diagnostic() ) {
+			do_action( 'pagesathi/atomic/diagnostic', $level, $event );
 		}
 	}
 
@@ -72,7 +70,7 @@ class Logger {
 		}
 	}
 
-	private static function should_log_to_file(): bool {
+	private static function should_dispatch_diagnostic(): bool {
 		$debug_log_enabled = defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG;
 		$debug_display_disabled = ! defined( 'WP_DEBUG_DISPLAY' ) || ! WP_DEBUG_DISPLAY;
 

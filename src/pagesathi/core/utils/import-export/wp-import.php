@@ -84,6 +84,9 @@ class WP_Import extends \WP_Importer {
 	private $processed_taxonomies;
 	private $processed_terms = [];
 	private $processed_posts = [];
+
+	// IDs created by this WXR file. Older mappings need a matching session marker.
+	private $created_posts = [];
 	private $processed_authors = [];
 	private $author_mapping = [];
 	private $processed_menu_items = [];
@@ -219,12 +222,15 @@ class WP_Import extends \WP_Importer {
 
 		$this->set_author_mapping();
 
-		wp_suspend_cache_invalidation( true );
-		$imported_summary = [
-			'terms' => $this->process_terms(),
-			'posts' => $this->process_posts(),
-		];
-		wp_suspend_cache_invalidation( false );
+		$previous = wp_suspend_cache_invalidation( true );
+		try {
+			$imported_summary = [
+				'terms' => $this->process_terms(),
+				'posts' => $this->process_posts(),
+			];
+		} finally {
+			wp_suspend_cache_invalidation( $previous );
+		}
 
 		// Update incorrect/missing information in the DB.
 		$this->backfill_parents();
@@ -685,10 +691,11 @@ class WP_Import extends \WP_Importer {
 			} else {
 				$post_id = wp_insert_post( $postdata, true );
 
-				$this->update_post_meta( $post_id );
-
+				if ( ! is_wp_error( $post_id ) && $post_id ) {
+					$this->update_post_meta( $post_id );
+					do_action( 'wp_import_insert_post', $post_id, $original_post_id, $postdata, $post );
+				}
 				$comment_post_id = $post_id;
-				do_action( 'wp_import_insert_post', $post_id, $original_post_id, $postdata, $post );
 			}
 
 			if ( is_wp_error( $post_id ) ) {
@@ -706,6 +713,7 @@ class WP_Import extends \WP_Importer {
 				continue;
 			}
 
+			$this->created_posts[ (int) $post_id ] = true;
 			$result['succeed'][ $original_post_id ] = $post_id;
 
 			if ( 1 === $post['is_sticky'] ) {
@@ -1194,7 +1202,6 @@ class WP_Import extends \WP_Importer {
 	 * the object (e.g. post) they represent in the menu
 	 */
 	private function backfill_parents() {
-		global $wpdb;
 
 		// Find parents for post orphans.
 		foreach ( $this->post_orphans as $child_id => $parent_id ) {
@@ -1208,9 +1215,8 @@ class WP_Import extends \WP_Importer {
 				$local_parent_id = $this->processed_posts[ $parent_id ];
 			}
 
-			if ( $local_child_id && $local_parent_id ) {
-				$wpdb->update( $wpdb->posts, [ 'post_parent' => $local_parent_id ], [ 'ID' => $local_child_id ], '%d', '%d' );
-				clean_post_cache( $local_child_id );
+			if ( $local_child_id && $local_parent_id && $local_child_id !== $local_parent_id && isset( $this->created_posts[ $local_child_id ] ) ) {
+				$this->update_imported_post( $local_child_id, [ 'post_parent' => (int) $local_parent_id ] );
 			}
 		}
 
@@ -1235,40 +1241,53 @@ class WP_Import extends \WP_Importer {
 	 * Use stored mapping information to update old attachment URLs
 	 */
 	private function backfill_attachment_urls() {
-		global $wpdb;
-		// Make sure we do the longest urls first, in case one is a substring of another.
-		uksort( $this->url_remap, function ( $a, $b ) {
-			// Return the difference in length between two strings.
-			return strlen( $b ) - strlen( $a );
-		} );
+		$map = [];
+		foreach ( $this->url_remap as $old => $new ) {
+			if ( is_string( $old ) && '' !== $old && is_string( $new ) && '' !== $new && $old !== $new ) {
+				$map[ $old ] = $new;
+			}
+		}
+		if ( ! $map ) {
+			return;
+		}
 
-		foreach ( $this->url_remap as $from_url => $to_url ) {
-			if ( '' === (string) $from_url || $from_url === $to_url ) {
+		// Only rewrite this file's posts and earlier posts from the same import.
+		$targets = $this->created_posts;
+		$session = $this->posts_meta['_pagesathi_import_session_id'] ?? null;
+		if ( is_scalar( $session ) && '' !== (string) $session ) {
+			foreach ( $this->processed_posts as $mapped_id ) {
+				$id = (int) $mapped_id;
+				if ( $id > 0 && ! isset( $targets[ $id ] ) && (string) $session === get_post_meta( $id, '_pagesathi_import_session_id', true ) ) {
+					$targets[ $id ] = true;
+				}
+			}
+		}
+		foreach ( array_keys( $targets ) as $id ) {
+			$post = $id > 0 ? get_post( $id ) : null;
+			if ( ! $post ) {
 				continue;
 			}
-			$like = '%' . $wpdb->esc_like( $from_url ) . '%';
-			$post_ids = $wpdb->get_col( $wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_content LIKE %s", $like
-			) );
-			if ( $post_ids ) {
-				$wpdb->query( $wpdb->prepare(
-					"UPDATE {$wpdb->posts} SET post_content = REPLACE(post_content, %s, %s) WHERE post_content LIKE %s",
-					$from_url, $to_url, $like
-				) );
-				wp_cache_delete_multiple( array_map( 'intval', $post_ids ), 'posts' );
-				wp_cache_set_posts_last_changed();
+			// strtr prefers the longest key and never rewrites its own replacements.
+			$content = strtr( $post->post_content, $map );
+			if ( $content !== $post->post_content ) {
+				$this->update_imported_post( $id, [ 'post_content' => $content ] );
 			}
+			foreach ( get_post_meta( $id, 'enclosure', false ) as $old ) {
+				if ( ! is_string( $old ) || '' === $old ) {
+					continue;
+				}
+				$new = strtr( $old, $map );
+				if ( $new !== $old ) {
+					update_metadata( 'post', $id, 'enclosure', wp_slash( $new ), $old );
+				}
+			}
+		}
+	}
 
-			$meta_ids = $wpdb->get_col( $wpdb->prepare(
-				"SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'enclosure' AND meta_value LIKE %s", $like
-			) );
-			if ( $meta_ids ) {
-				$wpdb->query( $wpdb->prepare(
-					"UPDATE {$wpdb->postmeta} SET meta_value = REPLACE(meta_value, %s, %s) WHERE meta_key = 'enclosure' AND meta_value LIKE %s",
-					$from_url, $to_url, $like
-				) );
-				wp_cache_delete_multiple( array_map( 'intval', $meta_ids ), 'post_meta' );
-			}
+	private function update_imported_post( int $id, array $fields ): void {
+		$result = wp_update_post( wp_slash( [ 'ID' => $id ] + $fields ), true );
+		if ( is_wp_error( $result ) ) {
+			$this->output['errors'][] = $result->get_error_message();
 		}
 	}
 

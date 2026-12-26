@@ -706,13 +706,13 @@ class Manager extends Base_Object {
 
 		?>
 		<div class="e-experiment__title">
-			<div class="<?php echo $indicator_classes; ?>" data-tooltip="<?php echo $indicator_tooltip; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>"></div>
-			<label class="e-experiment__title__label" for="e-experiment-<?php echo $feature['name']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>"><?php echo $feature['title']; ?></label>
+			<div class="<?php echo esc_attr( $indicator_classes ); ?>" data-tooltip="<?php echo esc_attr( $indicator_tooltip ); ?>"></div>
+			<label class="e-experiment__title__label" for="e-experiment-<?php echo esc_attr( $feature['name'] ); ?>"><?php echo esc_html( $feature['title'] ); ?></label>
 			<?php foreach ( $feature['tags'] as $tag ) { ?>
 				<?php
 				$tag_classes = 'e-experiment__title__tag e-experiment__title__tag__' . $tag['type'] . ' e-editor-one';
 				?>
-				<span class="<?php echo esc_attr( $tag_classes ); ?>"><?php echo $tag['label']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="<?php echo esc_attr( $tag_classes ); ?>"><?php echo esc_html( $tag['label'] ); ?></span>
 			<?php } ?>
 			<?php if ( $feature['deprecated'] ) { ?>
 				<span class="e-experiment__title__tag e-experiment__title__tag__deprecated"><?php echo esc_html__( 'Deprecated', 'pagesathi' ); ?></span>

@@ -510,7 +510,7 @@ class Admin extends App {
 					<img src="<?php echo esc_url( plugins_url( 'assets/images/pagesathi-monogram.svg', PAGESATHI__FILE__ ) ); ?>" width="36" height="36" alt="">
 				</div>
 				<div class="e-overview__versions">
-					<span class="e-overview__version"><?php echo esc_html__( 'PageSathi', 'pagesathi' ); ?> v<?php echo PAGESATHI_VERSION; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+					<span class="e-overview__version"><?php echo esc_html__( 'PageSathi', 'pagesathi' ); ?> v<?php echo esc_html( PAGESATHI_VERSION ); ?></span>
 					<?php
 					/**
 					 * PageSathi dashboard widget after the version.
@@ -560,7 +560,7 @@ class Admin extends App {
 						<li class="e-overview__post">
 							<a href="<?php echo esc_url( $document->get_edit_url() ); ?>" class="e-overview__post-link"><?php echo esc_html( get_the_title() ); ?>
 								<span class="dashicons dashicons-edit"></span></a>
-							<span><?php echo $date; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>, <?php the_modified_time(); ?></span>
+							<span><?php echo esc_html( $date ); ?>, <?php the_modified_time(); ?></span>
 						</li>
 					<?php } ?>
 				</ul>
@@ -596,7 +596,7 @@ class Admin extends App {
 						?>
 						<li class="e-overview__post">
 							<?php if ( $url ) { ?>
-								<a href="<?php echo $url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Already escaped. ?>" class="e-overview__post-link"><?php echo esc_html( $item['title'] ); ?></a>
+								<a href="<?php echo esc_url( $url, [ 'http', 'https' ] ); ?>" class="e-overview__post-link"><?php echo esc_html( $item['title'] ); ?></a>
 							<?php } else { ?>
 								<strong><?php echo esc_html( $item['title'] ); ?></strong>
 							<?php } ?>

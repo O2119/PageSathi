@@ -279,7 +279,7 @@ class Editor {
 	private function is_editor_ajax_request(): bool {
 		$actions = apply_filters( 'pagesathi/editor/ajax_actions', self::EDITOR_REQUEST_ACTIONS );
 
-		return isset( $_REQUEST['action'] ) && in_array( $_REQUEST['action'], $actions, true );
+		return null !== \PageSathi_View_Query::request_choice( 'action', $actions );
 	}
 
 	/**
@@ -318,13 +318,7 @@ class Editor {
 		}
 
 		// Ajax request as Editor mode
-		$actions = self::EDITOR_REQUEST_ACTIONS;
-
-		if ( isset( $_REQUEST['action'] ) && in_array( $_REQUEST['action'], $actions, true ) ) {
-			return true;
-		}
-
-		return false;
+		return null !== \PageSathi_View_Query::request_choice( 'action', self::EDITOR_REQUEST_ACTIONS );
 	}
 
 	/**

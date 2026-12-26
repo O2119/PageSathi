@@ -30,7 +30,8 @@ class Images_Manager {
 	 * @access public
 	 */
 	public function get_images_details() {
-		if ( ! $this->verify_request_nonce() ) {
+		if ( ! is_string( $_REQUEST['_nonce'] ?? null )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), Ajax::NONCE_KEY ) ) {
 			wp_send_json_error( 'Invalid nonce', 403 );
 		}
 
@@ -39,12 +40,23 @@ class Images_Manager {
 			wp_send_json_error( 'Permission denied' );
 		}
 
-		// PHPCS - Nonce verified by $this->verify_request_nonce().
-		$items = Utils::get_super_global_value( $_POST, 'items' ) ?? []; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$urls  = [];
-
-		foreach ( (array) $items as $item ) {
-			$id = absint( $item['id'] ?? 0 );
+		$items = Utils::get_super_global_value( $_POST, 'items' ) ?? [];
+		if ( ! is_array( $items ) ) {
+			wp_send_json_error( 'Invalid image list' );
+		}
+		$urls = [];
+		foreach ( $items as $item ) {
+			$id = $item['id'] ?? null;
+			$size = $item['size'] ?? null;
+			if ( ! is_array( $item ) || ( ! is_string( $id ) && ! is_int( $id ) )
+				|| ! is_string( $size ) || '' === $size || ! is_scalar( $item['is_first_time'] ?? null )
+				|| ( 0 === strpos( $size, 'custom_' ) && ! preg_match( '/\Acustom_[0-9]*x[0-9]*\z/', $size ) ) ) {
+				continue;
+			}
+			$id = filter_var( $id, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
+			if ( false === $id || ! wp_attachment_is_image( $id ) || ! current_user_can( 'read_post', $id ) ) {
+				continue;
+			}
 
 			$urls[ $id ] = $this->get_details(
 				$id,
@@ -57,12 +69,6 @@ class Images_Manager {
 		wp_send_json_success( $urls );
 	}
 
-	private function verify_request_nonce() {
-		/** @var Ajax $ajax */
-		$ajax = Plugin::$instance->common->get_component( 'ajax' );
-
-		return $ajax->verify_request_nonce();
-	}
 
 	/**
 	 * Get image details.
@@ -100,7 +106,7 @@ class Images_Manager {
 		$sizes[] = $size;
 		$urls = [];
 		foreach ( $sizes as $size ) {
-			if ( 0 === strpos( $size, 'custom_' ) ) {
+			if ( is_string( $size ) && 0 === strpos( $size, 'custom_' ) ) {
 				preg_match( '/custom_(\d*)x(\d*)/', $size, $matches );
 
 				$matches[1] = (int) $matches[1];

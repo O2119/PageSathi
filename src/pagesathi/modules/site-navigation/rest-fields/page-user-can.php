@@ -8,28 +8,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Page_User_Can {
 	public function register_rest_field() {
-		if ( ! is_string( $_GET['_fields'] ?? null ) ) {
-			return;
+		// Read the active REST request, including internal and batched requests.
+		add_filter( 'rest_prepare_page', [ $this, 'prepare_page' ], 10, 3 );
+	}
+
+	public function prepare_page( $response, $post, $request ) {
+		$fields = $request->get_param( '_fields' );
+		if ( ! is_string( $fields ) && ! is_array( $fields ) ) {
+			return $response;
 		}
-
-		$fields = sanitize_text_field( wp_unslash( $_GET['_fields'] ) );
-		$array_fields = explode( ',', $fields );
-
-		if ( ! in_array( 'user_can', $array_fields, true ) ) {
-			return;
+		if ( in_array( 'user_can', wp_parse_list( $fields ), true ) ) {
+			$response->data['user_can'] = $this->get_callback( [ 'id' => $post->ID ] );
 		}
-
-		register_rest_field(
-			'page',
-			'user_can',
-			[
-				'get_callback' => [ $this, 'get_callback' ],
-				'schema' => [
-					'description' => __( 'Whether the current user can edit or delete this post', 'pagesathi' ),
-					'type' => 'array',
-				],
-			]
-		);
+		return $response;
 	}
 
 	public function get_callback( $post ) {

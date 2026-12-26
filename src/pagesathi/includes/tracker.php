@@ -3,7 +3,6 @@ namespace PageSathi;
 
 use PageSathi\Core\Base\Document;
 use PageSathi\TemplateLibrary\Source_Local;
-use PageSathi\Core\Common\Modules\EventTracker\DB as Events_DB_Manager;
 use PageSathi\Core\Experiments\Experiments_Reporter;
 use PageSathi\Modules\System_Info\Module as System_Info_Module;
 
@@ -444,21 +443,7 @@ class Tracker {
 	}
 
 	public static function get_events() {
-		global $wpdb;
-		$table_name = $wpdb->prefix . Events_DB_Manager::TABLE_NAME;
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$results = $wpdb->get_results( "SELECT event_data FROM {$table_name}" );
-
-		$events_data = [];
-
-		foreach ( $results as $event ) {
-			// Results are stored in the database as a JSON string. Since all tracking data is encoded right before
-			// being sent, it is now decoded.
-			$events_data[] = json_decode( $event->event_data, true );
-		}
-
-		return $events_data;
+		return [];
 	}
 
 	/**

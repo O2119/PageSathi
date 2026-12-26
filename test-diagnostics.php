@@ -10,6 +10,7 @@ define('WP_DEBUG',true);
 define('WP_DEBUG_LOG',true);
 define('WP_DEBUG_DISPLAY',false);
 define('FIXTURE','private-fixture-784');
+function do_action(...$args){$GLOBALS['qa_events'][]=$args;}
 function verify_safe($ok){if(!$ok)throw new LogicException('Check failed on line '.debug_backtrace()[0]['line']);}
 function __($message,$domain){return $message;}
 function get_current_user_id(){return 1;}
@@ -63,9 +64,9 @@ try{
  verify_safe([['Atomic widget diagnostic',[]]]===$services->entries);
  PageSathi\Modules\AtomicWidgets\Logger\Logger::warning('Migration failed',['payload'=>FIXTURE]);
  PageSathi\Modules\AtomicWidgets\Logger\Logger::warning(FIXTURE);
- $log=file_get_contents($tmp.'/trace.log');
- verify_safe(false===strpos($log,FIXTURE)&&false!==strpos($log,'Migration failed')&&false!==strpos($log,'Atomic widget diagnostic'));
- echo "PASS file and database logger exclude arbitrary context and preserve a known event\n";
+ verify_safe(!file_exists($tmp.'/trace.log') || !filesize($tmp.'/trace.log'));
+ verify_safe($GLOBALS['qa_events']===[['pagesathi/atomic/diagnostic','warning','Migration failed'],['pagesathi/atomic/diagnostic','warning','Atomic widget diagnostic']]);
+ echo "PASS diagnostic hook and database logger exclude arbitrary context without direct file output\n";
  file_put_contents($tmp.'/ok.json','{}');
  file_put_contents($tmp.'/'.FIXTURE.'.json','{}');
  try{(new PageSathi\Modules\WpCli\Library())->import_dir([$tmp]);verify_safe(false);}

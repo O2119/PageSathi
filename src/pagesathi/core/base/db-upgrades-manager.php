@@ -53,8 +53,8 @@ abstract class DB_Upgrades_Manager extends Background_Task_Manager {
 	public function on_runner_start() {
 		parent::on_runner_start();
 
-		if ( ! defined( 'IS_PAGESATHI_UPGRADE' ) ) {
-			define( 'IS_PAGESATHI_UPGRADE', true );
+		if ( ! defined( 'PAGESATHI_IS_UPGRADING' ) ) {
+			define( 'PAGESATHI_IS_UPGRADING', true );
 		}
 	}
 

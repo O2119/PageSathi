@@ -41,27 +41,40 @@ class PageSathi_Safe_Mode {
 	}
 
 	public function is_valid_token() {
-		$token = isset( $_COOKIE[ self::OPTION_TOKEN ] )
-			? wp_kses_post( wp_unslash( $_COOKIE[ self::OPTION_TOKEN ] ) )
-			: null;
-
-		if ( $token && get_option( self::OPTION_TOKEN ) === $token ) {
-			return true;
+		$token = filter_var( wp_unslash( $_COOKIE[ self::OPTION_TOKEN ] ?? null ), FILTER_VALIDATE_REGEXP, [
+			'options' => [ 'regexp' => '/\A[a-f0-9]{64}\z/' ],
+		] );
+		if ( false === $token ) {
+			return false;
 		}
-
-		return false;
+		$record = get_option( self::OPTION_TOKEN );
+		return is_array( $record ) && is_int( $record['expires'] ?? null )
+			&& $record['expires'] > time() && is_string( $record['digest'] ?? null )
+			&& hash_equals( $record['digest'], hash( 'sha256', $token ) );
 	}
 
 	public function is_requested() {
-		return ! empty( $_REQUEST['pagesathi-mode'] ) && 'safe' === $_REQUEST['pagesathi-mode'];
+		return 'safe' === filter_var( wp_unslash( $_REQUEST['pagesathi-mode'] ?? null ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\Asafe\z/' ] ] );
+	}
+
+	/** Read only the two editor routing fields. The constructor checks the safe-mode token first. */
+	private function editor_route( string $field ): string {
+		$selectors = array_intersect_key( $_GET, [ 'action' => true, 'pagesathi-preview' => true ] );
+		$value = $selectors[ $field ] ?? null;
+		if ( ! is_string( $value ) && ! is_int( $value ) ) {
+			return '';
+		}
+		$value = wp_unslash( (string) $value );
+		return preg_match( '/\A(?:pagesathi|[1-9][0-9]*)\z/', $value ) ? $value : '';
 	}
 
 	public function is_editor() {
-		return is_admin() && isset( $_GET['action'] ) && 'pagesathi' === $_GET['action'];
+		return is_admin() && 'pagesathi' === $this->editor_route( 'action' );
 	}
 
 	public function is_editor_preview() {
-		return isset( $_GET['pagesathi-preview'] ) && is_string( $_GET['pagesathi-preview'] ) && false !== filter_var( wp_unslash( $_GET['pagesathi-preview'] ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
+		$value = $this->editor_route( 'pagesathi-preview' );
+		return false !== filter_var( $value, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
 	}
 
 	public function is_editor_ajax() {

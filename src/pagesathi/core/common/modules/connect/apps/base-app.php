@@ -30,6 +30,7 @@ abstract class Base_App {
 
 	protected $auth_mode = '';
 	private $pending_request_state = '';
+	private $pending_exchange_code;
 	private $pending_client_id;
 	private $pending_auth_secret;
 
@@ -76,28 +77,20 @@ abstract class Base_App {
 	 * @abstract
 	 */
 	public function render_admin_widget() {
-		// PHPCS - the method get_title return a plain string.
-		echo '<h2>' . $this->get_title() . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<h2>' . esc_html( $this->get_title() ) . '</h2>';
 
 		if ( $this->is_connected() ) {
 			$remote_user = $this->get( 'user' );
-			$title = sprintf(
-				/* translators: %s: Remote user. */
-				esc_html__( 'Connected as %s', 'pagesathi' ),
-				'<strong>' . esc_html( $remote_user->email ) . '</strong>'
-			);
-			$label = esc_html__( 'Disconnect', 'pagesathi' );
-			$url = $this->get_admin_url( 'disconnect' );
-			$attr = '';
-
+			$email = is_string( $remote_user->email ?? null ) ? $remote_user->email : '';
 			printf(
-				'%s <a %s href="%s">%s</a>',
-				// PHPCS - the variable $title is already escaped above.
-				$title, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				// PHPCS - the variable $attr is a plain string.
-				$attr, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				esc_attr( $url ),
-				esc_html( $label )
+				/* translators: %s: Remote user email address. */
+				esc_html__( 'Connected as %s', 'pagesathi' ),
+				'<strong>' . esc_html( $email ) . '</strong>'
+			);
+			printf(
+				' <a href="%s">%s</a>',
+				esc_url( $this->get_admin_url( 'disconnect' ) ),
+				esc_html__( 'Disconnect', 'pagesathi' )
 			);
 		} else {
 			echo 'Not Connected';
@@ -146,13 +139,12 @@ abstract class Base_App {
 		] );
 
 		if ( is_wp_error( $response ) ) {
-			// PHPCS - the variable $response does not contain a user input value.
-			wp_die( $response, $response->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			// Preserve WP_Error for the WordPress error handler, including its code and additional errors.
+			wp_die( $response, esc_html( $response->get_error_message() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
-		// Use state as usual.
-		$_REQUEST['state'] = $this->pending_request_state;
-		$_REQUEST['code'] = $response->code;
+		// REST and CLI exchange a code from this same instance, never request fields.
+		$this->pending_exchange_code = is_string( $response->code ?? null ) ? $response->code : null;
 	}
 	/**
 	 * @since 2.3.0
@@ -189,9 +181,17 @@ abstract class Base_App {
 			return;
 		}
 
-		// Validate the exact, single-use callback values before any exchange.
-		$state = isset( $_REQUEST['state'] ) && is_string( $_REQUEST['state'] ) ? filter_var( wp_unslash( $_REQUEST['state'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[a-f0-9]{32}\z/' ] ] ) : false;
-		$code = isset( $_REQUEST['code'] ) && is_string( $_REQUEST['code'] ) ? filter_var( wp_unslash( $_REQUEST['code'] ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[^\x00-\x20\x7f]+\z/' ] ] ) : false;
+		$state = false;
+		$code = false;
+		if ( in_array( $this->auth_mode, [ 'cli', 'rest' ], true ) ) {
+			$state = $this->pending_request_state;
+			$code = filter_var( $this->pending_exchange_code, FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[^\x00-\x20\x7f]+\z/' ] ] );
+			$this->pending_exchange_code = null;
+		} elseif ( isset( $_GET['nonce'] ) && is_string( $_GET['nonce'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), $this->get_slug() . 'get_token' ) ) {
+			$state = filter_var( wp_unslash( $_GET['state'] ?? null ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[a-f0-9]{32}\z/' ] ] );
+			$code = filter_var( wp_unslash( $_GET['code'] ?? null ), FILTER_VALIDATE_REGEXP, [ 'options' => [ 'regexp' => '/\A[^\x00-\x20\x7f]+\z/' ] ] );
+		}
 		$client_id = false !== $state && false !== $code ? $this->consume_request_state( $state ) : false;
 		if ( false === $client_id ) {
 			$this->add_notice( 'Get Token: Invalid Request.', 'error' );
@@ -479,7 +479,7 @@ abstract class Base_App {
 		);
 
 		if ( is_wp_error( $response ) && empty( $options['with_error_data'] ) ) {
-			// PHPCS - the variable $response does not contain a user input value.
+			// Preserve WP_Error for the WordPress error handler, including its code and additional errors.
 			wp_die( $response, [ 'back_link' => true ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
@@ -646,13 +646,13 @@ abstract class Base_App {
 		$response = $this->request(
 			'get_client_id',
 			[
-				'source' => esc_attr( $source ),
+				'source' => is_string( $source ) ? esc_attr( $source ) : '',
 			]
 		);
 
 		if ( is_wp_error( $response ) ) {
-			// PHPCS - the variable $response does not contain a user input value.
-			wp_die( $response, $response->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			// Preserve WP_Error for the WordPress error handler, including its code and additional errors.
+			wp_die( $response, esc_html( $response->get_error_message() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		// These values belong to this redirect, not the shared account settings.
@@ -666,6 +666,7 @@ abstract class Base_App {
 	 */
 	protected function set_request_state() {
 		$this->pending_request_state = '';
+		$this->pending_exchange_code = null;
 		if ( ! get_current_user_id() || ! is_scalar( $this->pending_client_id ) || '' === (string) $this->pending_client_id ) {
 			return false;
 		}
@@ -706,27 +707,42 @@ abstract class Base_App {
 		return [];
 	}
 
+	/** Only forward a scalar event ID from the signed Connect admin action. */
+	private function popup_callback_id(): string {
+		$action = \PageSathi_View_Query::token( 'action' );
+		if ( ! $action || ! isset( $_GET['nonce'] ) || ! is_string( $_GET['nonce'] )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), $this->get_slug() . $action ) ) {
+			return '';
+		}
+		$id = filter_var( wp_unslash( $_REQUEST['callback_id'] ?? null ), FILTER_VALIDATE_REGEXP, [
+			'options' => [ 'regexp' => '/\A[A-Za-z0-9_.:-]{1,191}\z/' ],
+		] );
+		return false === $id ? '' : $id;
+	}
+
 	/**
 	 * @since 2.3.0
 	 * @access protected
 	 */
 	protected function print_popup_close_script( $url ) {
 		$data = $this->get_popup_success_event_data();
+		$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+		$event = 'pagesathi/connect/success/' . $this->popup_callback_id();
 
 		?>
 		<script>
 			if ( opener && opener !== window ) {
 				opener.jQuery( 'body' ).trigger(
-					'pagesathi/connect/success/<?php echo esc_attr( Utils::get_super_global_value( $_REQUEST, 'callback_id' ) ); //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verification is not required here. ?>',
-					<?php echo wp_json_encode( $data ); ?>
+					<?php echo wp_json_encode( $event, $flags ); ?>,
+					<?php echo wp_json_encode( $data, $flags ); ?>
 				);
 
-				opener.dispatchEvent( new CustomEvent( 'pagesathi/connect/success', { detail: <?php echo wp_json_encode( $data ); ?> } ) );
+				opener.dispatchEvent( new CustomEvent( 'pagesathi/connect/success', { detail: <?php echo wp_json_encode( $data, $flags ); ?> } ) );
 
 				window.close();
 				opener.focus();
 			} else {
-				location = '<?php echo esc_url( $url ); ?>';
+				location = <?php echo wp_json_encode( esc_url_raw( $url ), $flags ); ?>;
 			}
 		</script>
 		<?php
@@ -786,7 +802,7 @@ abstract class Base_App {
 			case 'popup':
 				$redirect_uri = add_query_arg( [
 					'mode' => 'popup',
-					'callback_id' => esc_attr( Utils::get_super_global_value( $_REQUEST, 'callback_id' ) ), //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verification is not required here.
+					'callback_id' => $this->popup_callback_id(),
 				], $redirect_uri );
 				break;
 		}
@@ -843,8 +859,12 @@ abstract class Base_App {
 				$color = 'red';
 			}
 
-			// PHPCS - the values of $item['label'], $color, $status are plain strings.
-			printf( '%s: <strong style="color:%s">%s</strong><br>', $item['label'], $color, $status ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			printf(
+				'%s: <strong style="color:%s">%s</strong><br>',
+				esc_html( $item['label'] ),
+				esc_attr( $color ),
+				esc_html( $status )
+			);
 		}
 	}
 
@@ -869,24 +889,17 @@ abstract class Base_App {
 			$this->set_auth_mode( 'xhr' );
 		}
 
-		$mode = isset( $_REQUEST['mode'] ) && is_string( $_REQUEST['mode'] ) ? sanitize_key( wp_unslash( $_REQUEST['mode'] ) ) : '';
+		$allowed_auth_modes = [ 'popup' ];
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			$allowed_auth_modes[] = 'cli';
+		}
+		if ( $is_rest ) {
+			$allowed_auth_modes[] = 'rest';
+		}
 
-		if ( $mode && $mode === $_REQUEST['mode'] ) {
-			$allowed_auth_modes = [
-				'popup',
-			];
-
-			if ( defined( 'WP_CLI' ) && WP_CLI ) {
-				$allowed_auth_modes[] = 'cli';
-			}
-
-			if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
-				$allowed_auth_modes[] = 'rest';
-			}
-
-			if ( in_array( $mode, $allowed_auth_modes, true ) ) {
-				$this->set_auth_mode( $mode );
-			}
+		$mode = \PageSathi_View_Query::request_choice( 'mode', $allowed_auth_modes );
+		if ( null !== $mode ) {
+			$this->set_auth_mode( $mode );
 		}
 	}
 

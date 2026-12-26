@@ -112,13 +112,17 @@ class Module extends \PageSathi\Core\Base\Module {
 
 		$this->remove_legacy_helper();
 
-		$token = hash( 'sha256', wp_rand() );
-
-		// The matching token is required to enter PageSathi Safe Mode.
-		update_option( self::OPTION_TOKEN, $token );
-
-		// Save for later use.
-		setcookie( self::OPTION_TOKEN, $token, time() + HOUR_IN_SECONDS, COOKIEPATH, '', is_ssl(), true );
+		$token = bin2hex( random_bytes( 32 ) );
+		$expires = time() + HOUR_IN_SECONDS;
+		// Keep the bearer value in the HTTP-only cookie. The MU loader validates expiry too.
+		$record = [ 'digest' => hash( 'sha256', $token ), 'expires' => $expires ];
+		if ( ! update_option( self::OPTION_TOKEN, $record, false ) ) {
+			wp_die( esc_html__( 'Cannot start the Safe Mode session.', 'pagesathi' ) );
+		}
+		if ( ! setcookie( self::OPTION_TOKEN, $token, $expires, COOKIEPATH, '', is_ssl(), true ) ) {
+			delete_option( self::OPTION_TOKEN );
+			wp_die( esc_html__( 'Cannot set the Safe Mode cookie.', 'pagesathi' ) );
+		}
 	}
 
 	public function disable_safe_mode() {
@@ -144,7 +148,7 @@ class Module extends \PageSathi\Core\Base\Module {
 		delete_option( 'pagesathi_safe_mode_created_mu_dir' );
 
 		delete_option( self::OPTION_TOKEN );
-		setcookie( self::OPTION_TOKEN, '', 1, '', '', is_ssl(), true );
+		setcookie( self::OPTION_TOKEN, '', 1, COOKIEPATH, '', is_ssl(), true );
 	}
 
 	private function remove_legacy_helper() {
@@ -408,7 +412,7 @@ class Module extends \PageSathi\Core\Base\Module {
 								data: {
 									editor_post_id: '<?php
 										// PHPCS - the method get_post_id is safe.
-										echo Plugin::$instance->editor->get_post_id(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+										echo absint( Plugin::$instance->editor->get_post_id() );
 									?>',
 								},
 								success: function( url ) {

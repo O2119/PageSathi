@@ -87,11 +87,21 @@ abstract class WP_Async_Request {
 	 * @return array|\WP_Error
 	 */
 	public function dispatch() {
-		$url  = add_query_arg( $this->get_query_args(), $this->get_query_url() );
-		$args = $this->get_post_args();
+		$url = esc_url_raw( add_query_arg( $this->get_query_args(), $this->get_query_url() ) );
 
-		return wp_remote_post( esc_url_raw( $url ), $args );
+		// Keep get_post_args() compatible with subclass overrides and nested dispatches.
+		$previous_url = $this->dispatch_url;
+		$this->dispatch_url = $url;
+		try {
+			$args = $this->get_post_args();
+		} finally {
+			$this->dispatch_url = $previous_url;
+		}
+
+		return wp_remote_post( $url, $args );
 	}
+
+	private $dispatch_url = null;
 
 	/**
 	 * Get query args
@@ -138,7 +148,7 @@ abstract class WP_Async_Request {
 			'body'      => $this->data,
 			'cookies'   => $_COOKIE,
 			/** This filter is documented in wp-includes/class-wp-http-streams.php */
-			'sslverify' => apply_filters( 'https_local_ssl_verify', true ),
+			'sslverify' => apply_filters( 'https_local_ssl_verify', true, $this->dispatch_url ?? $this->get_query_url() ),
 		];
 	}
 

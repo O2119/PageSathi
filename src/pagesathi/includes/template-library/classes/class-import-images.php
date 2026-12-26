@@ -64,25 +64,30 @@ class Import_Images {
 	 * @return false|array New image ID  or false.
 	 */
 	private function get_saved_image( $attachment ) {
-		global $wpdb;
 
 		if ( isset( $this->_replace_image_ids[ $attachment['id'] ] ) ) {
 			return $this->_replace_image_ids[ $attachment['id'] ];
 		}
 
-		$post_id = $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT `post_id` FROM `' . $wpdb->postmeta . '`
-					WHERE `meta_key` IN ( %s, %s )
-						AND `meta_value` = %s
-					ORDER BY CASE WHEN `meta_key` = %s THEN 0 ELSE 1 END, `meta_id`
-					LIMIT 1',
-				self::SOURCE_IMAGE_HASH,
-				'_elementor_source_image_hash',
-				$this->get_hash_image( $attachment['url'] ),
-				self::SOURCE_IMAGE_HASH
-			)
-		);
+		// Prefer local metadata, then legacy imports. An unrelated post or
+		// trashed attachment with the same URL hash cannot satisfy an import.
+		$post_id = 0;
+		$hash = $this->get_hash_image( $attachment['url'] );
+		foreach ( [ self::SOURCE_IMAGE_HASH, '_elementor_source_image_hash' ] as $key ) {
+			$matches = get_posts( [
+				'post_type' => 'attachment',
+				'post_status' => [ 'inherit', 'publish', 'private' ],
+				'fields' => 'ids',
+				'numberposts' => 1,
+				'orderby' => 'ID',
+				'order' => 'ASC',
+				'meta_query' => [ [ 'key' => $key, 'value' => $hash ] ],
+			] );
+			if ( $matches && wp_get_attachment_url( $matches[0] ) ) {
+				$post_id = (int) $matches[0];
+				break;
+			}
+		}
 
 		if ( $post_id ) {
 			$new_attachment = [
@@ -168,11 +173,19 @@ class Import_Images {
 			$file_content = $svg_handler->sanitizer( $file_content );
 		}
 
+		if ( ! is_string( $file_content ) || '' === trim( $file_content ) ) {
+			return false;
+		}
+
 		$upload = wp_upload_bits(
 			$filename,
 			null,
 			$file_content
 		);
+
+		if ( ! empty( $upload['error'] ) || empty( $upload['file'] ) || empty( $upload['url'] ) ) {
+			return false;
+		}
 
 		$post = [
 			'post_title' => $filename,
@@ -188,7 +201,10 @@ class Import_Images {
 			return $attachment;
 		}
 
-		$post_id = wp_insert_attachment( $post, $upload['file'], $parent_post_id );
+		$post_id = wp_insert_attachment( $post, $upload['file'], $parent_post_id, true );
+		if ( ! $post_id || is_wp_error( $post_id ) ) {
+			return false;
+		}
 
 		apply_filters( 'pagesathi/template_library/import_images/new_attachment', $post_id );
 
@@ -205,7 +221,10 @@ class Import_Images {
 			$post_id,
 			wp_generate_attachment_metadata( $post_id, $upload['file'] )
 		);
-		update_post_meta( $post_id, self::SOURCE_IMAGE_HASH, $this->get_hash_image( $attachment['url'] ) );
+		// Local uploads have no remote URL and must not share a cache key.
+		if ( ! empty( $attachment['url'] ) && is_string( $attachment['url'] ) ) {
+			update_post_meta( $post_id, self::SOURCE_IMAGE_HASH, $this->get_hash_image( $attachment['url'] ) );
+		}
 
 		$new_attachment = [
 			'id' => $post_id,

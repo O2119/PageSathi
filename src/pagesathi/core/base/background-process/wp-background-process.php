@@ -20,6 +20,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @extends WP_Async_Request
  */
 abstract class WP_Background_Process extends WP_Async_Request {
+	/** Apply trusted queue settings in legacy-first order, once per identifier. */
+	protected function filter_queue_setting( $suffix, $value, array $aliases = [] ) {
+		$identifiers = array_diff( array_unique( $aliases ), [ $this->identifier ] );
+		$identifiers[] = $this->identifier;
+		foreach ( $identifiers as $identifier ) {
+			$value = apply_filters( $identifier . $suffix, $value );
+		}
+		return $value;
+	}
+
 
 	/**
 	 * Action
@@ -132,6 +142,11 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return $this
 	 */
 	public function push_to_queue( $data ) {
+		if ( ! $this->is_queue_site() ) {
+			$this->batch_storage_failed = true;
+			return $this;
+		}
+
 		$this->data[] = $data;
 
 		return $this;
@@ -143,6 +158,11 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return $this
 	 */
 	public function save() {
+		if ( ! $this->is_queue_site() ) {
+			$this->batch_storage_failed = true;
+			return $this;
+		}
+
 		$key = $this->generate_key();
 
 		if ( ! empty( $this->data ) ) {
@@ -161,8 +181,14 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return $this
 	 */
 	public function update( $key, $data ) {
+		if ( ! $this->is_queue_site() ) {
+			$this->batch_storage_failed = true;
+			return $this;
+		}
+
 		if ( ! empty( $data ) ) {
-			update_site_option( $key, $data );
+			// An unchanged batch is also a no-op. Yield instead of spinning on it.
+			$this->batch_storage_failed = ! update_site_option( $key, $data );
 		}
 
 		return $this;
@@ -176,7 +202,12 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return $this
 	 */
 	public function delete( $key ) {
-		delete_site_option( $key );
+		if ( ! $this->is_queue_site() ) {
+			$this->batch_storage_failed = true;
+			return $this;
+		}
+
+		$this->batch_storage_failed = ! delete_site_option( $key );
 
 		return $this;
 	}
@@ -225,6 +256,13 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		wp_die();
 	}
 
+	/** Site-scoped tasks set this when binding their action. Generic workers remain network-wide. */
+	protected $queue_blog_id = null;
+
+	protected function is_queue_site() {
+		return null === $this->queue_blog_id || $this->queue_blog_id === get_current_blog_id();
+	}
+
 	/** Current producers use one identifier; derived workers may also drain saved legacy queues. */
 	protected function get_queue_identifiers() {
 		return [ $this->identifier ];
@@ -242,17 +280,12 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		return $patterns;
 	}
 
+	/** A failed scan is neither an empty queue nor a complete snapshot. */
+	protected $batch_storage_failed = false;
+
 	protected function is_queue_empty() {
-		global $wpdb;
-		foreach ( $this->get_queue_patterns() as $pattern ) {
-			$found = is_multisite()
-				? $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key LIKE %s LIMIT 1", get_current_network_id(), $pattern ) )
-				: $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1", $pattern ) );
-			if ( $found ) {
-				return false;
-			}
-		}
-		return true;
+		// Inspect the oldest key without deserializing the task payload.
+		return null === $this->oldest_batch( false ) && ! $this->batch_storage_failed;
 	}
 
 	/**
@@ -281,7 +314,7 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		$this->start_time = time(); // Set start time of current process.
 
 		$lock_duration = ( property_exists( $this, 'queue_lock_time' ) ) ? $this->queue_lock_time : 60; // 1 minute
-		$lock_duration = apply_filters( $this->identifier . '_queue_lock_time', $lock_duration );
+		$lock_duration = $this->filter_queue_setting( '_queue_lock_time', $lock_duration );
 
 		set_site_transient( $this->identifier . '_process_lock', microtime(), $lock_duration );
 	}
@@ -305,21 +338,61 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return \stdClass Return the first batch from the queue
 	 */
 	protected function get_batch() {
+		$row = $this->oldest_batch( true );
+		$batch = new \stdClass();
+		$batch->key = $row->batch_key ?? '';
+		$batch->data = null === $row ? [] : maybe_unserialize( $row->batch_value );
+		return $batch;
+	}
+
+	/** Read live queue rows in insertion order. Status and cleanup never fetch serialized tasks. */
+	protected function read_batch_rows( string $pattern, bool $payload, int $limit ): array {
 		global $wpdb;
-		// Compare the oldest row of each queue so legacy work retains its original order.
+		// Some database adapters treat escaped underscores as wildcards. Verify the literal prefix too.
+		$prefix = stripslashes( substr( $pattern, 0, -1 ) );
+		$rows = is_multisite()
+			? $wpdb->get_results( $wpdb->prepare( "SELECT meta_id AS batch_id, meta_key AS batch_key, CASE WHEN %d = 1 THEN meta_value END AS batch_value FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key LIKE %s AND INSTR(meta_key, %s) = 1 ORDER BY meta_id ASC LIMIT %d", (int) $payload, get_current_network_id(), $pattern, $prefix, $limit ) )
+			: $wpdb->get_results( $wpdb->prepare( "SELECT option_id AS batch_id, option_name AS batch_key, CASE WHEN %d = 1 THEN option_value END AS batch_value FROM {$wpdb->options} WHERE option_name LIKE %s AND INSTR(option_name, %s) = 1 ORDER BY option_id ASC LIMIT %d", (int) $payload, $pattern, $prefix, $limit ) );
+		$this->batch_storage_failed = ! empty( $wpdb->last_error ) || ! is_array( $rows );
+		if ( $this->batch_storage_failed ) {
+			return [];
+		}
+
+		// A failed option deletion can leave a cached miss for a row that still exists.
+		// Repair only verified batch keys. Never use cached task data to select work.
+		if ( $payload && $rows ) {
+			$group = is_multisite() ? 'site-options' : 'options';
+			$key = is_multisite() ? get_current_network_id() . ':notoptions' : 'notoptions';
+			$missing = wp_cache_get( $key, $group, true );
+			if ( is_array( $missing ) && $missing ) {
+				$changed = false;
+				foreach ( $rows as $row ) {
+					if ( isset( $missing[ $row->batch_key ] ) ) {
+						unset( $missing[ $row->batch_key ] );
+						$changed = true;
+					}
+				}
+				if ( $changed ) {
+					wp_cache_set( $key, $missing, $group );
+				}
+			}
+		}
+		return $rows;
+	}
+
+	private function oldest_batch( bool $payload ): ?object {
+		$this->batch_storage_failed = false;
 		$first = null;
 		foreach ( $this->get_queue_patterns() as $pattern ) {
-			$row = is_multisite()
-				? $wpdb->get_row( $wpdb->prepare( "SELECT meta_id AS batch_id, meta_key AS batch_key, meta_value AS batch_value FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key LIKE %s ORDER BY meta_id ASC LIMIT 1", get_current_network_id(), $pattern ) )
-				: $wpdb->get_row( $wpdb->prepare( "SELECT option_id AS batch_id, option_name AS batch_key, option_value AS batch_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC LIMIT 1", $pattern ) );
+			$row = $this->read_batch_rows( $pattern, $payload, 1 )[0] ?? null;
+			if ( $this->batch_storage_failed ) {
+				return null;
+			}
 			if ( $row && ( ! $first || (int) $row->batch_id < (int) $first->batch_id ) ) {
 				$first = $row;
 			}
 		}
-		$batch = new \stdClass();
-		$batch->key = $first ? $first->batch_key : '';
-		$batch->data = $first ? maybe_unserialize( $first->batch_value ) : [];
-		return $batch;
+		return $first;
 	}
 
 	/**
@@ -333,7 +406,15 @@ abstract class WP_Background_Process extends WP_Async_Request {
 
 		do {
 			$batch = $this->get_batch();
+			if ( $this->batch_storage_failed ) {
+				$this->schedule_event();
+				$this->unlock_process();
+				return;
+			}
 
+			if ( '' === $batch->key ) {
+				break;
+			}
 			foreach ( $batch->data as $key => $value ) {
 				$task = $this->task( $value );
 
@@ -354,6 +435,11 @@ abstract class WP_Background_Process extends WP_Async_Request {
 				$this->update( $batch->key, $batch->data );
 			} else {
 				$this->delete( $batch->key );
+			}
+			if ( $this->batch_storage_failed ) {
+				$this->schedule_event();
+				$this->unlock_process();
+				return;
 			}
 		} while ( ! $this->time_exceeded() && ! $this->memory_exceeded() && ! $this->is_queue_empty() );
 
@@ -386,7 +472,7 @@ abstract class WP_Background_Process extends WP_Async_Request {
 			$return = true;
 		}
 
-		return apply_filters( $this->identifier . '_memory_exceeded', $return );
+		return $this->filter_queue_setting( '_memory_exceeded', $return );
 	}
 
 	/**
@@ -419,14 +505,14 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return bool
 	 */
 	protected function time_exceeded() {
-		$finish = $this->start_time + apply_filters( $this->identifier . '_default_time_limit', 20 ); // 20 seconds
+		$finish = $this->start_time + $this->filter_queue_setting( '_default_time_limit', 20 ); // 20 seconds
 		$return = false;
 
 		if ( time() >= $finish ) {
 			$return = true;
 		}
 
-		return apply_filters( $this->identifier . '_time_exceeded', $return );
+		return $this->filter_queue_setting( '_time_exceeded', $return );
 	}
 
 	/**
@@ -448,11 +534,8 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @return mixed
 	 */
 	public function schedule_cron_healthcheck( $schedules ) {
-		$interval = apply_filters( $this->identifier . '_cron_interval', 5 );
-
-		if ( property_exists( $this, 'cron_interval' ) ) {
-			$interval = apply_filters( $this->identifier . '_cron_interval', $this->cron_interval );
-		}
+		$default = property_exists( $this, 'cron_interval' ) ? $this->cron_interval : 5;
+		$interval = $this->filter_queue_setting( '_cron_interval', $default );
 
 		// Adds every 5 minutes to the existing schedules.
 		$schedules[ $this->identifier . '_cron_interval' ] = [
@@ -519,7 +602,13 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		if ( ! $this->is_queue_empty() ) {
 			$batch = $this->get_batch();
 
+			if ( $this->batch_storage_failed || '' === $batch->key ) {
+				return;
+			}
 			$this->delete( $batch->key );
+			if ( $this->batch_storage_failed ) {
+				return;
+			}
 
 			wp_clear_scheduled_hook( $this->cron_hook_identifier );
 		}

@@ -58,13 +58,27 @@ class Import_Utils {
 			return self::EMPTY_RESULT;
 		}
 
+		// Validate the complete replacement before deleting any existing classes.
+		// Reuse parsed items so a later file change cannot invalidate this check.
+		$replacement = [];
+		if ( 'override-all' === $conflict_resolution ) {
+			$preflight = self::prepare_replacement( $classes_dir, $imported_classes_order );
+			if ( $preflight['failed'] ) {
+				return array_replace( self::EMPTY_RESULT, [ 'failed' => $preflight['failed'] ] );
+			}
+			$replacement = $preflight['items'];
+		}
+
 		global $wpdb;
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
 			throw new \RuntimeException( 'Could not start class import.' );
 		}
 
 		try {
-			[ 'result' => $result, 'changes' => $changes ] = self::do_import( $active_kit, $classes_dir, $imported_classes_order, $conflict_resolution );
+			[ 'result' => $result, 'changes' => $changes ] = self::do_import( $active_kit, $classes_dir, $imported_classes_order, $conflict_resolution, $replacement );
+			if ( 'override-all' === $conflict_resolution && count( $result['created'] ) !== count( $imported_classes_order ) ) {
+				throw new \RuntimeException( 'Incomplete class replacement.' );
+			}
 			if ( false === $wpdb->query( 'COMMIT' ) ) {
 				throw new \RuntimeException( 'Could not commit class import.' );
 			}
@@ -84,11 +98,56 @@ class Import_Utils {
 		return $result;
 	}
 
+	private static function read_item( string $dir, string $id, Style_Parser $parser ): array {
+		$file = rtrim( $dir, '/\\' ) . '/' . $id . '.json';
+		if ( ! preg_match( '/\A[A-Za-z0-9_-]+\z/', $id ) || is_link( $file ) || ! is_file( $file ) || ! is_readable( $file ) ) {
+			return [ 'is_valid' => false, 'error' => self::ERROR_FILE_NOT_FOUND ];
+		}
+		$raw = json_decode( file_get_contents( $file ), true );
+		if ( ! is_array( $raw ) ) {
+			return [ 'is_valid' => false, 'error' => self::ERROR_INVALID_JSON ];
+		}
+		return self::sanitize_item( $id, $raw, $parser );
+	}
+
+	private static function prepare_replacement( string $dir, array $order ): array {
+		$items = [];
+		$failed = [];
+		$labels = [];
+		$parser = Style_Parser::make( Style_Schema::get() );
+		foreach ( $order as $entry ) {
+			if ( count( $items ) >= Global_Classes_REST_API::MAX_ITEMS ) {
+				$failed[] = [ 'import_entry' => $entry, 'error' => self::ERROR_LIMIT_REACHED ];
+				break;
+			}
+			$check = self::validate_class_entry( $entry );
+			if ( ! $check['is_valid'] ) {
+				$failed[] = [ 'import_entry' => $entry, 'error' => $check['error'] ];
+				continue;
+			}
+			$id = $entry['id'];
+			$item = self::read_item( $dir, $id, $parser );
+			if ( ! $item['is_valid'] ) {
+				$failed[] = [ 'import_entry' => $entry, 'error' => $item['error'] ];
+				continue;
+			}
+			$label = strtolower( $item['sanitized']['label'] );
+			if ( isset( $items[ $id ] ) || isset( $labels[ $label ] ) || strtolower( $entry['label'] ) !== $label ) {
+				$failed[] = [ 'import_entry' => $entry, 'error' => self::ERROR_INVALID_PROPS ];
+				continue;
+			}
+			$items[ $id ] = $item['sanitized'];
+			$labels[ $label ] = true;
+		}
+		return [ 'items' => $items, 'failed' => $failed ];
+	}
+
 	private static function do_import(
 		Kit $active_kit,
 		string $classes_dir,
 		array $imported_classes_order,
-		string $conflict_resolution
+		string $conflict_resolution,
+		array $replacement
 	): array {
 		$added_classes_order = [];
 		$added_classes_labels = [];
@@ -148,31 +207,15 @@ class Import_Utils {
 				continue;
 			}
 
-			$class_file = $classes_dir . '/' . $import_entry['id'] . '.json';
-			if ( ! file_exists( $class_file ) ) {
-				$result['failed'][] = [
-					'import_entry' => $import_entry,
-					'error' => self::ERROR_FILE_NOT_FOUND,
-				];
-				continue;
-			}
-
-			$raw_item = json_decode( file_get_contents( $class_file ), true );
-			if ( ! is_array( $raw_item ) ) {
-				$result['failed'][] = [
-					'import_entry' => $import_entry,
-					'error' => self::ERROR_INVALID_JSON,
-				];
-				continue;
-			}
-
-			[ 'is_valid' => $is_valid, 'error' => $sanitize_error, 'sanitized' => $sanitized_item ] = self::sanitize_item( $import_entry['id'], $raw_item, $style_parser );
-			if ( ! $is_valid ) {
-				$result['failed'][] = [
-					'import_entry' => $import_entry,
-					'error' => $sanitize_error,
-				];
-				continue;
+			if ( 'override-all' === $conflict_resolution ) {
+				$sanitized_item = $replacement[ $import_entry['id'] ];
+			} else {
+				$item = self::read_item( $classes_dir, $import_entry['id'], $style_parser );
+				if ( ! $item['is_valid'] ) {
+					$result['failed'][] = [ 'import_entry' => $import_entry, 'error' => $item['error'] ];
+					continue;
+				}
+				$sanitized_item = $item['sanitized'];
 			}
 
 			if ( 'replace' === $action ) {

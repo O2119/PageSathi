@@ -262,7 +262,6 @@ class PageSathi_Content extends Import_Runner_Base {
 	}
 
 	private function backfill_parents() {
-		global $wpdb;
 
 		// Find parents for post orphans.
 		foreach ( $this->post_orphans as $child_id => $parent_id ) {
@@ -277,9 +276,11 @@ class PageSathi_Content extends Import_Runner_Base {
 				$local_parent_id = $this->processed_posts[ $parent_id ];
 			}
 
-			if ( $local_child_id && $local_parent_id ) {
-				$wpdb->update( $wpdb->posts, [ 'post_parent' => $local_parent_id ], [ 'ID' => $local_child_id ], '%d', '%d' );
-				clean_post_cache( $local_child_id );
+			if ( $local_child_id && $local_parent_id && (int) $local_child_id !== (int) $local_parent_id ) {
+				wp_update_post( [
+					'ID' => (int) $local_child_id,
+					'post_parent' => (int) $local_parent_id,
+				] );
 			}
 		}
 	}

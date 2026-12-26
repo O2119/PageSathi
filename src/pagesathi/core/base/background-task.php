@@ -27,6 +27,10 @@ abstract class Background_Task extends WP_Background_Process {
 	protected $legacy_identifiers = [];
 
 	protected function get_queue_identifiers() {
+		if ( ! $this->is_queue_site() ) {
+			return [];
+		}
+
 		$legacy = $this->manager::can_read_legacy_state() ? $this->legacy_identifiers : [];
 		return array_values( array_unique( array_merge( [ $this->identifier ], $legacy ) ) );
 	}
@@ -36,46 +40,150 @@ abstract class Background_Task extends WP_Background_Process {
 	}
 
 	protected function is_process_running() {
+		if ( ! $this->is_queue_site() ) {
+			return true;
+		}
+
 		foreach ( $this->get_queue_identifiers() as $identifier ) {
 			if ( get_site_transient( $identifier . '_process_lock' ) ) {
 				return true;
 			}
 		}
-		global $wpdb;
-		$value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $this->get_process_lock_key() ) );
+		$value = $this->read_lease();
+		if ( false === $value ) {
+			// A failed ownership check cannot establish that the queue is available.
+			return true;
+		}
 		$lease = is_string( $value ) ? json_decode( $value, true ) : null;
 		return is_array( $lease ) && isset( $lease['expires'] ) && $lease['expires'] > microtime( true );
+	}
+
+	// Never use cached options for a worker lease shared by concurrent processes.
+	private function read_lease() {
+		global $wpdb;
+		$key = $this->get_process_lock_key();
+		$value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key ) );
+		if ( $wpdb->last_error ) {
+			return false;
+		}
+
+		// A long-running request may still remember a previous owner or an earlier miss.
+		// Invalidate inconsistent entries without publishing a potentially superseded lease.
+		$cached = wp_cache_get( $key, 'options' );
+		if ( false !== $cached && $cached !== $value ) {
+			wp_cache_delete( $key, 'options' );
+		}
+		if ( null !== $value ) {
+			$missing = wp_cache_get( 'notoptions', 'options', true );
+			if ( is_array( $missing ) && isset( $missing[ $key ] ) ) {
+				unset( $missing[ $key ] );
+				wp_cache_set( 'notoptions', $missing, 'options' );
+			}
+		}
+		return $value;
+	}
+
+	private function release_lease( string $owner ): bool {
+		global $wpdb;
+		$key = $this->get_process_lock_key();
+		$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $key, $owner ) );
+		wp_cache_delete( $key, 'options' );
+		return 1 === $deleted;
 	}
 
 	protected function get_process_lock_key() {
 		return 'pagesathi_background_lock_' . md5( $this->identifier );
 	}
 
+	/**
+	 * The SQLite drop-in may start a second deferred write while the owner
+	 * is publishing its transient. Serialize these short operations locally.
+	 * Keep the empty lock file in place so concurrent processes use one inode.
+	 * The option row remains authoritative, including on hosts without flock.
+	 */
+	private function sqlite_lease_writer() {
+		if ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE || ! defined( 'FQDB' ) || ! is_file( FQDB ) ) {
+			return null;
+		}
+
+		$path = FQDB . '.pagesathi-queue.lock';
+		if ( is_link( $path ) || ( file_exists( $path ) && ! is_file( $path ) ) ) {
+			return null;
+		}
+		try {
+			$file = new \SplFileObject( $path, 'c' );
+		} catch ( \RuntimeException $error ) {
+			// A read-only directory may still allow the underlying database to work.
+			return null;
+		}
+
+		// Keep the wait bounded if a transient callback starts another worker.
+		for ( $attempt = 0; $attempt < 20; ++$attempt ) {
+			$busy = 0;
+			if ( $file->flock( LOCK_EX | LOCK_NB, $busy ) ) {
+				return $file;
+			}
+			if ( ! $busy ) {
+				return null;
+			}
+			usleep( 5000 );
+		}
+		return false;
+	}
+
 	/** Acquire a single per-blog lease atomically; a transient alone has a check/set race. */
 	protected function lock_process() {
-		global $wpdb;
 		if ( $this->is_process_running() ) {
 			return false;
 		}
 		$duration = property_exists( $this, 'queue_lock_time' ) ? $this->queue_lock_time : 60;
-		foreach ( $this->get_queue_identifiers() as $identifier ) {
-			if ( $identifier !== $this->identifier ) {
-				$duration = apply_filters( $identifier . '_queue_lock_time', $duration );
+		$duration = max( 1, (int) $this->filter_queue_setting( '_queue_lock_time', $duration, $this->get_queue_identifiers() ) );
+		if ( ! $this->is_queue_site() ) {
+			return false;
+		}
+		$writer = $this->sqlite_lease_writer();
+		if ( false === $writer ) {
+			return false;
+		}
+		try {
+			// Recheck after waiting. A competing owner may have finished acquiring its lease.
+			if ( $writer && $this->is_process_running() ) {
+				return false;
+			}
+			return $this->acquire_lease( $duration );
+		} finally {
+			if ( $writer ) {
+				$writer->flock( LOCK_UN );
 			}
 		}
-		$duration = max( 1, (int) apply_filters( $this->identifier . '_queue_lock_time', $duration ) );
+	}
+
+	private function acquire_lease( int $duration ): bool {
+		global $wpdb;
 		$key = $this->get_process_lock_key();
 		$value = wp_json_encode( [ 'owner' => wp_generate_uuid4(), 'expires' => microtime( true ) + $duration ] );
 		$insert = function () use ( $wpdb, $key, $value ) {
-			return 1 === $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $key, $value ) );
+			$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $key, $value ) );
+			if ( 1 !== $inserted ) {
+				return false;
+			}
+
+			// Like add_option(), invalidate a cached miss as well as the previous value.
+			wp_cache_delete( $key, 'options' );
+			$notoptions = wp_cache_get( 'notoptions', 'options', true );
+			if ( is_array( $notoptions ) && isset( $notoptions[ $key ] ) ) {
+				unset( $notoptions[ $key ] );
+				wp_cache_set( 'notoptions', $notoptions, 'options' );
+			}
+			return true;
 		};
 		$acquired = $insert();
 		if ( ! $acquired ) {
-			$previous = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key ) );
+			$previous = $this->read_lease();
 			$lease = is_string( $previous ) ? json_decode( $previous, true ) : null;
 			if ( is_array( $lease ) && isset( $lease['expires'] ) && $lease['expires'] <= microtime( true ) ) {
 				// Compare-and-delete protects a successor that acquired an expired lease first.
-				$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $key, $previous ) );
+				$this->release_lease( $previous );
 				$acquired = $insert();
 			}
 		}
@@ -84,21 +192,28 @@ abstract class Background_Task extends WP_Background_Process {
 		}
 		$this->process_lock_value = $value;
 		$this->start_time = time();
-		wp_cache_delete( $key, 'options' );
 		set_site_transient( $this->identifier . '_process_lock', microtime(), $duration );
 		return true;
 	}
 
 	protected function unlock_process() {
-		global $wpdb;
+		if ( ! $this->is_queue_site() ) {
+			return $this;
+		}
+
 		if ( null !== $this->process_lock_value ) {
-			$key = $this->get_process_lock_key();
-			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $key, $this->process_lock_value ) );
-			if ( 1 === $deleted ) {
-				delete_site_transient( $this->identifier . '_process_lock' );
+			$writer = $this->sqlite_lease_writer();
+			try {
+				// Always attempt the owner-checked release, even if the local writer is busy.
+				if ( $this->release_lease( $this->process_lock_value ) ) {
+					delete_site_transient( $this->identifier . '_process_lock' );
+				}
+				$this->process_lock_value = null;
+			} finally {
+				if ( $writer ) {
+					$writer->flock( LOCK_UN );
+				}
 			}
-			wp_cache_delete( $key, 'options' );
-			$this->process_lock_value = null;
 		}
 		return $this;
 	}
@@ -120,6 +235,9 @@ abstract class Background_Task extends WP_Background_Process {
 	}
 
 	public function maybe_handle() {
+		if ( ! $this->is_queue_site() ) {
+			wp_die( -1, '', [ 'response' => 403 ] );
+		}
 		session_write_close();
 		$this->verify_transport_nonce( $this->identifier );
 		if ( ! $this->is_process_running() && ! $this->is_queue_empty() ) {
@@ -176,6 +294,10 @@ abstract class Background_Task extends WP_Background_Process {
 	 * Updater will still run via cron job if this fails for any reason.
 	 */
 	public function dispatch() {
+		if ( ! $this->is_queue_site() ) {
+			return;
+		}
+
 		$dispatched = parent::dispatch();
 
 		// A failed loopback must not interrupt the visitor who triggered an upgrade.
@@ -186,42 +308,178 @@ abstract class Background_Task extends WP_Background_Process {
 	}
 
 	/**
-	 * Internal upgrade reads only. Callers bind dynamic values with wpdb::prepare.
-	 * Reject non-SELECT or compound statements before adding the batch limit.
+	 * Recognize the two historic PageSathi Pro upgrade requests. Never execute
+	 * their SQL text. Translate only the known shapes into fixed operations.
 	 */
-	public function query_col( $sql ) {
+	private function legacy_upgrade_request( string $request ): array {
 		global $wpdb;
+		$request = preg_replace( '/\s+/', ' ', trim( $request, " \t\r\n;" ) );
+		$widget = 'SELECT `post_id` FROM `' . $wpdb->postmeta . '` WHERE `meta_key` = "_pagesathi_data" AND `meta_value` LIKE \'%"widgetType":"';
+		$end = '"%\'';
+		if ( 0 === strpos( $request, $widget ) && substr( $request, -strlen( $end ) ) === $end ) {
+			$id = substr( $request, strlen( $widget ), -strlen( $end ) );
+			if ( preg_match( '/\A[a-zA-Z0-9_-]+\z/', $id ) ) {
+				return [ 'widgetType', $id ];
+			}
+		}
+		$popup = "SELECT pm1.post_id FROM {$wpdb->postmeta} AS pm1 LEFT JOIN {$wpdb->postmeta} AS pm2 ON (pm1.post_id = pm2.post_id)"
+			. " WHERE pm1.meta_key = '" . Document::LEGACY_TYPE_META_KEY . "' AND pm1.meta_value = 'popup'"
+			. " AND pm2.`meta_key` = '" . Document::PAGE_META_KEY . "' AND pm2.`meta_value` LIKE '%border_radius%'";
+		if ( $request === $popup ) {
+			return [ 'popup', '' ];
+		}
+		throw new \InvalidArgumentException( 'Unsupported legacy upgrade request.' );
+	}
 
-		if ( ! is_string( $sql ) ) {
-			throw new \InvalidArgumentException( 'Expected an upgrade SELECT.' );
+	/**
+	 * @internal Accept only named PageSathi upgrade operations and bound values.
+	 */
+	public function query_col( $request ) {
+		if ( is_string( $request ) ) {
+			$request = $this->legacy_upgrade_request( $request );
 		}
-		$sql = rtrim( trim( $sql ), ';' );
-		if ( ! preg_match( '/\ASELECT\s/i', $sql ) || false !== strpos( $sql, ';' ) || false !== strpos( $sql, "\0" ) ) {
-			throw new \InvalidArgumentException( 'Expected one upgrade SELECT.' );
+		if ( ! is_array( $request ) || ! is_string( $request[0] ?? null ) || ! is_string( $request[1] ?? null ) ) {
+			throw new \InvalidArgumentException( 'Invalid upgrade request.' );
 		}
+		[ $operation, $value ] = $request;
 		$offset = max( 0, (int) $this->get_current_offset() );
 		$limit = (int) $this->get_limit();
 		if ( $limit <= 0 ) {
 			throw new \InvalidArgumentException( 'Expected a positive batch size.' );
 		}
-
-		// Add Calc.
-		$item = $this->get_current_item();
-		if ( empty( $item['total'] ) ) {
-			$sql = preg_replace( '/^SELECT/i', 'SELECT SQL_CALC_FOUND_ROWS', $sql );
-		}
-
-		// Upgrade callers supply a finished SELECT with values bound at the call site.
-		// Escape literal percent signs before adding the two pagination placeholders.
-		$sql = str_replace( '%', '%%', rtrim( $sql, "; \t\n\r" ) );
-		$sql .= ' LIMIT %d, %d;';
-
-		$results = $wpdb->get_col( $wpdb->prepare( $sql, $offset, $limit ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-
+		$results = $this->upgrade_column( $operation, $value, $offset, $limit, false );
 		if ( ! empty( $results ) ) {
-			$this->set_total();
+			if ( empty( $this->current_item['total'] ) ) {
+				// A partial page already establishes the total without a second query.
+				$this->batch_total = count( $results ) < $limit
+					? ( 'untyped' === $operation ? 0 : $offset ) + count( $results )
+					: (int) ( $this->upgrade_column( $operation, $value, 0, $limit, true )[0] ?? 0 );
+				$this->set_total();
+			}
+			// Saving a template type removes a row from the next result set.
+			if ( 'untyped' === $operation ) {
+				$this->current_item['untyped_cursor'] = (int) end( $results );
+			}
 		}
+		return $results;
+	}
 
+	private $batch_total = 0;
+
+	/** Each operation has a fixed count and a matching, ordered page query. */
+	private function upgrade_column( string $operation, string $value, int $offset, int $limit, bool $count ): array {
+		global $wpdb;
+		// Each branch binds the operation's data and pagination separately.
+		switch ( $operation ) {
+			case 'widgetType':
+			case 'elType':
+				if ( '' === $value ) {
+					throw new \InvalidArgumentException( 'Missing element name.' );
+				}
+				$pattern = '%' . $wpdb->esc_like( '"' . $operation . '":"' . $value . '"' ) . '%';
+				if ( $count ) {
+					$sql = $wpdb->prepare(
+						"SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta}
+						 WHERE meta_key = '_pagesathi_data' AND meta_value LIKE %s",
+						$pattern
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+						 WHERE meta_key = '_pagesathi_data' AND meta_value LIKE %s ORDER BY post_id LIMIT %d, %d",
+						$pattern, $offset, $limit
+					);
+				}
+				break;
+			case 'images':
+				if ( $count ) {
+					$sql = $wpdb->prepare(
+						"SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta}
+						 WHERE meta_key = '_pagesathi_data' AND (meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s)",
+						'%"widgetType":"image"%', '%"widgetType":"theme-post-featured-image"%',
+						'%"widgetType":"theme-site-logo"%', '%"widgetType":"woocommerce-category-image"%'
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+						 WHERE meta_key = '_pagesathi_data' AND (meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s)
+						 ORDER BY post_id LIMIT %d, %d",
+						'%"widgetType":"image"%', '%"widgetType":"theme-post-featured-image"%',
+						'%"widgetType":"theme-site-logo"%', '%"widgetType":"woocommerce-category-image"%', $offset, $limit
+					);
+				}
+				break;
+			case 'untyped':
+				if ( $count ) {
+					$sql = $wpdb->prepare(
+						"SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+						 INNER JOIN {$wpdb->postmeta} m ON p.ID = m.post_id
+						 LEFT JOIN {$wpdb->postmeta} t ON p.ID = t.post_id AND t.meta_key = %s
+						 WHERE p.post_status <> 'inherit' AND m.meta_key = '_pagesathi_data' AND t.post_id IS NULL AND p.ID > %d",
+						Document::LEGACY_TYPE_META_KEY, (int) ( $this->current_item['untyped_cursor'] ?? 0 )
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+						 INNER JOIN {$wpdb->postmeta} m ON p.ID = m.post_id
+						 LEFT JOIN {$wpdb->postmeta} t ON p.ID = t.post_id AND t.meta_key = %s
+						 WHERE p.post_status <> 'inherit' AND m.meta_key = '_pagesathi_data' AND t.post_id IS NULL AND p.ID > %d
+						 ORDER BY p.ID LIMIT %d, %d",
+						Document::LEGACY_TYPE_META_KEY, (int) ( $this->current_item['untyped_cursor'] ?? 0 ), 0, $limit
+					);
+				}
+				break;
+			case 'family':
+				if ( $count ) {
+					$sql = $wpdb->prepare(
+						"SELECT COUNT(DISTINCT c.ID) FROM {$wpdb->posts} p
+						 INNER JOIN {$wpdb->posts} c ON (p.ID = c.post_parent OR p.ID = c.ID)
+						 WHERE p.post_type = %s",
+						$value
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"SELECT DISTINCT c.ID FROM {$wpdb->posts} p
+						 INNER JOIN {$wpdb->posts} c ON (p.ID = c.post_parent OR p.ID = c.ID)
+						 WHERE p.post_type = %s ORDER BY c.ID LIMIT %d, %d",
+						$value, $offset, $limit
+					);
+				}
+				break;
+			case 'popup':
+				if ( $count ) {
+					$sql = $wpdb->prepare(
+						"SELECT COUNT(DISTINCT pm1.post_id) FROM {$wpdb->postmeta} pm1
+						 INNER JOIN {$wpdb->postmeta} pm2 ON pm1.post_id = pm2.post_id
+						 WHERE pm1.meta_key = %s AND pm1.meta_value = 'popup' AND pm2.meta_key = %s AND pm2.meta_value LIKE %s",
+						Document::LEGACY_TYPE_META_KEY, Document::PAGE_META_KEY, '%border_radius%'
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"SELECT DISTINCT pm1.post_id FROM {$wpdb->postmeta} pm1
+						 INNER JOIN {$wpdb->postmeta} pm2 ON pm1.post_id = pm2.post_id
+						 WHERE pm1.meta_key = %s AND pm1.meta_value = 'popup' AND pm2.meta_key = %s AND pm2.meta_value LIKE %s
+						 ORDER BY pm1.post_id LIMIT %d, %d",
+						Document::LEGACY_TYPE_META_KEY, Document::PAGE_META_KEY, '%border_radius%', $offset, $limit
+					);
+				}
+				break;
+			default:
+				throw new \InvalidArgumentException( 'Unknown upgrade operation.' );
+		}
+		// Cache only IDs or counts, never document bodies. The prepared query includes the cursor.
+		$key = 'batch:' . wp_cache_get_last_changed( 'posts' ) . ':' . md5( $sql );
+		$cached = wp_cache_get( $key, 'pagesathi_upgrades' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$results = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Each fixed statement is prepared above.
+		if ( $wpdb->last_error ) {
+			throw new \RuntimeException( 'Could not read the PageSathi upgrade batch.' );
+		}
+		if ( count( $results ) <= 1000 ) {
+			wp_cache_set( $key, $results, 'pagesathi_upgrades', 60 );
+		}
 		return $results;
 	}
 
@@ -239,13 +497,10 @@ abstract class Background_Task extends WP_Background_Process {
 	}
 
 	public function set_total() {
-		global $wpdb;
-
-		if ( empty( $this->current_item['total'] ) ) {
-			$total_rows = $wpdb->get_var( 'SELECT FOUND_ROWS();' );
-			$total_iterates = ceil( $total_rows / $this->get_limit() );
-			$this->current_item['total'] = $total_iterates;
+		if ( empty( $this->current_item['total'] ) && $this->batch_total > 0 ) {
+			$this->current_item['total'] = ceil( $this->batch_total / $this->get_limit() );
 		}
+		$this->batch_total = 0;
 	}
 
 	/**
@@ -261,6 +516,10 @@ abstract class Background_Task extends WP_Background_Process {
 	}
 
 	public function continue_run() {
+		if ( ! $this->is_queue_site() ) {
+			return;
+		}
+
 		// Used to fire an action added in WP_Background_Process::_construct() that calls WP_Background_Process::handle_cron_healthcheck().
 		// This method will make sure the database updates are executed even if cron is disabled. Nothing will happen if the updates are already running.
 		do_action( $this->cron_hook_identifier );
@@ -303,13 +562,19 @@ abstract class Background_Task extends WP_Background_Process {
 			return;
 		}
 
-		$this->handle();
+		if ( ! $this->batch_storage_failed ) {
+			$this->handle();
+		}
 	}
 
 	/**
 	 * Schedule fallback event.
 	 */
 	protected function schedule_event() {
+		if ( ! $this->is_queue_site() ) {
+			return;
+		}
+
 		foreach ( $this->get_queue_identifiers() as $identifier ) {
 			if ( wp_next_scheduled( $identifier . '_cron' ) ) {
 				return;
@@ -350,8 +615,19 @@ abstract class Background_Task extends WP_Background_Process {
 			$this->manager->on_runner_start();
 			do {
 				$batch = $this->get_batch();
+				if ( $this->batch_storage_failed ) {
+					$this->schedule_event();
+					return;
+				}
 
+				if ( '' === $batch->key ) {
+					break;
+				}
 				foreach ( $batch->data as $key => $value ) {
+					// A previous callback may have switched sites without restoring the original one.
+					if ( ! $this->is_queue_site() ) {
+						return;
+					}
 					$task = $this->task( $value );
 
 					if ( false !== $task ) {
@@ -371,6 +647,10 @@ abstract class Background_Task extends WP_Background_Process {
 					$this->update( $batch->key, $batch->data );
 				} else {
 					$this->delete( $batch->key );
+				}
+				if ( $this->batch_storage_failed ) {
+					$this->schedule_event();
+					return;
 				}
 			} while ( ! $this->batch_limit_exceeded() && ! $this->is_queue_empty() );
 		} catch ( \Throwable $error ) {
@@ -456,11 +736,14 @@ abstract class Background_Task extends WP_Background_Process {
 
 			$this->current_item = $item;
 
-			$result = (bool) call_user_func( $compatible_callback, $this );
-
-			// get back the updated item.
-			$item = $this->current_item;
-			$this->current_item = null;
+			try {
+				$result = (bool) call_user_func( $compatible_callback, $this );
+				$item = $this->current_item;
+			} finally {
+				// Never let a failed callback leak its cursor or pending count into a retry.
+				$this->current_item = null;
+				$this->batch_total = 0;
+			}
 
 			if ( $result ) {
 				if ( empty( $item['total'] ) ) {
@@ -487,13 +770,11 @@ abstract class Background_Task extends WP_Background_Process {
 	 * @return array
 	 */
 	public function schedule_cron_healthcheck( $schedules ) {
-		$interval = 5;
-		foreach ( $this->get_queue_identifiers() as $identifier ) {
-			if ( $identifier !== $this->identifier ) {
-				$interval = apply_filters( $identifier . '_cron_interval', $interval );
-			}
+		if ( ! $this->is_queue_site() ) {
+			return $schedules;
 		}
-		$interval = apply_filters( $this->identifier . '_cron_interval', $interval );
+
+		$interval = $this->filter_queue_setting( '_cron_interval', 5, $this->get_queue_identifiers() );
 		foreach ( $this->get_queue_identifiers() as $identifier ) {
 			$schedules[ $identifier . '_cron_interval' ] = [
 				'interval' => MINUTE_IN_SECONDS * $interval,
@@ -519,20 +800,21 @@ abstract class Background_Task extends WP_Background_Process {
 	 * @return self
 	 */
 	public function delete_all_batches() {
-		global $wpdb;
-		// Snapshot the matching keys before invoking deletion hooks. Use the option API
-		// so a persistent object cache cannot keep returning deleted queue entries.
+		// Snapshot before deletion hooks run. Jobs submitted by hooks belong to the next run.
 		$keys = [];
 		foreach ( $this->get_queue_patterns() as $pattern ) {
-			$matches = is_multisite()
-				? $wpdb->get_col( $wpdb->prepare( "SELECT meta_key FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key LIKE %s", get_current_network_id(), $pattern ) )
-				: $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern ) );
-			foreach ( $matches as $key ) {
-				$keys[ $key ] = true;
+			foreach ( $this->read_batch_rows( $pattern, false, PHP_INT_MAX ) as $row ) {
+				$keys[ $row->batch_key ] = true;
+			}
+			if ( $this->batch_storage_failed ) {
+				return $this;
 			}
 		}
 		foreach ( array_keys( $keys ) as $key ) {
-			delete_site_option( $key );
+			if ( ! $this->is_queue_site() || ! delete_site_option( $key ) ) {
+				$this->batch_storage_failed = true;
+				break;
+			}
 		}
 		return $this;
 	}
@@ -544,7 +826,9 @@ abstract class Background_Task extends WP_Background_Process {
 	 */
 	public function kill_process() {
 		$this->delete_all_batches();
-		$this->clear_scheduled_event();
+		if ( ! $this->batch_storage_failed ) {
+			$this->clear_scheduled_event();
+		}
 	}
 
 	public function set_current_item( $item ) {
@@ -562,10 +846,11 @@ abstract class Background_Task extends WP_Background_Process {
 
 	public function __construct( $manager ) {
 		$this->manager = $manager;
-		$this->prefix = 'pagesathi_' . get_current_blog_id();
+		$this->queue_blog_id = get_current_blog_id();
+		$this->prefix = 'pagesathi_' . $this->queue_blog_id;
 		$this->action = $this->manager->get_action();
 		foreach ( $this->manager->get_legacy_actions() as $action ) {
-			$this->legacy_identifiers[] = 'elementor_' . get_current_blog_id() . '_' . $action;
+			$this->legacy_identifiers[] = 'elementor_' . $this->queue_blog_id . '_' . $action;
 		}
 		parent::__construct();
 		foreach ( $this->get_queue_identifiers() as $identifier ) {

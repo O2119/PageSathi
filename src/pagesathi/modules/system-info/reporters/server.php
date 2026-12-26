@@ -284,16 +284,10 @@ class Server extends Base {
 	public function get_mysql_version() {
 		global $wpdb;
 
-		static $versions = [];
-		$connection = spl_object_id( $wpdb );
-		if ( isset( $versions[ $connection ] ) ) {
-			return $versions[ $connection ];
-		}
-		$details = $wpdb->get_results( "SHOW VARIABLES WHERE `Variable_name` IN ( 'version_comment', 'innodb_version' )", OBJECT_K );
-		$label = $details['version_comment']->Value ?? 'MySQL';
-		$version = $details['innodb_version']->Value ?? $wpdb->db_version();
-		$versions[ $connection ] = [ 'value' => $label . ' v' . $version ];
-		return $versions[ $connection ];
+		// Ask the active database driver, including drop-ins that do not support SHOW.
+		$server = $wpdb->db_server_info();
+		$version = is_string( $server ) && '' !== $server ? $server : $wpdb->db_version();
+		return [ 'value' => sanitize_text_field( $version ) ];
 	}
 
 	/**

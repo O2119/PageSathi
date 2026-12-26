@@ -449,7 +449,10 @@ abstract class Widget_Base extends Element_Base {
 	 */
 	protected function parse_text_editor( $content ) {
 		/** This filter is documented in wp-includes/widgets/class-wp-widget-text.php */
-		$content = apply_filters( 'widget_text', $content, $this->get_settings() );
+		// Provide a per-render WordPress context without registering a sidebar widget.
+		$context = new \WP_Widget_Text();
+		$context->_set( 'pagesathi-' . $this->get_id() );
+		$content = apply_filters( 'widget_text', $content, $this->get_settings(), $context );
 
 		$content = shortcode_unautop( $content );
 		$content = do_shortcode( $content );

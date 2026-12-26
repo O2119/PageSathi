@@ -30,8 +30,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Reconcile_Downgraded_Posts extends Base_Migration {
 	use Has_Kit_Dependency;
 
-	private const QUERY_LIMIT = 10; // Just a safety measurement to make sure we have a big-enough sample size of new edits' versions
-
 	private const POST_STORAGE_INTRO_VERSION = '4.1.0';
 
 	private $should_overwrite = null;
@@ -153,32 +151,42 @@ class Reconcile_Downgraded_Posts extends Base_Migration {
 		$cutoff = gmdate( 'Y-m-d H:i:s', (int) $intro_ts );
 		$cpt = Global_Class_Post_Type::CPT;
 
-		$versions = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT pm.meta_value
-				FROM {$wpdb->postmeta} pm
-				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-					AND p.post_type <> %s
-				WHERE ( pm.meta_key = %s OR ( pm.meta_key = %s AND NOT EXISTS (
-					SELECT 1 FROM {$wpdb->postmeta} active_version
-					WHERE active_version.post_id = pm.post_id AND active_version.meta_key = %s
-				) ) )
-					AND pm.meta_value <> %s
-					AND p.post_modified_gmt > %s
-				ORDER BY pm.meta_value ASC
-				LIMIT %d",
-				$cpt,
-				Document::VERSION_META_KEY,
-				Document::LEGACY_VERSION_META_KEY,
-				Document::VERSION_META_KEY,
-				self::POST_STORAGE_INTRO_VERSION,
-				$cutoff,
-				self::QUERY_LIMIT
-			)
-		);
+		// Compare distinct versions in PHP. A lexical sample can miss a downgrade.
+		$cache_key = 'versions:' . $intro_ts . ':' . self::POST_STORAGE_INTRO_VERSION . ':' . wp_cache_get_last_changed( 'posts' );
+		$versions = wp_cache_get( $cache_key, 'pagesathi_upgrades' );
+		if ( false === $versions ) {
+			$versions = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT DISTINCT pm.meta_value
+					FROM {$wpdb->postmeta} pm
+					INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+						AND p.post_type <> %s
+					WHERE ( pm.meta_key = %s OR ( pm.meta_key = %s AND NOT EXISTS (
+						SELECT 1 FROM {$wpdb->postmeta} active_version
+						WHERE active_version.post_id = pm.post_id AND active_version.meta_key = %s
+					) ) )
+						AND pm.meta_value <> %s
+						AND p.post_modified_gmt > %s
+					AND pm.meta_value <> ''",
+					$cpt,
+					Document::VERSION_META_KEY,
+					Document::LEGACY_VERSION_META_KEY,
+					Document::VERSION_META_KEY,
+					self::POST_STORAGE_INTRO_VERSION,
+					$cutoff
+				)
+			);
+			// A read failure is not a decision to skip reconciliation.
+			if ( $wpdb->last_error || ! is_array( $versions ) ) {
+				throw new \RuntimeException( 'Could not check document versions for reconciliation.' );
+			}
+			if ( count( $versions ) <= 200 ) {
+				wp_cache_set( $cache_key, $versions, 'pagesathi_upgrades', 60 );
+			}
+		}
 
 		foreach ( $versions as $version ) {
-			if ( ! is_string( $version ) || '' === $version ) {
+			if ( ! is_string( $version ) || ! preg_match( '/\A[0-9]+(?:\.[0-9]+){1,3}(?:[-.]?(?:alpha|beta|rc|dev|pl|p)[.-]?[0-9]*)?\z/i', $version ) ) {
 				continue;
 			}
 

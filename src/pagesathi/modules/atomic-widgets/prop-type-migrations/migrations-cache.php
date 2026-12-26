@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Migrations_Cache {
 	private const MIGRATIONS_STATE_META_KEY = '_pagesathi_migrations_state';
-	private const LEGACY_MIGRATIONS_STATE_META_KEY = '_elementor_migrations_state';
+	private const GENERATION_OPTION = 'pagesathi_migration_cache_generation';
 
 	/**
 	 * Is data already migrated?
@@ -29,10 +29,6 @@ class Migrations_Cache {
 		}
 
 		$stored_state = get_post_meta( $id, $cache_meta_key, true );
-		if ( '' === $stored_state ) {
-			$stored_state = get_post_meta( $id, self::get_cache_meta_key( $data_identifier, self::LEGACY_MIGRATIONS_STATE_META_KEY ), true );
-		}
-
 		return $current_state === $stored_state;
 	}
 
@@ -59,33 +55,12 @@ class Migrations_Cache {
 	public static function clear_migration_cache( int $id, string $data_identifier ): void {
 		$cache_meta_key = self::get_cache_meta_key( $data_identifier );
 		delete_post_meta( $id, $cache_meta_key );
-		delete_post_meta( $id, self::get_cache_meta_key( $data_identifier, self::LEGACY_MIGRATIONS_STATE_META_KEY ) );
 	}
 
+	/** Rotate the per-site marker without enumerating other plugins' post metadata. */
 	public static function clear_all(): void {
-		global $wpdb;
-
-		$keys = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s OR meta_key LIKE %s",
-				$wpdb->esc_like( self::MIGRATIONS_STATE_META_KEY . '_' ) . '%',
-				$wpdb->esc_like( self::LEGACY_MIGRATIONS_STATE_META_KEY . '_' ) . '%'
-			)
-		);
-
-		if ( $wpdb->last_error ) {
-			Logger::error( 'Failed to read migration cache keys', [
-				'error' => $wpdb->last_error,
-			] );
-			return;
-		}
-
-		foreach ( $keys as $key ) {
-			if ( ! delete_post_meta_by_key( $key ) ) {
-				Logger::warning( 'No migration cache entries were cleared for this key', [
-					'meta_key' => $key,
-				] );
-			}
+		if ( ! update_option( self::GENERATION_OPTION, wp_generate_uuid4(), false ) ) {
+			Logger::error( 'Migration cache invalidation failed' );
 		}
 	}
 
@@ -99,8 +74,8 @@ class Migrations_Cache {
 		return $fingerprint;
 	}
 
-	private static function get_cache_meta_key( string $data_identifier, string $prefix = self::MIGRATIONS_STATE_META_KEY ): string {
-		return $prefix . '_' . substr( md5( $data_identifier ), 0, 4 );
+	private static function get_cache_meta_key( string $data_identifier ): string {
+		return self::MIGRATIONS_STATE_META_KEY . '_' . substr( md5( $data_identifier ), 0, 4 );
 	}
 
 	private static function get_migration_state( string $manifest_hash ): string {
@@ -108,6 +83,8 @@ class Migrations_Cache {
 			return '';
 		}
 
-		return self::get_version_fingerprint() . ':' . $manifest_hash;
+		$generation = get_option( self::GENERATION_OPTION, '' );
+		$state = self::get_version_fingerprint() . ':' . $manifest_hash;
+		return '' === $generation ? $state : $generation . ':' . $state;
 	}
 }

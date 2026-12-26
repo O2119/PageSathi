@@ -44,7 +44,7 @@ class Module extends BaseModule {
 
 	public static function is_new_woocommerce_product_editor_page() {
 		$page = \PageSathi_View_Query::token( 'page' );
-		$path = is_string( $_GET['path'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : null;
+		$path = \PageSathi_View_Query::admin_path();
 
 		if ( ! isset( $page ) || 'wc-admin' !== $page || ! isset( $path ) ) {
 			return false;

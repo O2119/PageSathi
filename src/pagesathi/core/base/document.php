@@ -487,11 +487,16 @@ abstract class Document extends Controls_Stack {
 		$main_post_id = $this->get_main_id();
 		$document = $this;
 
-		// Ajax request from editor.
-		$initial_document_id = Utils::get_super_global_value( $_POST, 'initial_document_id' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-
-		if ( ! empty( $initial_document_id ) ) {
-			$document = Plugin::$instance->documents->get( $initial_document_id ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// Only a signed editor request may select another editable preview document.
+		if ( isset( $_POST['initial_document_id'] ) && is_string( $_REQUEST['_nonce'] ?? null )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), \PageSathi\Core\Common\Modules\Ajax\Module::NONCE_KEY ) ) {
+			$initial_id = filter_var( wp_unslash( $_POST['initial_document_id'] ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
+			if ( $initial_id && current_user_can( 'edit_post', $initial_id ) ) {
+				$candidate = Plugin::$instance->documents->get( $initial_id );
+				if ( $candidate && $candidate->is_editable_by_current_user() ) {
+					$document = $candidate;
+				}
+			}
 		}
 
 		$url = get_preview_post_link(
@@ -1603,7 +1608,7 @@ abstract class Document extends Controls_Stack {
 	}
 
 	public function save_version() {
-		if ( ! defined( 'IS_PAGESATHI_UPGRADE' ) ) {
+		if ( ! defined( 'PAGESATHI_IS_UPGRADING' ) && ! defined( 'IS_PAGESATHI_UPGRADE' ) ) {
 			// Save per revision.
 			$this->update_meta( self::VERSION_META_KEY, PAGESATHI_VERSION );
 

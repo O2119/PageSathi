@@ -6,12 +6,14 @@ namespace {
 if(PHP_SAPI!=='cli') exit;
 define('ABSPATH',__DIR__);
 $base=__DIR__.'/pagesathi/core/common/modules/';
+function add_filter(...$args){}
+require __DIR__.'/pagesathi/includes/pagesathi-admin-slugs.php';
 require $base.'ajax/module.php';
 require $base.'connect/apps/base-app.php';
 function add_action(...$args){}
 function absint($s){return abs((int)$s);}
 function sanitize_text_field($s){return trim($s);}
-function wp_verify_nonce($nonce,$action){return $nonce==='valid' && $action==='pagesathi_ajax';}
+function wp_verify_nonce($nonce,$action){return $nonce==='valid' && in_array($action,['pagesathi_ajax','testget_token'],true);}
 function current_user_can($cap,$id){return $cap==='edit_post' && $id===3;}
 function did_action($tag){return true;}
 function do_action($tag,$module){$module->register_ajax_action('save',function($data){return $data;});}
@@ -50,6 +52,7 @@ class Connector extends PageSathi\Core\Common\Modules\Connect\Apps\Base_App {
  protected function set($key,$value=null){$this->saved[]=$key;}
  function begin(){$this->set_client_id();return $this->set_request_state();}
  protected function request($action,$request_body=[],$as_array=false){
+  if($action==='get_app_token_from_cli_token')return (object)['code'=>'valid-code'];
   if($action==='get_client_id')return (object)['client_id'=>++$this->client,'auth_secret'=>'fixture'];
   check($action==='get_token' && $request_body['code']==='valid-code');
   $this->calls[]=$request_body['client_id'];
@@ -58,7 +61,7 @@ class Connector extends PageSathi\Core\Common\Modules\Connect\Apps\Base_App {
  protected function add_notice($content,$type='success'){}
  protected function redirect_to_admin_page($url=''){}
  function exchange($state,$code='valid-code'){
-  $_REQUEST=compact('state','code');
+  $_GET=$_REQUEST=compact('state','code')+['nonce'=>'valid'];
   $this->action_get_token();
  }
 }
@@ -66,6 +69,12 @@ function esc_attr($s){return $s;}
 set_error_handler(function($n,$s){throw new LogicException($s);});
 $app=new Connector();
 $a=$app->begin();$b=$app->begin();check($a!==$b && count($cache)===2);
+foreach([null,'',[],false,'invalid'] as $nonce){
+ $_GET=$_REQUEST=['state'=>$a,'code'=>'valid-code','nonce'=>$nonce];
+ $app->action_get_token();
+}
+check(!$app->calls && count($cache)===2);
+echo "PASS missing or invalid callback nonce leaves state unused\n";
 foreach(['',null,'token',[],str_repeat('a',32),$a."\n"] as $bad)$app->exchange($bad);
 foreach(['',null,[],false,"a\tb",' '] as $bad)$app->exchange($a,$bad);
 $uid=2;$app->exchange($a);$uid=1;
@@ -86,6 +95,22 @@ $c=$app->begin();$cache[array_key_first($cache)]['expires']=time()-1;
 $app->exchange($c);check(count($app->calls)===3);
 $write=false;check(false===$app->begin());$write=true;
 $uid=0;check(false===$app->begin());$uid=1;
+foreach(['cli','rest'] as $mode){
+ $internal=new Connector();
+ $internal->set_auth_mode($mode);
+ $internal->result=(object)['access_token'=>'fixture'];
+ $state=$internal->begin();
+ $_GET=$_REQUEST=['state'=>$state,'code'=>'valid-code','nonce'=>'valid'];
+ $internal->action_get_token();
+ check(!$internal->calls);
+ $_GET=$_REQUEST=[];
+ $internal->get_app_token_from_cli_token('local-fixture');
+ check(!$_REQUEST);
+ $internal->action_get_token();
+ $internal->action_get_token();
+ check($internal->calls===[1] && count($internal->saved)===1);
+ echo "PASS isolated single-use $mode exchange without global code fields\n";
+}
 echo "PASS separate client IDs, user, site, session, app, mode, expiry, replay, error responses and storage failures\n";
 foreach([[], 'bad json','null','3'] as $bad){
  $_REQUEST=['_nonce'=>'valid','actions'=>$bad];

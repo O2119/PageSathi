@@ -4,6 +4,96 @@ This is the development source for the independent PageSathi distribution. It us
 
 [Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
+## Local review 25
+
+AppSathi, 2026-12-26. Escape admin overview and experiment text, attributes, links, form tokens and the canvas title at output. Use a numeric Safe Mode editor ID.
+
+## Local review 24
+
+AppSathi, 2026-12-26. Input checks for onboarding, element manager, JavaScript logs, image requests, feedback, Connect, preview and template uploads. Local images no longer require a remote URL. Clarified OpenAI data handling. Only run test-admin-input.php on disposable WordPress at 127.0.0.1:18550 with PAGESATHI_QA=disposable and QA70_DB pointing to a disposable SQLite database or dedicated local MySQL pschecked70. The test modifies the fixture.
+
+## Local review 22
+
+AppSathi, 2026-12-26. Escape Connect widget text and URLs. Validate popup event IDs against signed admin actions. Encode popup data as JavaScript literals. test-connect-output.php is only for disposable WordPress fixtures at 127.0.0.1:18550 with PAGESATHI_QA=disposable and QA68_DB set to the disposable SQLite database filename, or local MySQL pschecked68.
+
+## Local review 21
+
+AppSathi, 2026-12-26. Validate the kit AJAX request before dispatch. Handle remote provider errors before logging. Run test-kit-dispatch.php only in a disposable local fixture at 127.0.0.1:18550 with PAGESATHI_QA=disposable.
+
+## Local review 20
+
+AppSathi, 2026-12-26. Guard concurrent queue lease and transient writes on the SQLite drop-in using an empty sidecar file beside the database. The lock is advisory. The option row remains authoritative. The test-sqlite-guard.php script requires a disposable SQLite copy .ht.qa60.sqlite with PAGESATHI_QA=disposable and QA60_SQLITE=yes on 127.0.0.1:18550.
+
+## Local review 19
+
+AppSathi, 2026-12-26. Site-specific background workers stay bound to the blog where they were constructed. Create a worker for the active blog after switching sites. The test-network-scope.php fixture uses a disposable two-site MySQL network at qa44.test, database prefix psnetwork44, with PAGESATHI_QA=disposable. Never run against a production network.
+
+## Local review 18
+
+AppSathi, 2026-12-26. Dispatch deprecated hooks with the native WordPress API. WordPress now reports their use through deprecated_hook_run and can emit WP_DEBUG notices. To run test-native-deprecation.php use the disposable WordPress fixture with PAGESATHI_QA=disposable and QA59_NATIVE=yes on 127.0.0.1:18550. Run again with QA59_DEBUG=yes to check the three expected notices.
+
+## Local review 17
+
+AppSathi, 2026-12-26. Validate render parameters before nonce verification. Run test-render-mode.php in the disposable WordPress fixture with PAGESATHI_QA=disposable on 127.0.0.1:18550.
+
+## Local review 16
+
+AppSathi, 2026-12-23. URL replacement now only rewrites documents in its original cache invalidation list. Newly matching pages outside the snapshot can be updated by the next run. Run test-url-snapshot.php only in the disposable local fixture.
+
+## Local review 15
+
+AppSathi, 2026-12-23. Worker ownership reads still use the database. A failed read prevents work, and a successful read reconciles stale cached option values. Failed legacy option deletions stop cleanup and repair the cached miss. Use test-worker-cache-recovery.php on a disposable local site.
+
+## Local review 14
+
+AppSathi, 2026-12-23. Queue reading now distinguishes failed scans from empty queues. After a failed write, yield instead of immediately replaying a job. Payload reads repair negative WordPress option cache entries for verified rows only. Jobs must remain idempotent as a later retry can repeat a callback. Run test-queue-failures.php only on the disposable local fixture.
+
+## Local review 13
+
+AppSathi, 2026-12-23. After an atomic worker lease insert, remove its cached miss from WordPress notoptions and invalidate its cached value. Lease ownership still uses fresh database reads. Use test-lease-cache.php only on the disposable fixture.
+
+## Local review 12
+
+AppSathi, 2026-12-23. The async TLS filter now receives the actual transport URL. Text filters receive a per-render WP_Widget_Text context as a third argument. The WordPress widget form action passes the widget and form result by reference. Run test-hook-signatures.php in the disposable local test fixture only.
+
+## Local review 11
+
+AppSathi, 2026-12-23. Failed version reads now raise a migration error instead of returning an empty result. A worker clears its pending count and cursor after an exception and keeps the pending job for retry. Run test-upgrade-retry.php only on a disposable fixture.
+
+## Local review 10
+
+AppSathi, 2026-12-23. Status probes and cleanup use the same queue reader as consumption, with a literal prefix check for wildcard-sensitive adapters. Editor and Connect share strict request choices. Run test-queue-routing.php on an isolated WordPress fixture only.
+
+## Local review 9
+
+AppSathi, 2026-12-22. Override-all now checks the entire class set before starting a transaction. Invalid JSON, ID mismatches, duplicate labels, missing files and incomplete sets block the replacement. On a failed preflight only errors are returned. Run test-replacement.php in the isolated WordPress fixture only.
+
+## Local review 8
+
+AppSathi, 2026-12-22. Upgrade counts no longer depend on the previous database statement. Post generation changes invalidate the page and count cache. The URL tool matches the encoded source before updating. Re-enable any active Safe Mode session to install the paired helper. The new helper accepts only expiring server records. Run test-upgrade-cache.php on a disposable site only.
+
+## Local review 7
+
+AppSathi, 2026-12-22. The migration dashboard uses ID-only WordPress queries, checks edit access before history lookup and keeps display rows in a non-persistent group. Upgrade lookups use the posts cache generation. Class reconciliation compares distinct versions instead of a ten-row sample. Safe Mode validates positive decimal preview IDs. Run test-migration-dashboard.php only on the specified disposable fixture.
+
+## Local review 6
+
+AppSathi, 2026-12-22. Browser callbacks require the original signed URL. REST and CLI keep the pending code private. Per-site generation markers invalidate PageSathi migration caches, independently of Elementor. Historical option cleanup reads up to 200 rows at once. New runs define PAGESATHI_IS_UPGRADING. Document reads still recognize IS_PAGESATHI_UPGRADE. Migrate custom consumers to the new flag. Run test-cache-connect.php on a disposable WordPress fixture only.
+
+## Local review 5
+
+AppSathi, 2026-12-22. Global class migration uses WordPress metadata queries. Queue filters run once per identifier, legacy first. The atomic widget debug branch emits the pagesathi/atomic/diagnostic action with level and allowlisted event instead of writing a file directly. Opt-in database logging is unchanged. Test test-class-queues.php only in the disposable fixture.
+
+## Local review 4
+
+AppSathi, 2026-12-22. Scope WXR attachment remapping to new records and same-session mappings, protect orphan relationships, disable shared event storage and erasure, and limit historical title repairs to revisions. Run test-import-privacy.php only on the isolated fixture.
+
+## Local review 3
+
+AppSathi, 2026-12-22. The internal Background_Task::query_col now accepts named operations, not arbitrary SQL. Two legacy Pro request shapes are recognized for widget and popup upgrades. Other custom SQL callers must migrate before using this candidate. Twig deprecation calls, including compiled templates, now reference the bundled Symfony namespace directly. Clear any persistent compiled Twig template caches on upgrade. Keep the existing dependency notices.
+
+Use test-review.php and test-upgrade-queries.php only on a disposable WordPress fixture as described in the scripts. They create and remove data.
+
 ## Directory review changes
 
 AppSathi, 2026-12-22. The local directory build adds document-specific first-use authorization, input validation, isolated image helpers and cache handling, and WordPress REST, revision and locale compatibility fixes. It updates the JavaScript output hashes. Use the manifest in this source archive for this candidate. The previously published tag alone produces a different build.
@@ -24,8 +114,8 @@ Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` 
 
 ## What the build does
 
-- Reads 639 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
-- Restores 2,059 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
+- Reads 671 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
+- Restores 2,030 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
 - Copies Motion's development file, production file and license from its original archive.
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.
 - Checks every output SHA-256 against manifest.csv, then packages only the 2,847 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.

@@ -40,6 +40,28 @@ class Upgrades {
 		}
 	}
 
+	// Include legacy post types even if their plugin is currently inactive.
+	private static function legacy_version_ids( string $version ): array {
+		global $wpdb;
+		$key = 'legacy-ids:' . $version . ':' . wp_cache_get_last_changed( 'posts' );
+		$ids = wp_cache_get( $key, 'pagesathi_upgrades' );
+		if ( false !== $ids ) {
+			return $ids;
+		}
+		$ids = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
+			'_elementor_version', $version
+		) );
+		// A failed lookup must leave this task queued, even when get_col returns an empty array.
+		if ( $wpdb->last_error || ! is_array( $ids ) ) {
+			throw new \RuntimeException( 'Could not load legacy documents for migration.' );
+		}
+		if ( count( $ids ) <= 5000 ) {
+			wp_cache_set( $key, $ids, 'pagesathi_upgrades', 60 );
+		}
+		return $ids;
+	}
+
 	/**
 	 * Legacy upgrade step 0.3.2
 	 *
@@ -50,13 +72,7 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_0_3_2() {
-		global $wpdb;
-
-		$post_ids = $wpdb->get_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '`
-					WHERE `meta_key` = \'_elementor_version\'
-						AND `meta_value` = \'0.1\';'
-		);
+		$post_ids = self::legacy_version_ids( '0.1' );
 
 		if ( empty( $post_ids ) ) {
 			return;
@@ -65,10 +81,7 @@ class Upgrades {
 		foreach ( $post_ids as $post_id ) {
 			$document = Plugin::$instance->documents->get( $post_id );
 
-			if ( $document ) {
-				$data = $document->get_elements_data();
-			}
-
+			$data = $document ? $document->get_elements_data() : [];
 			if ( empty( $data ) ) {
 				continue;
 			}
@@ -106,14 +119,7 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_0_9_2() {
-		global $wpdb;
-
-		// Fix Icon/Icon Box Widgets padding.
-		$post_ids = $wpdb->get_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '`
-					WHERE `meta_key` = \'_elementor_version\'
-						AND `meta_value` = \'0.2\';'
-		);
+		$post_ids = self::legacy_version_ids( '0.2' );
 
 		if ( empty( $post_ids ) ) {
 			return;
@@ -122,10 +128,7 @@ class Upgrades {
 		foreach ( $post_ids as $post_id ) {
 			$document = Plugin::$instance->documents->get( $post_id );
 
-			if ( $document ) {
-				$data = $document->get_elements_data();
-			}
-
+			$data = $document ? $document->get_elements_data() : [];
 			if ( empty( $data ) ) {
 				continue;
 			}
@@ -168,14 +171,7 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_0_11_0() {
-		global $wpdb;
-
-		// Fix Button widget to new sizes options.
-		$post_ids = $wpdb->get_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '`
-					WHERE `meta_key` = \'_elementor_version\'
-						AND `meta_value` = \'0.3\';'
-		);
+		$post_ids = self::legacy_version_ids( '0.3' );
 
 		if ( empty( $post_ids ) ) {
 			return;
@@ -184,10 +180,7 @@ class Upgrades {
 		foreach ( $post_ids as $post_id ) {
 			$document = Plugin::$instance->documents->get( $post_id );
 
-			if ( $document ) {
-				$data = $document->get_elements_data();
-			}
-
+			$data = $document ? $document->get_elements_data() : [];
 			if ( empty( $data ) ) {
 				continue;
 			}
@@ -236,27 +229,7 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_2_0_0() {
-		global $wpdb;
-
-		$posts = $wpdb->get_results(
-			'SELECT `ID`, `post_title`, `post_parent`
-					FROM `' . $wpdb->posts . '` p
-					LEFT JOIN `' . $wpdb->postmeta . '` m ON p.ID = m.post_id
-					WHERE `post_status` = \'inherit\'
-					AND `post_title` = CONCAT(\'Auto Save \', DATE_FORMAT(post_date, "%Y-%m-%d %H:%i"))
-					AND  m.`meta_key` = \'_pagesathi_data\';'
-		);
-
-		if ( empty( $posts ) ) {
-			return;
-		}
-
-		foreach ( $posts as $post ) {
-			wp_update_post( [
-				'ID' => $post->ID,
-				'post_title' => get_the_title( $post->post_parent ),
-			] );
-		}
+		self::repair_autosave_titles( '/^Auto Save /i', true );
 	}
 
 	/**
@@ -269,30 +242,7 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_2_0_1() {
-		global $wpdb;
-
-		$posts = $wpdb->get_results(
-			'SELECT `ID`, `post_title`, `post_parent`
-					FROM `' . $wpdb->posts . '` p
-					LEFT JOIN `' . $wpdb->postmeta . '` m ON p.ID = m.post_id
-					WHERE `post_status` = \'inherit\'
-					AND `post_title` REGEXP \'^Auto Save [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$\'
-					AND  m.`meta_key` = \'_pagesathi_data\';'
-		);
-
-		if ( empty( $posts ) ) {
-			return;
-		}
-
-		foreach ( $posts as $post ) {
-			$parent = get_post( $post->post_parent );
-			$title = isset( $parent->post_title ) ? $parent->post_title : '';
-
-			wp_update_post( [
-				'ID' => $post->ID,
-				'post_title' => $title,
-			] );
-		}
+		self::repair_autosave_titles( '/^Auto Save [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$/iu' );
 	}
 
 	/**
@@ -306,39 +256,51 @@ class Upgrades {
 	 * @access public
 	 */
 	public static function _v_2_0_10() {
-		global $wpdb;
+		self::repair_autosave_titles( '/[[:alnum:]]+ [[:alnum:]]+ [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$/iu' );
+	}
 
-		$posts = $wpdb->get_results(
-			'SELECT `ID`, `post_title`, `post_parent`
-					FROM `' . $wpdb->posts . '` p
-					LEFT JOIN `' . $wpdb->postmeta . '` m ON p.ID = m.post_id
-					WHERE `post_status` = \'inherit\'
-					AND `post_title` REGEXP \'[[:alnum:]]+ [[:alnum:]]+ [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$\'
-					AND  m.`meta_key` = \'_pagesathi_data\';'
-		);
-
-		if ( empty( $posts ) ) {
-			return;
-		}
-
-		foreach ( $posts as $post ) {
-			$parent = get_post( $post->post_parent );
-			$title = isset( $parent->post_title ) ? $parent->post_title : '';
-
-			wp_update_post( [
-				'ID' => $post->ID,
-				'post_title' => $title,
+	private static function repair_autosave_titles( string $pattern, bool $exact_date = false ) {
+		// A translated old autosave title must never rename a media attachment.
+		$page = 1;
+		do {
+			$posts = get_posts( [
+				'post_type' => 'revision',
+				'post_status' => 'inherit',
+				'numberposts' => 100,
+				'paged' => $page++,
+				'orderby' => 'ID',
+				'order' => 'ASC',
+				'cache_results' => false,
+				'meta_query' => [ [ 'key' => '_pagesathi_data', 'compare' => 'EXISTS' ] ],
 			] );
-		}
+			foreach ( $posts as $post ) {
+				if ( ! $post->post_parent || ! preg_match( $pattern, $post->post_title ) ) {
+					continue;
+				}
+				if ( $exact_date && 'Auto Save ' . substr( $post->post_date, 0, 16 ) !== $post->post_title ) {
+					continue;
+				}
+				$parent = get_post( $post->post_parent );
+				if ( $parent && $post->post_title !== $parent->post_title ) {
+					wp_update_post( [ 'ID' => $post->ID, 'post_title' => wp_slash( $parent->post_title ) ] );
+				}
+			}
+		} while ( 100 === count( $posts ) );
 	}
 
 	public static function _v_2_1_0() {
-		global $wpdb;
-
-		// upgrade `video` widget settings (merge providers).
-		$post_ids = $wpdb->get_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '` WHERE `meta_key` = "_pagesathi_data" AND `meta_value` LIKE \'%"widgetType":"video"%\';'
-		);
+		$post_ids = get_posts( [
+			'post_type' => array_values( get_post_types() ),
+			'post_status' => array_values( get_post_stati() ),
+			'fields' => 'ids',
+			'numberposts' => -1,
+			'orderby' => 'ID',
+			'order' => 'ASC',
+			'cache_results' => false,
+			'meta_query' => [
+				[ 'key' => '_pagesathi_data', 'value' => '"widgetType":"video"', 'compare' => 'LIKE' ],
+			],
+		] );
 
 		if ( empty( $post_ids ) ) {
 			return;
@@ -348,10 +310,7 @@ class Upgrades {
 			$do_update = false;
 			$document = Plugin::$instance->documents->get( $post_id );
 
-			if ( $document ) {
-				$data = $document->get_elements_data();
-			}
-
+			$data = $document ? $document->get_elements_data() : [];
 			if ( empty( $data ) ) {
 				continue;
 			}
@@ -414,17 +373,7 @@ class Upgrades {
 	 * @return bool
 	 */
 	public static function _v_2_3_0_widget_image( $updater ) {
-		global $wpdb;
-
-		// upgrade `video` widget settings (merge providers).
-		$post_ids = $updater->query_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '` WHERE `meta_key` = "_pagesathi_data" AND (
-			`meta_value` LIKE \'%"widgetType":"image"%\'
-			OR `meta_value` LIKE \'%"widgetType":"theme-post-featured-image"%\'
-			OR `meta_value` LIKE \'%"widgetType":"theme-site-logo"%\'
-			OR `meta_value` LIKE \'%"widgetType":"woocommerce-category-image"%\'
-			);'
-		);
+		$post_ids = $updater->query_col( [ 'images', '' ] );
 
 		if ( empty( $post_ids ) ) {
 			return false;
@@ -491,15 +440,7 @@ class Upgrades {
 	 * @return bool
 	 */
 	public static function _v_2_3_0_template_type( $updater ) {
-		global $wpdb;
-
-		$post_ids = $updater->query_col(
-			'SELECT p.ID
-					FROM `' . $wpdb->posts . '` AS p
-					LEFT JOIN `' . $wpdb->postmeta . '` AS pm1 ON (p.ID = pm1.post_id)
-					LEFT JOIN `' . $wpdb->postmeta . '` AS pm2 ON (pm1.post_id = pm2.post_id AND pm2.meta_key = "' . \PageSathi\Core\Base\Document::LEGACY_TYPE_META_KEY . '")
-					WHERE p.post_status != "inherit" AND pm1.`meta_key` = "_pagesathi_data" AND pm2.post_id IS NULL;'
-		);
+		$post_ids = $updater->query_col( [ 'untyped', '' ] );
 
 		if ( empty( $post_ids ) ) {
 			return false;
@@ -587,23 +528,23 @@ class Upgrades {
 	 * @return bool
 	 */
 	public static function rename_document_base_to_wp( $updater, $type ) {
-		global $wpdb;
-
-		$post_ids = $updater->query_col( $wpdb->prepare(
-			"SELECT p1.ID FROM {$wpdb->posts} AS p
-					LEFT JOIN {$wpdb->posts} AS p1 ON (p.ID = p1.post_parent || p.ID = p1.ID)
-					WHERE p.post_type = %s;", $type ) );
+		if ( ! Manager::can_read_legacy_state() || ! in_array( $type, [ 'page', 'post' ], true ) ) {
+			return false;
+		}
+		$post_ids = $updater->query_col( [ 'family', $type ] );
 
 		if ( empty( $post_ids ) ) {
 			return false;
 		}
 
-		$ids = array_map( 'absint', $post_ids );
-		$wpdb->query( $wpdb->prepare(
-			"UPDATE $wpdb->postmeta SET meta_value = %s WHERE meta_key = %s AND post_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
-			array_merge( [ 'wp-' . $type, \PageSathi\Core\Base\Document::LEGACY_TYPE_META_KEY ], $ids )
-		) );
-		wp_cache_delete_multiple( $ids, 'post_meta' );
+		// Only rename matching existing keys. Do not create keys on children or
+		// redirect a revision update to the parent document.
+		$key = \PageSathi\Core\Base\Document::LEGACY_TYPE_META_KEY;
+		foreach ( $post_ids as $post_id ) {
+			if ( $type === get_metadata( 'post', (int) $post_id, $key, true ) ) {
+				update_metadata( 'post', (int) $post_id, $key, 'wp-' . $type, $type );
+			}
+		}
 
 		return $updater->should_run_again( $post_ids );
 	}
@@ -764,25 +705,65 @@ class Upgrades {
 		if ( ! Manager::can_read_legacy_state() ) {
 			return;
 		}
-		global $wpdb;
-		// This historical cleanup targets the literal legacy prefix, not similarly named options.
-		$prefix = $wpdb->esc_like( 'elementor_scheme_' ) . '%';
-		$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $prefix ) );
-		foreach ( $names as $name ) {
-			delete_option( $name );
+		if ( false === self::remove_options_by_prefix( 'elementor_scheme_' ) ) {
+			throw new \RuntimeException( 'Could not remove legacy scheme options.' );
 		}
 	}
 
-	public static function _v_3_8_0_fix_php8_image_custom_size() {
+	/** Delete only matching historical option names, in bounded batches. */
+	private static function remove_options_by_prefix( string $prefix ) {
 		global $wpdb;
+		if ( '' === $prefix ) {
+			return false;
+		}
+		$removed = 0;
+		$cursor = 0;
+		$pattern = $wpdb->esc_like( $prefix ) . '%';
+		do {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT option_id, option_name FROM {$wpdb->options} WHERE option_id > %d AND option_name LIKE %s ORDER BY option_id ASC LIMIT 200",
+				$cursor, $pattern
+			) );
+			if ( $wpdb->last_error ) {
+				return false;
+			}
+			foreach ( $rows as $row ) {
+				$cursor = (int) $row->option_id;
+				if ( 0 === strpos( $row->option_name, $prefix ) ) {
+					if ( delete_option( $row->option_name ) ) {
+						++$removed;
+					} elseif ( $wpdb->last_error ) {
+						// Core may have cached a miss even though the DELETE failed.
+						$missing = wp_cache_get( 'notoptions', 'options', true );
+						if ( is_array( $missing ) && isset( $missing[ $row->option_name ] ) ) {
+							unset( $missing[ $row->option_name ] );
+							wp_cache_set( 'notoptions', $missing, 'options' );
+						}
+						return false;
+					}
+				}
+			}
+		} while ( count( $rows ) === 200 );
+		return $removed;
+	}
 
-		$attachment_ids = $wpdb->get_col(
-			'SELECT `post_id` FROM `' . $wpdb->postmeta . '`
-				WHERE `meta_key` = "_wp_attachment_metadata"
-					AND (
-						`meta_value` LIKE \'%elementor_custom_%\'
-					);'
-		);
+	public static function _v_3_8_0_fix_php8_image_custom_size() {
+		$attachment_ids = get_posts( [
+			'post_type' => 'attachment',
+			'post_status' => array_values( get_post_stati() ),
+			'numberposts' => -1,
+			'fields' => 'ids',
+			'orderby' => 'ID',
+			'order' => 'ASC',
+			'cache_results' => false,
+			'meta_query' => [
+				[
+					'key' => '_wp_attachment_metadata',
+					'value' => 'elementor_custom_',
+					'compare' => 'LIKE',
+				],
+			],
+		] );
 
 		foreach ( $attachment_ids as $attachment_id ) {
 			$attachment_metadata = wp_get_attachment_metadata( $attachment_id );
@@ -823,10 +804,7 @@ class Upgrades {
 		foreach ( $post_ids as $post_id ) {
 			$document = Plugin::$instance->documents->get( $post_id );
 
-			if ( $document ) {
-				$data = $document->get_elements_data();
-			}
-
+			$data = $document ? $document->get_elements_data() : [];
 			if ( empty( $data ) ) {
 				continue;
 			}
@@ -898,34 +876,24 @@ class Upgrades {
 	}
 
 	public static function remove_remote_info_api_data() {
-		global $wpdb;
-
 		$prefixes = [ Api::TRANSIENT_KEY_PREFIX ];
 		$legacy_prefix = Api::get_legacy_info_cache_prefix();
 		if ( null !== $legacy_prefix ) {
 			$prefixes[] = $legacy_prefix;
 		}
 
-		$patterns = [];
+		$removed = 0;
 		foreach ( $prefixes as $prefix ) {
-			// Clear the current version through the supported object-cache/transient API too.
 			delete_transient( $prefix . PAGESATHI_VERSION );
-			foreach ( [ '_transient_', '_transient_timeout_' ] as $storage_prefix ) {
-				$patterns[] = $wpdb->esc_like( $storage_prefix . $prefix ) . '%';
+			foreach ( [ '_transient_', '_transient_timeout_' ] as $kind ) {
+				$count = self::remove_options_by_prefix( $kind . $prefix );
+				if ( false === $count ) {
+					return false;
+				}
+				$removed += $count;
 			}
 		}
-
-		// The API supplies the current prefix and optionally one legacy prefix.
-		if ( 2 === count( $patterns ) ) {
-			return $wpdb->query( $wpdb->prepare(
-				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
-				$patterns[0], $patterns[1]
-			) );
-		}
-		return $wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
-			$patterns[0], $patterns[1], $patterns[2], $patterns[3]
-		) );
+		return $removed;
 	}
 
 	/**
@@ -974,15 +942,7 @@ class Upgrades {
 	}
 
 	public static function get_post_ids_by_element_type( $updater, string $element_type ): array {
-		global $wpdb;
-
-		return $updater->query_col(
-			$wpdb->prepare(
-				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value LIKE %s",
-				'_pagesathi_data',
-				'%' . $wpdb->esc_like( '"elType":"' . $element_type . '"' ) . '%'
-			)
-		);
+		return $updater->query_col( [ 'elType', $element_type ] );
 	}
 	/**
 	 * @param $data

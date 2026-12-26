@@ -111,14 +111,17 @@ class Ajax {
 		return Filtered_Promotions_Manager::get_filtered_promotion_data( $promotion_data, 'pagesathi/element_manager/admin_app_data/promotion_data/' . $filter_id, 'url' );
 	}
 
-	private function verify_permission() {
+	private function verify_permission( $read_widgets = false ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( esc_html__( 'You do not have permission to edit these settings.', 'pagesathi' ) );
 		}
 
-		$nonce = Utils::get_super_global_value( $_POST, 'nonce' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'e-element-manager-app' ) ) {
+		if ( ! is_string( $_POST['nonce'] ?? null ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'e-element-manager-app' ) ) {
 			wp_send_json_error( esc_html__( 'Invalid nonce.', 'pagesathi' ) );
+		}
+		if ( $read_widgets && is_string( $_POST['widgets'] ?? null ) ) {
+			return Utils::get_super_global_value( $_POST, 'widgets' );
 		}
 	}
 
@@ -144,9 +147,7 @@ class Ajax {
 	}
 
 	public function ajax_save_disabled_elements() {
-		$this->verify_permission();
-
-		$elements = Utils::get_super_global_value( $_POST, 'widgets' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$elements = $this->verify_permission( true );
 
 		if ( empty( $elements ) ) {
 			wp_send_json_error( esc_html__( 'No elements to save.', 'pagesathi' ) );
@@ -156,6 +157,12 @@ class Ajax {
 
 		if ( ! is_array( $disabled_elements ) ) {
 			wp_send_json_error( esc_html__( 'Unexpected elements data.', 'pagesathi' ) );
+		}
+
+		foreach ( $disabled_elements as $name ) {
+			if ( ! is_string( $name ) || '' === trim( $name ) || sanitize_text_field( $name ) !== $name ) {
+				wp_send_json_error( esc_html__( 'Unexpected elements data.', 'pagesathi' ) );
+			}
 		}
 
 		Options::update_disabled_elements( $disabled_elements );

@@ -584,10 +584,37 @@ class Manager {
 	 * @access public
 	 */
 	public function direct_import_template() {
-		/** @var Source_Local $source */
+		if ( ! is_string( $_REQUEST['_nonce'] ?? null )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), Ajax::NONCE_KEY ) ) {
+			return new \WP_Error( 'access_denied', 'Invalid nonce.' );
+		}
+		if ( ! User::is_current_user_can_edit_post_type( Source_Local::CPT ) || ! User::is_current_user_can_upload_json() ) {
+			return new \WP_Error( 'access_denied', 'Access denied.' );
+		}
+		$error = new \WP_Error( 'file_error', esc_html__( 'Choose a valid JSON or ZIP template file.', 'pagesathi' ) );
+		if ( ! is_string( $_FILES['file']['name'] ?? null ) ) {
+			return $error;
+		}
+		$file = Utils::get_super_global_value( $_FILES, 'file' );
+		if ( UPLOAD_ERR_OK !== ( $file['error'] ?? null ) || ! is_string( $file['tmp_name'] ?? null )
+			|| ! is_uploaded_file( $file['tmp_name'] ) || ! is_int( $file['size'] ?? null )
+			|| $file['size'] < 1 || $file['size'] > wp_max_upload_size()
+			|| ! in_array( pathinfo( $file['name'], PATHINFO_EXTENSION ), [ 'json', 'zip' ], true ) ) {
+			return $error;
+		}
+		// ZIP entries require the existing non-standard upload permission. Never grant it here.
+		if ( 'zip' === pathinfo( $file['name'], PATHINFO_EXTENSION ) && ! \PageSathi\Core\Files\Uploads_Manager::are_unfiltered_uploads_enabled() ) {
+			return new \WP_Error( 'zip_permission', esc_html__( 'This site does not allow template ZIP uploads. Import a single trusted JSON template instead.', 'pagesathi' ) );
+		}
 		$source = $this->get_source( 'local' );
-		$file = Utils::get_super_global_value( $_FILES, 'file' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		return $source->import_template( $file['name'], $file['tmp_name'] );
+		if ( ! $source ) {
+			return new \WP_Error( 'template_error', self::ERROR_TEMPLATE_SOURCE_NOT_FOUND );
+		}
+		try {
+			return $source->import_template( $file['name'], $file['tmp_name'] );
+		} finally {
+			Plugin::$instance->uploads_manager->set_pagesathi_upload_state( false );
+		}
 	}
 
 	/**
@@ -1109,26 +1136,23 @@ class Manager {
 			return;
 		}
 
-		/** @var Ajax $ajax */
-		$ajax = Plugin::$instance->common->get_component( 'ajax' );
-
-		if ( ! $ajax->verify_request_nonce() ) {
+		if ( ! is_string( $_REQUEST['_nonce'] ?? null )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), Ajax::NONCE_KEY ) ) {
 			$this->handle_direct_action_error( 'Access Denied' );
-		}
-
-		$action = Utils::get_super_global_value( $_REQUEST, 'library_action' ); // phpcs:ignore -- Nonce already verified.
-
-		$whitelist_methods = [
-			'export_template',
-			'direct_import_template',
-		];
-
-		if ( 'direct_import_template' === $action && ! User::is_current_user_can_upload_json() ) {
 			return;
 		}
 
-		if ( in_array( $action, $whitelist_methods, true ) ) {
-			$result = $this->$action( $_REQUEST ); // phpcs:ignore -- Nonce already verified.
+		$action = Utils::get_super_global_value( $_REQUEST, 'library_action' );
+		if ( 'direct_import_template' === $action ) {
+			$result = $this->direct_import_template();
+		} elseif ( 'export_template' === $action ) {
+			$source = Utils::get_super_global_value( $_REQUEST, 'source' );
+			$id = Utils::get_super_global_value( $_REQUEST, 'template_id' );
+			if ( ! is_string( $source ) || ! is_string( $id ) || '' === $id || ( 'local' === $source && ( ! ctype_digit( $id ) || ! filter_var( $id, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] ) ) ) ) {
+				$this->handle_direct_action_error( 'Invalid template.' );
+				return;
+			}
+			$result = $this->export_template( [ 'source' => $source, 'template_id' => $id ] );
 		} else {
 			$result = new \WP_Error( 'method_not_exists', 'Method Not exists' );
 		}

@@ -174,9 +174,12 @@ class Group_Control_Image_Size extends Group_Control_Base {
 	 * @return array An array of available image sizes.
 	 */
 	public static function get_all_image_sizes() {
-		global $_wp_additional_image_sizes;
+		return self::get_named_image_sizes( [ 'thumbnail', 'medium', 'medium_large', 'large' ] );
+	}
 
-		$default_image_sizes = [ 'thumbnail', 'medium', 'medium_large', 'large' ];
+	public static function get_named_image_sizes( array $default_image_sizes ): array {
+		$additional_sizes = wp_get_additional_image_sizes();
+
 
 		$image_sizes = [];
 
@@ -188,8 +191,8 @@ class Group_Control_Image_Size extends Group_Control_Base {
 			];
 		}
 
-		if ( $_wp_additional_image_sizes ) {
-			$image_sizes = array_merge( $image_sizes, $_wp_additional_image_sizes );
+		if ( $additional_sizes ) {
+			$image_sizes = array_merge( $image_sizes, $additional_sizes );
 		}
 
 		/** This filter is documented in wp-admin/includes/media.php */

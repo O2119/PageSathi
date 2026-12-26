@@ -3,7 +3,7 @@
  * Plugin Name: PageSathi
  * Description: Create responsive pages and bilingual local business cards with opening hours, phone and WhatsApp links.
  * Modified distribution of the original Elementor software. See license.txt for terms.
- * Modified by AppSathi on 2026-12-20. See readme.txt for redistribution and source information.
+ * Modified by AppSathi on 2026-12-26. See readme.txt for redistribution and source information.
  * Plugin URI: https://appsathi.com/wordpress-page-builder/
  * License: GPLv3 or later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -63,11 +63,6 @@ if ( ! defined( 'PAGESATHI_EDITOR_EVENTS_MIXPANEL_TOKEN' ) ) {
 $pagesathi_deprecation_func_file = PAGESATHI_PATH . 'vendor_prefixed/twig/symfony/deprecation-contracts/function.php';
 if ( file_exists( $pagesathi_deprecation_func_file ) ) {
 	require_once $pagesathi_deprecation_func_file;
-	if ( ! function_exists( 'trigger_deprecation' ) ) {
-		function trigger_deprecation( string $package, string $version, string $message, ...$args ): void {
-			\PageSathiDeps\trigger_deprecation( $package, $version, $message, ...$args );
-		}
-	}
 }
 
 if ( ! version_compare( PHP_VERSION, '7.4', '>=' ) ) {

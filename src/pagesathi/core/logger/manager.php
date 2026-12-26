@@ -79,27 +79,31 @@ class Manager extends BaseModule {
 	 * Fired by `wp_ajax_pagesathi_js_log` action.
 	 */
 	public function js_log() {
-		/** @var Module $ajax */
-		$ajax = Plugin::$instance->common->get_component( 'ajax' );
-
-		// PHPCS ignore is added throughout this method because nonce verification happens in the $ajax->verify_request_nonce() method.
-		if ( ! $ajax->verify_request_nonce() || empty( $_POST['data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! is_string( $_REQUEST['_nonce'] ?? null )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), Module::NONCE_KEY ) ) {
 			wp_send_json_error();
 		}
-
 		if ( ! current_user_can( Editor::EDITING_CAPABILITY ) ) {
 			wp_send_json_error( 'Permission denied' );
 		}
-
-		// PHPCS - See comment above.
-		$data = Utils::get_super_global_value( $_POST, 'data' ) ?? []; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$data = Utils::get_super_global_value( $_POST, 'data' );
+		if ( empty( $data ) || ! is_array( $data ) ) {
+			wp_send_json_error();
+		}
+		foreach ( $data as $entry ) {
+			if ( ! is_array( $entry ) || ! is_string( $entry['message'] ?? null )
+				|| ! is_string( $entry['url'] ?? null ) || ! is_scalar( $entry['column'] ?? null )
+				|| ! is_scalar( $entry['line'] ?? '' ) || ! is_scalar( $entry['timestamp'] ?? null )
+				|| false === filter_var( $entry['timestamp'], FILTER_VALIDATE_INT ) ) {
+				wp_send_json_error();
+			}
+		}
 
 		array_walk_recursive( $data, function( &$value ) {
 			$value = sanitize_text_field( $value );
 		} );
 
-		// PHPCS - See comment above.
-		foreach ( $data as $error ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		foreach ( $data as $error ) {
 			$error['type'] = Logger_Interface::LEVEL_ERROR;
 
 			if ( ! empty( $error['customFields'] ) ) {

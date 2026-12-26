@@ -279,28 +279,37 @@ class Utils {
 		}
 
 		global $wpdb;
-		$escaped_from = str_replace( '/', '\\/', $from );
-		$escaped_to = str_replace( '/', '\\/', $to );
+		// Use the actual JSON string representation so quotes and backslashes remain valid.
+		$escaped_from = substr( wp_json_encode( $from ), 1, -1 );
+		$escaped_to = substr( wp_json_encode( $to ), 1, -1 );
+		$match = '%' . $wpdb->esc_like( $escaped_from ) . '%';
 		$meta_value_like = '[%'; // meta_value LIKE '[%' are json formatted
 
 		$affected_ids = $wpdb->get_col( $wpdb->prepare(
 			"SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_pagesathi_data' AND meta_value LIKE %s AND meta_value LIKE %s",
-			$meta_value_like, '%' . $wpdb->esc_like( $escaped_from ) . '%'
+			$meta_value_like, $match
 		) );
 		if ( $wpdb->last_error ) {
 			throw new \RuntimeException( 'Could not identify documents for URL replacement.' );
 		}
 
-		$rows_affected = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$wpdb->postmeta} " .
-				'SET `meta_value` = REPLACE(`meta_value`, %s, %s) ' .
-				"WHERE `meta_key` = '_pagesathi_data' AND `meta_value` LIKE %s;",
-				$escaped_from,
-				$escaped_to,
-				$meta_value_like
-			)
-		);
+		// Limit the write to the same documents whose metadata caches we can invalidate.
+		// A page added after the scan belongs to a later run. Keep one atomic UPDATE.
+		$affected_ids = array_map( 'absint', $affected_ids );
+		$rows_affected = 0;
+		if ( $affected_ids ) {
+			$rows_affected = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->postmeta} " .
+					'SET `meta_value` = REPLACE(`meta_value`, %s, %s) ' .
+					"WHERE `post_id` IN (" . esc_sql( implode( ',', $affected_ids ) ) . ") AND `meta_key` = '_pagesathi_data' AND `meta_value` LIKE %s AND `meta_value` LIKE %s;",
+					$escaped_from,
+					$escaped_to,
+					$meta_value_like,
+					$match
+				)
+			);
+		}
 
 		if ( false === $rows_affected ) {
 			throw new \Exception( 'An error occurred while replacing URL\'s.' );
@@ -308,7 +317,7 @@ class Utils {
 
 		// Allow externals to replace-urls, when they have to.
 		if ( $rows_affected && $affected_ids ) {
-			wp_cache_delete_multiple( array_map( 'intval', $affected_ids ), 'post_meta' );
+			wp_cache_delete_multiple( $affected_ids, 'post_meta' );
 			wp_cache_set_posts_last_changed();
 		}
 

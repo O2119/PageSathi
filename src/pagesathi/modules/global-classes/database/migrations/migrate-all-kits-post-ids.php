@@ -198,34 +198,26 @@ class Migrate_All_Kits_Post_IDs extends Base_Migration {
 	 * @return int[]
 	 */
 	private function query_cpt_post_ids_for_class( string $class_id ): array {
-		global $wpdb;
+		// A current ID always takes precedence, even if its value is empty.
+		$ids = get_posts( [
+			'post_type' => Global_Class_Post_Type::CPT,
+			'post_status' => 'publish',
+			'fields' => 'ids',
+			'posts_per_page' => -1,
+			'orderby' => 'ID',
+			'order' => 'ASC',
+			'meta_query' => [
+				'relation' => 'OR',
+				[ 'key' => Global_Class_Post::META_KEY_ID, 'value' => $class_id ],
+				[
+					'relation' => 'AND',
+					[ 'key' => Global_Class_Post::LEGACY_META_KEY_ID, 'value' => $class_id ],
+					[ 'key' => Global_Class_Post::META_KEY_ID, 'compare' => 'NOT EXISTS' ],
+				],
+			],
+		] );
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$sql = $wpdb->prepare(
-			"SELECT DISTINCT pm.post_id
-			 FROM {$wpdb->postmeta} pm
-			 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-			 WHERE ( pm.meta_key = %s OR ( pm.meta_key = %s AND NOT EXISTS (
-			   SELECT 1 FROM {$wpdb->postmeta} active_id
-			   WHERE active_id.post_id = pm.post_id AND active_id.meta_key = %s
-			 ) ) )
-			   AND pm.meta_value = %s
-			   AND p.post_type = %s
-			   AND p.post_status = %s
-			 ORDER BY pm.post_id ASC",
-			Global_Class_Post::META_KEY_ID,
-			Global_Class_Post::LEGACY_META_KEY_ID,
-			Global_Class_Post::META_KEY_ID,
-			$class_id,
-			Global_Class_Post_Type::CPT,
-			'publish'
-		);
-		// phpcs:enable
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
-		$rows = $wpdb->get_col( $sql );
-
-		return array_map( 'intval', $rows );
+		return array_values( array_unique( array_map( 'intval', $ids ) ) );
 	}
 
 	// -------------------------------------------------------------------------

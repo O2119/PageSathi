@@ -18,11 +18,8 @@ class Admin {
 
 	public static $url = '';
 
-	private function get_valid_redirect_to_from_request() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reading a URL parameter.
-		$raw = Utils::get_super_global_value( $_GET, 'redirect_to' );
-
-		if ( ! $raw ) {
+	private function validate_redirect_to( $raw ) {
+		if ( ! is_string( $raw ) || '' === $raw ) {
 			return '';
 		}
 
@@ -57,32 +54,22 @@ class Admin {
 			] );
 		}
 
-		// Allow a per-request default landing URL when provided via a safe `redirect_to` parameter.
-		$maybe_redirect_to = $this->get_valid_redirect_to_from_request();
-		if ( $maybe_redirect_to ) {
-			self::$url = $maybe_redirect_to;
-		}
-
 		if ( isset( $_GET['action'], $_GET['app'] ) ) {
-			$manager = Plugin::$instance->common->get_component( 'connect' );
-
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$app_slug = \PageSathi_View_Query::token( 'app' );
-			$app = $manager->get_app( $app_slug );
-
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$action = Utils::get_super_global_value( $_GET, 'action' );
-
-			$nonce_action = $app_slug . $action;
-
-			if ( ! $app ) {
-				wp_die( 'Unknown app: ' . esc_attr( $app_slug ) );
+			$action = \PageSathi_View_Query::token( 'action' );
+			if ( ! $app_slug || ! $action || ! is_string( $_GET['nonce'] ?? null )
+				|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), $app_slug . $action ) ) {
+				wp_die( 'Invalid Nonce', 'Invalid Nonce', [ 'back_link' => true ] );
 			}
 
-			if ( ! wp_verify_nonce( Utils::get_super_global_value( $_GET, 'nonce' ), $nonce_action ) ) {
-				wp_die( 'Invalid Nonce', 'Invalid Nonce', [
-					'back_link' => true,
-				] );
+			$manager = Plugin::$instance->common->get_component( 'connect' );
+			$app = $manager->get_app( $app_slug );
+			if ( ! $app ) {
+				wp_die( 'Unknown app: ' . esc_html( $app_slug ) );
+			}
+			$destination = $this->validate_redirect_to( Utils::get_super_global_value( $_GET, 'redirect_to' ) );
+			if ( $destination ) {
+				self::$url = $destination;
 			}
 
 			$method = 'action_' . $action;

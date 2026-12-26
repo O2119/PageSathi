@@ -90,7 +90,9 @@ No. The link opens WhatsApp when a visitor chooses it. Leave the phone field bla
 
 The editor includes optional integrations for browser model context and the Angie SDK. The editor entry point does not start these adapters automatically. Other installed code can explicitly start them. Review that integration before enabling it.
 
-When connected, PageSathi AI sends your prompt, model, authentication, document and region types, supported widget roles and widget counts to OpenAI for AI previews. Edit also sends the selected text. The assistant requires a configured API key. Older API clients may still request images or submit drafts for refinement. Three-page previews are stored temporarily on your server for up to 15 minutes. Creating drafts requires a separate click. Testing a configured key contacts the model endpoint. An OpenAI account and usage charges may apply. Avoid putting sensitive content in prompts.
+PageSathi AI is optional. Only administrators with permission to edit the document can request a preview. The plugin sends the API key to OpenAI as a bearer credential. It does not include the key in the prompt. A saved key is encrypted using a key derived from the WordPress authentication salt. Rotating that salt can require entering the API key again.
+
+When you request a preview, PageSathi sends the prompt, model, instructions and relevant context such as document and region types, supported widget roles and widget counts to OpenAI. Text requests use the Responses API with storage disabled for the response. This setting does not describe all provider retention policies. Edit also sends the selected text. The assistant requires a configured API key. Older API clients may still request images or submit drafts for refinement. Three-page previews are stored temporarily on your server for up to 15 minutes. Creating drafts requires a separate click. Testing a configured key contacts the model endpoint. An OpenAI account and usage charges may apply. Avoid putting sensitive content in prompts.
 [OpenAI terms](https://openai.com/policies/services-agreement/) and [privacy](https://openai.com/policies/privacy-policy/).
 
 The Local Card generates ordinary links. Visitors who choose WhatsApp open wa.me with the public number and any suggested message. The visitor decides whether to send it. Avoid private data in the message.
@@ -108,7 +110,7 @@ The editor is based on [Elementor 4.4.1](https://github.com/elementor/elementor/
 
 == Software freedoms ==
 
-AppSathi modified this distribution on 20 December 2026. The original Elementor software is by Elementor and its contributors.
+AppSathi last modified this distribution on 26 December 2026. The original Elementor software is by Elementor and its contributors.
 
 You may use, study, modify and redistribute the GPL-covered code under the GNU General Public License, version 3 or any later version. This includes sharing and selling copies under the GPL. Keep the applicable notices, mark changes and their dates, and provide the corresponding source as required by the GPL.
 

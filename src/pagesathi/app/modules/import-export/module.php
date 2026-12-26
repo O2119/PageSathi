@@ -480,13 +480,7 @@ class Module extends BaseModule {
 	 */
 	private function register_actions() {
 		add_action( 'admin_init', function() {
-			if ( wp_doing_ajax() &&
-				isset( $_POST['action'] ) &&
-				wp_verify_nonce( PageSathiUtils::get_super_global_value( $_POST, '_nonce' ), Ajax::NONCE_KEY ) &&
-				current_user_can( 'manage_options' )
-			) {
-				$this->maybe_handle_ajax();
-			}
+			$this->maybe_handle_ajax();
 		} );
 
 		add_action( 'admin_post_pagesathi_revert_kit', [ $this, 'handle_revert_last_imported_kit' ] );
@@ -542,25 +536,25 @@ class Module extends BaseModule {
 
 		// WP Content dir has to be exists and writable.
 		if ( ! $permissions[ Server::KEY_PATH_WP_CONTENT_DIR ]['write'] ) {
-			throw new \Error( self::NO_WRITE_PERMISSIONS_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( self::NO_WRITE_PERMISSIONS_KEY ) );
 		}
 
 		// WP Uploads dir has to be exists and writable.
 		if ( ! $permissions[ Server::KEY_PATH_UPLOADS_DIR ]['write'] ) {
-			throw new \Error( self::NO_WRITE_PERMISSIONS_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( self::NO_WRITE_PERMISSIONS_KEY ) );
 		}
 
 		// PageSathi uploads dir permissions is divided to 2 cases:
 		// 1. If the dir exists, it has to be writable.
 		// 2. If the dir doesn't exist, the parent dir has to be writable (wp uploads dir), so we can create it.
 		if ( $permissions[ Server::KEY_PATH_PAGESATHI_UPLOADS_DIR ]['exists'] && ! $permissions[ Server::KEY_PATH_PAGESATHI_UPLOADS_DIR ]['write'] ) {
-			throw new \Error( self::NO_WRITE_PERMISSIONS_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( self::NO_WRITE_PERMISSIONS_KEY ) );
 		}
 	}
 
 	private function ensure_DOMDocument_exists() {
 		if ( ! class_exists( 'DOMDocument' ) ) {
-			throw new \Error( self::DOMDOCUMENT_MISSING ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( self::DOMDOCUMENT_MISSING ) );
 		}
 	}
 
@@ -590,25 +584,88 @@ class Module extends BaseModule {
 	 * Assign each ajax action to a method.
 	 */
 	private function maybe_handle_ajax() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$action = PageSathiUtils::get_super_global_value( $_POST, 'action' );
+		if ( ! wp_doing_ajax() || ! isset( $_POST['action'] ) || ! is_string( $_POST['action'] ) ) {
+			return;
+		}
+
+		$action = filter_var( wp_unslash( $_POST['action'] ), FILTER_VALIDATE_REGEXP, [
+			'options' => [ 'regexp' => '/\A[a-zA-Z0-9_-]+\z/' ],
+		] );
+		if ( ! in_array( $action, [ static::EXPORT_TRIGGER_KEY, static::UPLOAD_TRIGGER_KEY, static::IMPORT_TRIGGER_KEY, static::IMPORT_RUNNER_TRIGGER_KEY ], true ) ) {
+			return;
+		}
+
+		if ( ! isset( $_POST['_nonce'] ) || ! is_string( $_POST['_nonce'] )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_nonce'] ) ), Ajax::NONCE_KEY ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		if ( static::UPLOAD_TRIGGER_KEY !== $action ) {
+			$data = PageSathiUtils::get_super_global_value( $_POST, 'data' );
+			$settings = is_string( $data ) ? json_decode( $data, true ) : null;
+			if ( ! is_array( $settings ) ) {
+				wp_send_json_error( 'Invalid kit settings.', 400 );
+			}
+			if ( static::EXPORT_TRIGGER_KEY === $action ) {
+				if ( isset( $settings['kitInfo'] ) && ! is_array( $settings['kitInfo'] ) ) {
+					wp_send_json_error( 'Invalid kit details.', 400 );
+				}
+				if ( isset( $settings['kitInfo']['source'] ) && ! is_string( $settings['kitInfo']['source'] ) ) {
+					wp_send_json_error( 'Invalid kit source.', 400 );
+				}
+			} else {
+				$session = $settings['session'] ?? null;
+				if ( ! is_string( $session ) || ! preg_match( '/\A[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\z/', $session ) ) {
+					wp_send_json_error( 'Invalid kit session.', 400 );
+				}
+				if ( static::IMPORT_RUNNER_TRIGGER_KEY === $action && ( ! is_string( $settings['runner'] ?? null ) || '' === $settings['runner'] ) ) {
+					wp_send_json_error( 'Invalid kit runner.', 400 );
+				}
+			}
+		}
 
 		try {
 			switch ( $action ) {
 				case static::EXPORT_TRIGGER_KEY:
-					$this->handle_export_kit();
+					$this->handle_export_kit( $settings );
 					break;
 
 				case static::UPLOAD_TRIGGER_KEY:
-					$this->handle_upload_kit();
+					$kit_id = PageSathiUtils::get_super_global_value( $_POST, 'kit_id' );
+					$source = PageSathiUtils::get_super_global_value( $_POST, 'source' );
+					if ( ( null !== $kit_id && ! is_scalar( $kit_id ) ) || ( null !== $source && ! is_string( $source ) ) ) {
+						wp_send_json_error( 'Invalid kit details.', 400 );
+					}
+
+					$file_url = null;
+					if ( isset( $_POST['e_import_file'] ) && '' !== $_POST['e_import_file'] ) {
+						if ( ! isset( $_POST['e_kit_library_nonce'] ) || ! is_string( $_POST['e_kit_library_nonce'] )
+							|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['e_kit_library_nonce'] ) ), 'kit-library-import' ) ) {
+							throw new \Error( 'Invalid kit library nonce.' );
+						}
+
+						// Validate without rewriting the signed query string.
+						$file_url = filter_var( wp_unslash( $_POST['e_import_file'] ), FILTER_VALIDATE_URL );
+					}
+					$file = null;
+					if ( null === $file_url && empty( $source ) ) {
+						if ( ! isset( $_FILES['e_import_file']['name'] ) || ! is_string( $_FILES['e_import_file']['name'] ) ) {
+							wp_send_json_error( 'Invalid kit upload.', 400 );
+						}
+						$file = PageSathiUtils::get_super_global_value( $_FILES, 'e_import_file' );
+						if ( ! is_string( $file['tmp_name'] ?? null ) || '' === $file['tmp_name'] || UPLOAD_ERR_OK !== ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
+							wp_send_json_error( 'Invalid kit upload.', 400 );
+						}
+					}
+					$this->handle_upload_kit( $kit_id, $source, $file_url, $file );
 					break;
 
 				case static::IMPORT_TRIGGER_KEY:
-					$this->handle_import_kit();
+					$this->handle_import_kit( $settings );
 					break;
 
 				case static::IMPORT_RUNNER_TRIGGER_KEY:
-					$this->handle_import_kit__runner();
+					$this->handle_import_kit__runner( $settings );
 					break;
 
 				default:
@@ -625,7 +682,7 @@ class Module extends BaseModule {
 				],
 			] );
 
-			if ( isset( $this->import ) && $this->is_third_party_class( $e->getTrace()[0]['class'] ) ) {
+			if ( isset( $this->import, $e->getTrace()[0]['class'] ) && $this->is_third_party_class( $e->getTrace()[0]['class'] ) ) {
 				wp_send_json_error( self::THIRD_PARTY_ERROR, 500 );
 			}
 
@@ -638,28 +695,13 @@ class Module extends BaseModule {
 	 *
 	 * @throws \Error If operation validation fails or processing errors occur.
 	 */
-	private function handle_upload_kit() {
-		// PHPCS - A URL that should contain special chars (auth headers information).
-		$file_url = isset( $_POST['e_import_file'] )
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			? wp_unslash( $_POST['e_import_file'] )
-			: '';
-
-		// PHPCS - Already validated in caller function
-		$kit_id = PageSathiUtils::get_super_global_value( $_POST, 'kit_id' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$source = PageSathiUtils::get_super_global_value( $_POST, 'source' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-
-		$is_import_from_library = ! empty( $file_url );
-
+	private function handle_upload_kit( $kit_id, $source, $file_url, $file ) {
+		$is_import_from_library = null !== $file_url;
 		if ( $is_import_from_library ) {
-			if (
-				! wp_verify_nonce( PageSathiUtils::get_super_global_value( $_POST, 'e_kit_library_nonce' ), 'kit-library-import' )
-			) {
-				throw new \Error( 'Invalid kit library nonce.' );
-			}
-
-			if ( ! filter_var( $file_url, FILTER_VALIDATE_URL ) || 0 !== strpos( $file_url, 'http' ) ) {
-				throw new \Error( static::KIT_LIBRARY_ERROR_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			$parts = $file_url ? wp_parse_url( $file_url ) : false;
+			if ( ! $parts || ! in_array( strtolower( $parts['scheme'] ?? '' ), [ 'http', 'https' ], true )
+				|| empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+				throw new \Error( esc_html( static::KIT_LIBRARY_ERROR_KEY ) );
 			}
 
 			$import_result = apply_filters( 'pagesathi/import/kit/result', [ 'file_url' => $file_url ] );
@@ -670,9 +712,17 @@ class Module extends BaseModule {
 			] );
 		} else {
 			$import_result = [
-				'file_name' => PageSathiUtils::get_super_global_value( $_FILES, 'e_import_file' )['tmp_name'],
+				'file_name' => $file['tmp_name'],
 				'referrer' => static::REFERRER_LOCAL,
 			];
+		}
+
+		if ( is_wp_error( $import_result ) ) {
+			wp_send_json_error( $import_result->get_error_message() );
+		}
+
+		if ( ! is_array( $import_result ) || ! is_string( $import_result['file_name'] ?? null ) || '' === $import_result['file_name'] || ! is_string( $import_result['referrer'] ?? null ) ) {
+			wp_send_json_error( 'Invalid kit response.', 400 );
 		}
 
 		Plugin::$instance->logger->get_logger()->info( 'Uploading Kit: ', [
@@ -681,10 +731,6 @@ class Module extends BaseModule {
 				'referrer' => $import_result['referrer'],
 			],
 		] );
-
-		if ( is_wp_error( $import_result ) ) {
-			wp_send_json_error( $import_result->get_error_message() );
-		}
 
 		$uploaded_kit = $this->upload_kit( $import_result['file_name'], $import_result['referrer'], $kit_id );
 
@@ -697,13 +743,13 @@ class Module extends BaseModule {
 		}
 
 		if ( isset( $manifest['plugins'] ) && ! current_user_can( 'install_plugins' ) ) {
-			throw new \Error( static::PLUGIN_PERMISSIONS_ERROR_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( static::PLUGIN_PERMISSIONS_ERROR_KEY ) );
 		}
 
 		$result = [
 			'session' => $session_dir,
 			'manifest' => $manifest,
-			'file_url' => $import_result['file_url'],
+			'file_url' => $import_result['file_url'] ?? null,
 		];
 
 		if ( ! empty( $import_result['kit'] ) ) {
@@ -726,12 +772,12 @@ class Module extends BaseModule {
 
 		if ( is_wp_error( $remote_zip_request ) ) {
 			Plugin::$instance->logger->get_logger()->error( $remote_zip_request->get_error_message() );
-			throw new \Error( static::KIT_LIBRARY_ERROR_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( static::KIT_LIBRARY_ERROR_KEY ) );
 		}
 
 		if ( 200 !== $remote_zip_request['response']['code'] ) {
 			Plugin::$instance->logger->get_logger()->error( $remote_zip_request['response']['message'] );
-			throw new \Error( static::KIT_LIBRARY_ERROR_KEY ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new \Error( esc_html( static::KIT_LIBRARY_ERROR_KEY ) );
 		}
 
 		return Plugin::$instance->uploads_manager->create_temp_file( $remote_zip_request['body'], 'kit.zip' );
@@ -740,9 +786,7 @@ class Module extends BaseModule {
 	/**
 	 * Handle import kit ajax request.
 	 */
-	private function handle_import_kit() {
-		// PHPCS - Already validated in caller function
-		$settings = json_decode( PageSathiUtils::get_super_global_value( $_POST, 'data' ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	private function handle_import_kit( array $settings ) {
 		$tmp_folder_id = $settings['session'];
 
 		$import = $this->import_kit( $tmp_folder_id, $settings, true );
@@ -762,9 +806,7 @@ class Module extends BaseModule {
 	/**
 	 * Handle ajax request for running specific runner in the import kit process.
 	 */
-	private function handle_import_kit__runner() {
-		// PHPCS - Already validated in caller function
-		$settings = json_decode( PageSathiUtils::get_super_global_value( $_POST, 'data' ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	private function handle_import_kit__runner( array $settings ) {
 		$session_id = $settings['session'];
 		$runner = $settings['runner'];
 
@@ -792,10 +834,8 @@ class Module extends BaseModule {
 	 *
 	 * @throws \Error If cleanup process fails or file system errors occur.
 	 */
-	private function handle_export_kit() {
-		// PHPCS - Already validated in caller function
-		$settings = json_decode( PageSathiUtils::get_super_global_value( $_POST, 'data' ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$source = $settings['kitInfo']['source'];
+	private function handle_export_kit( array $settings ) {
+		$source = $settings['kitInfo']['source'] ?? null;
 
 		$export = $this->export_kit( $settings );
 

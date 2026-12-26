@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<input type="hidden" name="template_type" value="<?php echo esc_attr( Module::FLOATING_BUTTONS_DOCUMENT_TYPE ); ?>">
 		<input type="hidden" name="action" value="pagesathi_new_post">
 		<?php // PHPCS - a nonce doesn't have to be escaped. ?>
-		<input type="hidden" name="_wpnonce" value="<?php echo wp_create_nonce( 'pagesathi_action_new_post' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+		<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( 'pagesathi_action_new_post' ) ); ?>">
 		<div id="pagesathi-new-template__form___pagesathi_source__wrapper" class="pagesathi-form-field">
 			<label for="pagesathi-new-template__form___pagesathi_source" class="pagesathi-form-field__label">
 				<?php echo esc_html__( 'Choose Floating Element', 'pagesathi' ); ?>

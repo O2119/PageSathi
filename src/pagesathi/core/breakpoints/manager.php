@@ -523,7 +523,6 @@ class Manager extends Module {
 		}
 
 		$deprecated_hook = 'pagesathi/core/responsive/get_stylesheet_templates';
-		$replacement_hook = 'pagesathi/core/breakpoints/get_stylesheet_template';
 
 		/**
 		 * @type Deprecation $deprecation_module
@@ -531,8 +530,8 @@ class Manager extends Module {
 		$deprecation_module = Plugin::$instance->modules_manager->get_modules( 'dev-tools' )->deprecation;
 
 		// Preserve the responsive hook shape alongside the current breakpoint hook.
-		$templates = $deprecation_module->apply_deprecated_filter( $deprecated_hook, [ $templates ], '3.2.0', $replacement_hook );
+		$templates = $deprecation_module->apply_deprecated_filter( $deprecated_hook, [ $templates ], '3.2.0', 'pagesathi/core/breakpoints/get_stylesheet_template' );
 
-		return apply_filters( $replacement_hook, $templates );
+		return apply_filters( 'pagesathi/core/breakpoints/get_stylesheet_template', $templates );
 	}
 }

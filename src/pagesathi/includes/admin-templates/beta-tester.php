@@ -24,7 +24,7 @@ $pagesathi_beta_tester_email = $pagesathi_user->user_email;
 <script type="text/template" id="tmpl-pagesathi-beta-tester">
 	<form id="pagesathi-beta-tester-form" method="post">
 		<?php // PHPCS - This is a nonce, doesn't need to be escaped. ?>
-		<input type="hidden" name="_nonce" value="<?php echo $pagesathi_ajax->create_nonce(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+		<input type="hidden" name="_nonce" value="<?php echo esc_attr( $pagesathi_ajax->create_nonce() ); ?>">
 		<div id="pagesathi-beta-tester-form__caption"><?php echo esc_html__( 'Get Beta Updates', 'pagesathi' ); ?></div>
 		<div id="pagesathi-beta-tester-form__description"><?php echo esc_html__( 'As a beta tester, you’ll receive an update that includes a testing version of Elementor and its content directly to your Email', 'pagesathi' ); ?></div>
 		<div id="pagesathi-beta-tester-form__input-wrapper">

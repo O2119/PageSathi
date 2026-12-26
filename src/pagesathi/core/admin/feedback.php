@@ -159,8 +159,8 @@ class Feedback extends Module {
 			wp_send_json_error( null, 403 );
 		}
 
-		$wpnonce = Utils::get_super_global_value( $_POST, '_wpnonce' ); // phpcs:ignore -- Nonce verification is made in `wp_verify_nonce()`.
-		if ( ! wp_verify_nonce( $wpnonce, '_pagesathi_deactivate_feedback_nonce' ) ) {
+		if ( ! is_string( $_POST['_wpnonce'] ?? null )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), '_pagesathi_deactivate_feedback_nonce' ) ) {
 			wp_send_json_error();
 		}
 
@@ -168,8 +168,18 @@ class Feedback extends Module {
 			wp_send_json_error( 'Permission denied' );
 		}
 
-		$reason_key = Utils::get_super_global_value( $_POST, 'reason_key' ) ?? '';
-		$reason_text = Utils::get_super_global_value( $_POST, "reason_{$reason_key}" ) ?? '';
+		$reason_key = Utils::get_super_global_value( $_POST, 'reason_key' );
+		if ( ! in_array( $reason_key, [ 'no_longer_needed', 'found_a_better_plugin', 'couldnt_get_the_plugin_to_work', 'temporary_deactivation', 'elementor_pro', 'other' ], true ) ) {
+			wp_send_json_error();
+		}
+		$reason_text = '';
+		if ( in_array( $reason_key, [ 'found_a_better_plugin', 'other' ], true ) ) {
+			$reason_text = Utils::get_super_global_value( $_POST, "reason_{$reason_key}" ) ?? '';
+			if ( ! is_string( $reason_text ) ) {
+				wp_send_json_error();
+			}
+			$reason_text = sanitize_textarea_field( $reason_text );
+		}
 
 		Api::send_feedback( $reason_key, $reason_text );
 

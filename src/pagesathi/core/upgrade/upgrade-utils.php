@@ -19,15 +19,7 @@ class Upgrade_Utils {
 	 * @return bool
 	 */
 	public static function _update_widget_settings( $widget_id, $updater, $changes ) {
-		global $wpdb;
-
-		$post_ids = $updater->query_col(
-			$wpdb->prepare(
-				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value LIKE %s",
-				'_pagesathi_data',
-				'%' . $wpdb->esc_like( '"widgetType":"' . $widget_id . '"' ) . '%'
-			)
-		);
+		$post_ids = $updater->query_col( [ 'widgetType', $widget_id ] );
 
 		if ( empty( $post_ids ) ) {
 			return false;

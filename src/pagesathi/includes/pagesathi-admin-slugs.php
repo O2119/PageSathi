@@ -126,10 +126,33 @@ add_filter('pagesathi/document/wp_preview_url', 'pagesathi_branded_preview_url',
  */
 final class PageSathi_View_Query {
     public static function token( string $name ): ?string {
-        if ( ! isset( $_GET[ $name ] ) || ( ! is_string( $_GET[ $name ] ) && ! is_int( $_GET[ $name ] ) ) ) {
+        return self::validate_token( self::inputs( [ $name ] )[ $name ] ?? null );
+    }
+
+    /** Strict, read-only routing for both GET and POST. Authorization belongs to the handler. */
+    public static function request_choice( string $name, array $allowed ): ?string {
+        if ( ! in_array( $name, [ 'action', 'mode' ], true ) ) {
             return null;
         }
-        $value = filter_var( wp_unslash( $_GET[ $name ] ), FILTER_VALIDATE_REGEXP, [
+        $fields = array_intersect_key( $_REQUEST, [ 'action' => true, 'mode' => true ] );
+        if ( ! is_string( $fields[ $name ] ?? null ) ) {
+            return null;
+        }
+        $value = filter_var( wp_unslash( $fields[ $name ] ), FILTER_VALIDATE_REGEXP, [
+            'options' => [ 'regexp' => '/\A[a-zA-Z0-9_.:-]+\z/' ],
+        ] );
+        return false !== $value && in_array( $value, $allowed, true ) ? $value : null;
+    }
+
+    private static function inputs( array $names ): array {
+        return array_intersect_key( $_GET, array_fill_keys( $names, true ) );
+    }
+
+    private static function validate_token( $raw ): ?string {
+        if ( ! is_string( $raw ) && ! is_int( $raw ) ) {
+            return null;
+        }
+        $value = filter_var( wp_unslash( $raw ), FILTER_VALIDATE_REGEXP, [
             'options' => [ 'regexp' => '/\A[A-Za-z0-9_.-]{0,191}\z/' ],
         ] );
         return false === $value ? null : $value;
@@ -142,9 +165,18 @@ final class PageSathi_View_Query {
         ] ) : 0;
     }
 
+    public static function admin_path(): ?string {
+        $raw = self::inputs( [ 'path' ] )['path'] ?? null;
+        if ( ! is_string( $raw ) ) {
+            return null;
+        }
+        $path = wp_unslash( $raw );
+        return preg_match( '~\A/[a-zA-Z0-9/_-]+\z~', $path ) ? $path : null;
+    }
+
     public static function routes( array $names ): array {
         $routes = [];
-        foreach ( array_intersect_key( $_GET, array_fill_keys( $names, true ) ) as $name => $raw ) {
+        foreach ( self::inputs( $names ) as $name => $raw ) {
             if ( 'post_type' === $name && is_array( $raw ) ) {
                 $types = filter_var( wp_unslash( $raw ), FILTER_VALIDATE_REGEXP, [
                     'flags' => FILTER_REQUIRE_ARRAY,
@@ -152,7 +184,7 @@ final class PageSathi_View_Query {
                 ] );
                 $routes[ $name ] = array_values( array_filter( $types, 'is_string' ) );
             } else {
-                $value = self::token( $name );
+                $value = self::validate_token( $raw );
                 $routes[ $name ] = null === $value || '' === $value ? false : $value;
             }
         }

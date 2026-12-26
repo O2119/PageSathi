@@ -326,9 +326,10 @@ class Deprecation {
 			return;
 		}
 
-		$this->deprecated_hook( $hook, $version, $replacement, $base_version );
+		// Keep PageSathi's version checks and soft notice list. Core reports and dispatches the hook once.
+		$this->check_deprecation( $hook, $version, $replacement, $base_version );
 
-		do_action_ref_array( $hook, $args );
+		do_action_deprecated( $hook, $args, $version, $replacement );
 	}
 
 	/**
@@ -364,8 +365,9 @@ class Deprecation {
 		// Avoid associative arrays.
 		$args = array_values( $args );
 
-		$this->deprecated_hook( $hook, $version, $replacement, $base_version );
+		// Keep PageSathi's version checks and soft notice list. Core reports and dispatches the hook once.
+		$this->check_deprecation( $hook, $version, $replacement, $base_version );
 
-		return apply_filters_ref_array( $hook, $args );
+		return apply_filters_deprecated( $hook, $args, $version, $replacement );
 	}
 }

@@ -80,20 +80,34 @@ final class PageSathi_Migration_Center {
 	}
 
 	private static function counts() {
-		global $wpdb;
-		// Aggregate IDs only. Do not prime Elementor layouts or deserialize backup payloads.
-		$stats = $wpdb->get_results( $wpdb->prepare(
-			"SELECT p.post_type, m.meta_key, COUNT(DISTINCT p.ID) AS amount
-			FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON p.ID = m.post_id
-			WHERE (p.post_type='page' AND p.post_status='publish' AND m.meta_key IN ('_elementor_data',%s))
-			OR (p.post_status IN ('publish','draft') AND
-			((p.post_type='elementor_library' AND m.meta_key='_elementor_template_type' AND m.meta_value IN ('header','footer','single','single-post','single-page','archive','search-results','error-404','section','container','page'))
-			OR (p.post_type='pagesathi_library' AND m.meta_key='_ps_template_origin')))
-			GROUP BY p.post_type, m.meta_key", PageSathi_Migration::BACKUP
-		) );
+		// Count distinct posts through core pagination without loading layouts or backups.
+		$types = [ 'header', 'footer', 'single', 'single-post', 'single-page', 'archive', 'search-results', 'error-404', 'section', 'container', 'page' ];
 		$out = [];
-		foreach ( $stats as $stat ) {
-			$out[ $stat->meta_key ] = (int) $stat->amount;
+		foreach ( [
+			'_elementor_data' => 'page',
+			PageSathi_Migration::BACKUP => 'page',
+			'_elementor_template_type' => 'elementor_library',
+			'_ps_template_origin' => 'pagesathi_library',
+		] as $key => $type ) {
+			$clause = [ 'key' => $key, 'compare' => 'EXISTS' ];
+			if ( '_elementor_template_type' === $key ) {
+				$clause['compare'] = 'IN';
+				$clause['value'] = $types;
+			}
+			$query = new WP_Query( [
+				'post_type' => $type,
+				'post_status' => 'page' === $type ? 'publish' : [ 'publish', 'draft' ],
+				'meta_query' => [ $clause ],
+				'posts_per_page' => 1,
+				'fields' => 'ids',
+				'orderby' => 'none',
+				'no_found_rows' => false,
+				'ignore_sticky_posts' => true,
+				'suppress_filters' => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			] );
+			$out[ $key ] = (int) $query->found_posts;
 		}
 		return $out;
 	}
@@ -164,8 +178,38 @@ final class PageSathi_Migration_Center {
 	}
 
 
-	private static function history( $backups ) {
+	/** Request-only cache of display rows. Never cache backup data or bypass the permission check. */
+	private static function history_rows( array $ids ): array {
 		global $wpdb;
+		$info = [];
+		$ids = array_values( array_unique( array_map( 'absint', $ids ) ) );
+		wp_cache_add_non_persistent_groups( [ 'pagesathi_history' ] );
+		foreach ( array_chunk( $ids, 20 ) as $batch ) {
+			$cache_key = get_current_user_id() . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . implode( ',', $batch );
+			$records = wp_cache_get( $cache_key, 'pagesathi_history' );
+			if ( false === $records ) {
+				$batch = array_pad( $batch, 20, $batch[0] );
+				$records = $wpdb->get_results( $wpdb->prepare(
+					"SELECT post_id, meta_key, CASE WHEN meta_key IN ('_pagesathi_migration_log','_ps_template_history') THEN meta_value ELSE '' END AS log_text
+					FROM {$wpdb->postmeta} WHERE post_id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)
+					AND meta_key IN (%s,%s,%s,%s) ORDER BY meta_id ASC",
+					$batch[0], $batch[1], $batch[2], $batch[3], $batch[4], $batch[5], $batch[6], $batch[7], $batch[8], $batch[9],
+					$batch[10], $batch[11], $batch[12], $batch[13], $batch[14], $batch[15], $batch[16], $batch[17], $batch[18], $batch[19],
+					PageSathi_Migration::BACKUP, PageSathi_Migration::HISTORY, '_pagesathi_migration_log', '_ps_template_history'
+				) );
+				if ( $wpdb->last_error ) {
+					continue;
+				}
+				wp_cache_set( $cache_key, $records, 'pagesathi_history', 60 );
+			}
+			foreach ( $records as $record ) {
+				$info[ $record->post_id ][ $record->meta_key ][] = $record->log_text;
+			}
+		}
+		return $info;
+	}
+
+	private static function history( $backups ) {
 		$tab = $backups ? 'backups' : 'history';
 		$templates = self::pro() && 'templates' === \PageSathi_View_Query::token( 'list' );
 		$live = self::site() ? get_option( '_ps_site_live' ) : false;
@@ -202,29 +246,12 @@ final class PageSathi_Migration_Center {
 		if ( ! $q->posts ) {
 			echo '<p>' . ( $backups ? 'No recovery items here yet. Saved designs will appear after a switch or restore.' : 'No activity in this list yet.' ) . '</p>';
 		} else {
-			$ids = array_map( 'absint', wp_list_pluck( $q->posts, 'ID' ) );
-			$info = [];
-			// Bind one screen at a time. Repeating the first ID in IN() adds no rows.
-			// Avoid loading large backup snapshots just to count them.
-			foreach ( array_chunk( array_unique( $ids ), 20 ) as $batch ) {
-				$batch = array_pad( $batch, 20, $batch[0] );
-				$records = $wpdb->get_results( $wpdb->prepare(
-					"SELECT post_id, meta_key, CASE WHEN meta_key IN ('_pagesathi_migration_log','_ps_template_history') THEN meta_value ELSE '' END AS log_text
-					FROM {$wpdb->postmeta} WHERE post_id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)
-					AND meta_key IN (%s,%s,%s,%s) ORDER BY meta_id ASC",
-					$batch[0], $batch[1], $batch[2], $batch[3], $batch[4], $batch[5], $batch[6], $batch[7], $batch[8], $batch[9],
-					$batch[10], $batch[11], $batch[12], $batch[13], $batch[14], $batch[15], $batch[16], $batch[17], $batch[18], $batch[19],
-					PageSathi_Migration::BACKUP, PageSathi_Migration::HISTORY, '_pagesathi_migration_log', '_ps_template_history'
-				) );
-				foreach ( $records as $record ) {
-					$info[ $record->post_id ][ $record->meta_key ][] = $record->log_text;
-				}
-			}
-			foreach ( $q->posts as $post ) {
+			$allowed = array_filter( $q->posts, static function ( $post ) {
+				return current_user_can( 'edit_post', $post->ID );
+			} );
+			$info = self::history_rows( wp_list_pluck( $allowed, 'ID' ) );
+			foreach ( $allowed as $post ) {
 				$id = $post->ID;
-				if ( ! current_user_can( 'edit_post', $id ) ) {
-					continue;
-				}
 				$meta = $info[ $id ] ?? [];
 				$log = maybe_unserialize( $meta['_pagesathi_migration_log'][0] ?? '' );
 				$moved = ! empty( $meta[ PageSathi_Migration::BACKUP ] );
