@@ -36,6 +36,14 @@ if __name__=='__main__':
    i=b.index(b'public function enqueue_react_data(): void {')
    end=b.index(b'\n\t}',i)
    b=b[:i]+b'public function enqueue_react_data(): void {\n\t\t// The directory build does not load the promotional overlay.'+b[end:]
+  if n=='pagesathi/readme.txt':
+   assert b.count(b'Tested up to: 7.1')==1
+   b=b.replace(b'Tested up to: 7.1',b'Tested up to: 7.2')
+  if n=='pagesathi/assets/js/frontend.min.js':
+   # All 23 dynamically loaded chunks ship with production names.
+   loader=b'"js/chunks/"+e+".js"'
+   assert b.count(loader)==1
+   b=b.replace(loader,b'"js/chunks/"+e+".min.js"')
   data[n]=b
  print('normal',sum(len(zlib.compress(b,9))+70+2*len(n) for n,b in data.items()),flush=True)
  with ProcessPoolExecutor(4) as pool: compressed=dict(zip(data,pool.map(compress,data.values(),chunksize=4)))
