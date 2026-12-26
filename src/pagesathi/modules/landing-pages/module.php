@@ -294,7 +294,7 @@ class Module extends BaseModule {
 			'supports' => [ 'title', 'editor', 'comments', 'revisions', 'trackbacks', 'author', 'excerpt', 'page-attributes', 'thumbnail', 'custom-fields', 'post-formats', 'pagesathi' ],
 		];
 
-		register_post_type( self::CPT, $args );
+		Plugin::register_shared_document_type( self::CPT, $args );
 	}
 
 	/**

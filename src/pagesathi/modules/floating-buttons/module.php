@@ -517,7 +517,7 @@ JS
 			],
 		];
 
-		register_post_type( $cpt, $args );
+		Plugin::register_shared_document_type( $cpt, $args );
 	}
 
 	private function has_contact_pages(): bool {

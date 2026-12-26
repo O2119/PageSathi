@@ -43,14 +43,44 @@ class Plugin {
 	const PAGESATHI_DEFAULT_POST_TYPES = [ 'page', 'post' ];
 	const OPTION_CPT_SUPPORT = 'pagesathi_cpt_support';
 
+	// Builder-owned documents are managed by their modules, not the Post Types checkboxes.
+	const RESERVED_EDITOR_TYPES = [ 'attachment', 'pagesathi_library', 'elementor_library', 'pagesathi_component', 'elementor_component', 'e-floating-buttons', 'e-landing-page', 'e_global_class', 'e_default_style' ];
+
 	public static function get_enabled_post_types() {
 		$post_types = get_option( self::OPTION_CPT_SUPPORT, null );
-		if ( null !== $post_types ) {
-			return $post_types;
+		if ( null === $post_types ) {
+			$post_types = \PageSathi\Core\Base\Background_Task_Manager::can_read_legacy_state()
+				? get_option( 'elementor_cpt_support', self::PAGESATHI_DEFAULT_POST_TYPES )
+				: self::PAGESATHI_DEFAULT_POST_TYPES;
 		}
-		return \PageSathi\Core\Base\Background_Task_Manager::can_read_legacy_state()
-			? get_option( 'elementor_cpt_support', self::PAGESATHI_DEFAULT_POST_TYPES )
-			: self::PAGESATHI_DEFAULT_POST_TYPES;
+
+		return array_values( array_filter( (array) $post_types, static function ( $type ) {
+			return is_string( $type ) && '' !== $type && ! in_array( $type, self::RESERVED_EDITOR_TYPES, true );
+		} ) );
+	}
+
+	/**
+	 * Keep historical document slugs readable. Both builders initialize at priority
+	 * zero. Let the original registrar run before installing a fallback.
+	 */
+	public static function register_shared_document_type( string $type, array $args ): void {
+		$register = static function () use ( $type, $args ) {
+			if ( ! post_type_exists( $type ) ) {
+				register_post_type( $type, $args );
+				return;
+			}
+
+			add_post_type_support( $type, 'pagesathi' );
+			foreach ( $args['taxonomies'] ?? [] as $taxonomy ) {
+				register_taxonomy_for_object_type( $taxonomy, $type );
+			}
+		};
+
+		if ( defined( 'ELEMENTOR_VERSION' ) && doing_action( 'init' ) && 0 === $GLOBALS['wp_filter']['init']->current_priority() ) {
+			add_action( 'init', $register, 1 );
+		} else {
+			$register();
+		}
 	}
 
 	/**

@@ -168,7 +168,7 @@ class Module extends BaseModule {
 
 	private function register_component_post_type() {
 		foreach ( Component_Document::get_supported_post_types() as $post_type ) {
-			register_post_type( $post_type, [
+			$args = [
 				'label'    => Component_Document::get_title(),
 				'labels'   => Component_Document::get_labels(),
 				'public'   => false,
@@ -178,7 +178,12 @@ class Module extends BaseModule {
 				'query_var' => false,
 				'rewrite' => false,
 				'supports' => Component_Document::get_supported_features(),
-			] );
+			];
+			if ( Component_Document::LEGACY_TYPE === $post_type ) {
+				Plugin::register_shared_document_type( $post_type, $args );
+			} elseif ( ! post_type_exists( $post_type ) ) {
+				register_post_type( $post_type, $args );
+			}
 		}
 	}
 

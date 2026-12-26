@@ -4,6 +4,12 @@ This is the development source for the independent PageSathi distribution. It us
 
 [Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
+## Local review 27
+
+AppSathi, 2026-12-26. Keep shared document slugs registered once with Elementor. Maintain PageSathi editor support and taxonomy associations. Omit builder documents from the user-selectable post types. Saved content and settings are not rewritten.
+
+Run test-cpt-coexistence.php only on disposable WordPress at 127.0.0.1:18550 with PAGESATHI_QA=disposable and QA70_DB set to the disposable SQLite filename or the local pschecked70 MySQL fixture. Test PageSathi alone and with Elementor. The fixture expects the default component and global style modules.
+
 ## Local review 26
 
 AppSathi, 2026-12-26. Validate export IDs and attachments, bind SQL values, preserve comment metadata values and reset the export list on reuse. Check kit confirmation against the current user, action and post. Require manage_options for usage recalculation. Read-only routes use the shared parser. Run test-export-confirmation.php only on disposable WordPress at 127.0.0.1:18550 with PAGESATHI_QA=disposable and QA70_DB set to the disposable SQLite filename or a dedicated local pschecked70 MySQL fixture. It creates posts, comments and an attachment.
@@ -118,8 +124,8 @@ Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` 
 
 ## What the build does
 
-- Reads 672 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
-- Restores 2,029 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
+- Reads 674 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
+- Restores 2,027 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
 - Copies Motion's development file, production file and license from its original archive.
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.
 - Checks every output SHA-256 against manifest.csv, then packages only the 2,847 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.

@@ -3,7 +3,6 @@ namespace PageSathi;
 
 use PageSathi\Core\Files\Fonts\Google_Font;
 use PageSathi\Modules\Promotions\Module as Promotions_Module;
-use PageSathi\TemplateLibrary\Source_Local;
 use PageSathi\Modules\EditorOne\Classes\Menu_Data_Provider;
 use PageSathi\Includes\Settings\AdminMenuItems\Editor_One_Home_Menu;
 use PageSathi\Includes\Settings\AdminMenuItems\Editor_One_Settings_Menu;
@@ -276,7 +275,7 @@ class Settings extends Settings_Page {
 								'field_args' => [
 									'type' => 'checkbox_list_cpt',
 									'std' => Plugin::get_enabled_post_types(),
-									'exclude' => [ 'attachment', Source_Local::CPT ],
+									'exclude' => Plugin::RESERVED_EDITOR_TYPES,
 								],
 								'setting_args' => [ $validations_class_name, 'checkbox_list' ],
 							],
