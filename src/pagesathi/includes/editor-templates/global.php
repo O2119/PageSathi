@@ -46,7 +46,7 @@ function echo_select_your_structure_title() {
 					<i class="eicon-folder" aria-hidden="true"></i>
 				</button>
 			<# } #>
-			<?php if ( current_user_can( 'manage_options' ) ) : ?>
+			<?php if ( current_user_can( 'manage_options' ) && 'header' !== get_post_meta( \PageSathi\Plugin::$instance->editor->get_post_id(), '_pagesathi_template_type', true ) ) : ?>
 				<button type="button" class="pagesathi-add-section-area-button pagesathi-openai-trigger" aria-label="Build with PageSathi AI" data-tooltip="Build with PageSathi AI">
 					<i class="eicon-ai" aria-hidden="true"></i>
 				</button>

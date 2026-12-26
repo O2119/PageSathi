@@ -292,6 +292,9 @@ add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
+    $editor = \PageSathi\Plugin::$instance->editor;
+    $doc = $editor->get_post_id() ? \PageSathi\Plugin::$instance->documents->get( $editor->get_post_id() ) : null;
+    if ( $doc && 'header' === $doc->get_name() ) return;
 	$file = 'assets/js/pagesathi-openai.js';
 	wp_enqueue_script( 'pagesathi-openai', plugins_url( $file, PAGESATHI__FILE__ ), [ 'pagesathi-editor', 'pagesathi-v2-editor-app-bar' ], (string) filemtime( PAGESATHI_PATH . $file ), true );
 	wp_localize_script( 'pagesathi-openai', 'PageSathiOpenAI', [
@@ -510,7 +513,6 @@ function pagesathi_studio_template_spec( $id, $available, $requested ) {
 		}
 	}
 	$specs = [
-		'header'=>[ 'brand', 'navigation search account cart-icon start' ],
 		'footer'=>[ 'brand copyright', 'navigation links social search account' ],
 		'single'=>[ 'title content', 'image author meta' ],
 		'single-page'=>[ 'content', 'title image' ],
@@ -567,40 +569,15 @@ function pagesathi_studio_nav_slug( $type, $prompt ) {
 	return 1 === count( $menus ) ? reset( $menus )->slug : '';
 }
 
-function pagesathi_studio_header_style( $input ) {
-	if ( preg_match( '/\b(?:not|without|no)\s+appsathi\b|appsathi\s+(?:nahi|nhi)/i', $input ) ) return '';
-	if ( preg_match( '/\bapp\s*sathi\b/i', $input ) ) return 'appsathi';
-	if ( preg_match( '/\bminimal(?:ist)?\b/i', $input ) ) return 'minimal';
-	if ( preg_match( '/\bshop header\b/i', $input ) ) return 'shop';
-	return '';
-}
-
 function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 	if ( ! is_array( $raw['roles'] ?? null ) || count( $raw['roles'] ) > 24 ) return false;
 	$type = $spec['type'];
+	if ( 'header' === $type ) return false;
 	$names = $spec['widgets'];
 	$use = array_fill_keys( $spec['required'], true );
 	foreach ( $raw['roles'] as $role ) {
 		if ( ! is_string( $role ) || ! isset( $names[$role] ) ) return false;
 		$use[$role] = true;
-	}
-	$style = 'header' === $type ? pagesathi_studio_header_style( $prompt ) : '';
-	$sticky = true === ( $raw['sticky'] ?? false ) && preg_match( '/\bsticky\b|स्टिकी/iu', $prompt );
-	if ( $style ) {
-		if ( 'appsathi' === $style ) {
-			$ref = apply_filters( 'pagesathi_ai_header_reference', null, $spec['available'] ?? [], $sticky );
-			if ( is_array( $ref ) && isset( $ref['model'], $ref['sections'] ) ) return $ref;
-		}
-		$roles = [
-			'appsathi'=>[ 'brand','navigation','account','start' ],
-			'minimal'=>[ 'brand','navigation' ],
-			'shop'=>[ 'brand','navigation','search','account','cart-icon' ],
-		];
-		$use = array_fill_keys( array_intersect( $roles[$style], array_keys( $names ) ), true );
-		if ( 'appsathi' === $style ) $design['palette'] = 'sky';
-	}
-	if ( 'header' === $type && isset( $names['navigation'] ) && ! preg_match( '/\b(?:no|without|hide|remove)\s+(?:the\s+)?(?:menu|nav|navigation)\b|(?:menu|navigation)\s+(?:nahi|nhi|hatao)/iu', $prompt ) ) {
-		$use['navigation'] = true;
 	}
 	$ps = \PageSathi\Plugin::$instance;
 	$dark = 'night' === $design['palette'];
@@ -610,7 +587,6 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 	foreach ( (array) $ps->kits_manager->get_active_kit()->get_settings( 'system_colors' ) as $color ) {
 		if ( 'primary' === ( $color['_id'] ?? '' ) && preg_match( '/^#[0-9a-f]{6}$/iD', $color['color'] ?? '' ) ) $accent = $color['color'];
 	}
-	if ( 'appsathi' === $style ) $accent = '#ff823e';
 	$rgb = array_map( static function ( $n ) {
 		$c = hexdec( $n ) / 255;
 		return $c <= 0.04045 ? $c / 12.92 : pow( ( $c + 0.055 ) / 1.055, 2.4 );
@@ -633,14 +609,6 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 		$s = [];
 		switch ( $role ) {
 			case 'brand':
-				if ( 'header' === $type && 'theme-site-title' === $name && in_array( 'image', $spec['available'] ?? [], true ) ) {
-					$reference = apply_filters( 'pagesathi_ai_header_reference', null, $spec['available'], false );
-					$logo = $reference['model']['elements'][0]['elements'][0] ?? [];
-					if ( 'image' === ( $logo['widgetType'] ?? '' ) && ! empty( $logo['settings']['image']['id'] ) ) {
-						$items['brand'] = $make( 'image', [ 'image'=>$logo['settings']['image'], 'image_size'=>'full', 'link_to'=>'custom', 'link'=>[ 'url'=>home_url( '/' ) ] ] );
-						continue 2;
-					}
-				}
 				if ( 'theme-site-logo' === $name ) {
 					$s = [ '__dynamic__'=>[ 'image'=>$tag( 'site-logo' ) ], 'width'=>[ 'unit'=>'px','size'=>148 ], 'link_to'=>'custom','link'=>[ 'url'=>home_url( '/' ) ] ];
 				} else {
@@ -649,11 +617,9 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 				}
 				break;
 			case 'search':
-				if ( 'header' === $type ) $s['search_input_placeholder_text'] = __( 'Search', 'pagesathi' );
 				break;
 			case 'navigation':
 				$slug = pagesathi_studio_nav_slug( $type, $prompt );
-				if ( 'header' === $type && ! preg_match( '/\bmenu\s*[:=]/i', $prompt ) ) $slug = apply_filters( 'pagesathi_ai_header_menu', $slug );
 				if ( ! $slug ) {
 					if ( empty( $spec['home_button'] ) ) {
 						$notes[] = 'Navigation omitted. Assign a WordPress menu first.';
@@ -663,7 +629,7 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 					$items['home'] = $make( 'button', [ 'text'=>__( 'Home', 'pagesathi' ), 'link'=>[ 'url'=>home_url( '/' ) ],'background_color'=>$accent,'button_text_color'=>$contrast ] );
 					continue 2;
 				}
-				$s = [ 'menu'=>$slug, 'layout'=>'header' === $type ? 'horizontal' : 'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>'header' === $type ? '#142238' : $ink ];
+				$s = [ 'menu'=>$slug, 'layout'=>'vertical', 'dropdown'=>'tablet', 'color_menu_item'=>$ink, 'toggle_color'=>$ink ];
 				break;
 			case 'start':
 				$page = get_page_by_path( 'plans' );
@@ -676,10 +642,6 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 				$account = 'account' === $role;
 				$url = $account ? ( function_exists( 'wc_get_page_id' ) && wc_get_page_id( 'myaccount' ) > 0 ? wc_get_page_permalink( 'myaccount' ) : wp_login_url() ) : home_url( '/' );
 				$s = [ 'text'=>$account ? __( 'Log in', 'pagesathi' ) : __( 'Home', 'pagesathi' ),'link'=>[ 'url'=>$url ],'background_color'=>$accent,'button_text_color'=>$contrast ];
-				if ( 'header' === $type && $account ) {
-					$s['background_color'] = '#00000000';
-					$s['button_text_color'] = $ink;
-				}
 				break;
 			case 'links':
 				$links = [];
@@ -728,57 +690,25 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 	$settings = [ 'content_width'=>'boxed','padding'=>$padding( $space ),'padding_mobile'=>$padding( '14' ), 'background_background'=>'classic','background_color'=>$bg ];
 	$blocks = [];
 	$row = [ 'flex_direction'=>'row','flex_align_items'=>'center','flex_justify_content'=>'space-between','flex_wrap'=>'wrap' ];
-	if ( in_array( $type, [ 'header','footer' ], true ) ) {
-		$header = 'header' === $type;
-		if ( $header ) {
-			$row['css_classes'] = $dark ? 'ps-ai-header-row ps-ai-inverse' : 'ps-ai-header-row';
-			$row['hostinger_scroll_animation'] = 'none';
-			$settings['hostinger_scroll_animation'] = 'none';
-			$settings['z_index'] = 20;
-			$settings['padding'] = $padding( '14' );
-			$settings['padding_mobile'] = $padding( '10' );
-			$settings['min_height'] = [ 'unit'=>'px','size'=>84 ];
-			$settings['min_height_mobile'] = [ 'unit'=>'px','size'=>68 ];
-			$settings['flex_justify_content'] = 'center';
-		}
-		$groups = $header ? [ ['brand'],['navigation','home'],['search','account','start','cart-icon'] ] : [ ['brand'],['navigation','home'],['links'],['search','social','account'] ];
+	if ( 'footer' === $type ) {
+		$groups = [ ['brand'],['navigation','home'],['links'],['search','social','account'] ];
 		foreach ( $groups as $group ) {
 			$part = array_replace( array_fill_keys( $group, null ), array_intersect_key( $items, array_flip( $group ) ) );
 			$part = array_filter( $part );
 			if ( $part ) {
-				$inner = $header ? $row + [ 'flex_direction_mobile'=>'row' ] : [];
-				unset( $inner['css_classes'] );
-				$blocks[] = $box( ucfirst( $group[0] ), $part, $inner );
+				$blocks[] = $box( ucfirst( $group[0] ), $part, [] );
 			}
 		}
 		$count = count( $blocks );
 		foreach ( $blocks as $i=>&$block ) {
 			$size = floor( 90 / $count );
-			if ( $header ) {
-				$block['settings']['padding'] = $padding( '0' );
-				$block['settings']['flex_wrap'] = 'nowrap';
-				continue;
-			}
 			$block['settings']['width'] = [ 'unit'=>'%','size'=>$size ];
 			$block['settings']['width_mobile'] = [ 'unit'=>'%','size'=>100 ];
 		}
 		unset( $block );
-		if ( $header && isset( $items['navigation'] ) && count( $blocks ) > 1 ) {
-			$row['flex_direction_mobile'] = 'row';
-			$blocks[0]['settings']['width_mobile'] = [ 'unit'=>'%', 'size'=>60 ];
-			$blocks[1]['settings']['width_mobile'] = [ 'unit'=>'px', 'size'=>44 ];
-			$blocks[1]['settings']['flex_justify_content_mobile'] = 'flex-end';
-			$blocks[1]['settings']['flex_justify_content'] = 3 === $count ? 'center' : 'flex-end';
-			$items['navigation']['settings']['toggle_align'] = 'right';
-			$blocks[1]['elements'][0] = $items['navigation'];
-		}
-		$row['flex_align_items'] = $header ? 'center' : 'flex-start';
+		$row['flex_align_items'] = 'flex-start';
 		$blocks = [ $box( ucfirst( $type ) . ' columns', $blocks, $row ) ];
-		if ( ! $header ) $blocks[] = $items['copyright'];
-		if ( $header && $sticky ) {
-			$settings['sticky'] = 'top';
-			$settings['sticky_on'] = [ 'desktop','tablet','mobile' ];
-		}
+		$blocks[] = $items['copyright'];
 	} else {
 		$order = [ 'heading','copy','archive-title','title','meta','image','content','excerpt','author','breadcrumb','search','posts','products','cart','checkout','account-area','form','home' ];
 		foreach ( $order as $role ) {
@@ -802,6 +732,10 @@ function pagesathi_studio_template_layout( $raw, $design, $spec, $prompt ) {
 function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 	$mode = $request->get_param( 'mode' ) ?: 'section';
 	$id = absint( $request->get_param( 'document_id' ) );
+    $document = \PageSathi\Plugin::$instance->documents->get( $id );
+    if ( $document && 'header' === $document->get_name() ) {
+        return new WP_Error( 'manual_header', 'Edit headers manually in Theme Builder.', [ 'status'=>400 ] );
+    }
 	$prompt = trim( $request->get_param( 'prompt' ) );
 	if ( 'save' === $mode ) return pagesathi_studio_save( $prompt, $id );
 	if ( '' === $prompt ) return new WP_Error( 'empty_prompt', 'Enter a description.', [ 'status'=>400 ] );
@@ -848,12 +782,9 @@ function pagesathi_openai_generate_section( WP_REST_Request $request ) {
 		if ( is_wp_error( $spec ) ) return $spec;
 		$tasks['template'] = [
 			'Design one ' . $spec['type'] . ' using the available roles. Required: ' . implode( ', ', $spec['required'] ) .
-			'. Choose requested roles and sensible defaults. Include navigation for a header, navigation and links for footer, image and meta for a post, search for 404. Only include form or social if requested. Sticky only on explicit request. Write a brief heading and short copy when those roles are used, otherwise use empty strings. Never invent URLs or contact details.',
-			pagesathi_studio_object( [ 'roles'=>$list( [ 'type'=>'string','enum'=>array_keys( $spec['widgets'] ) ] ), 'heading'=>$str, 'copy'=>$str, 'sticky'=>[ 'type'=>'boolean' ] ] ),
+			'. Choose requested roles and sensible defaults. Include navigation and links for footer, image and meta for a post, search for 404. Only include form or social if requested. Sticky only on explicit request. Write a brief heading and short copy when those roles are used, otherwise use empty strings. Never invent URLs or contact details.',
+			pagesathi_studio_object( [ 'roles'=>$list( [ 'type'=>'string','enum'=>array_keys( $spec['widgets'] ) ] ), 'heading'=>$str, 'copy'=>$str ] ),
 		];
-	}
-	if ( 'template' === $mode && 'header' === $spec['type'] ) {
-		$tasks['template'][0] .= ' Always include navigation unless explicitly excluded. Use a compact desktop bar with a mobile menu and a separate tools row when needed. AppSathi style uses brand, navigation, account and start, white background and orange action. Minimal uses brand plus navigation. Shop uses navigation, search, account and cart-icon. Enable sticky only on explicit request. Keep every role unique.';
 	}
 	$choices = [
 		'palette'=>[ 'sky','warm','night' ], 'layout'=>[ 'grid','stack' ],

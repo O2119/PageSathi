@@ -135,7 +135,7 @@
         CTA: /\b(?:cta|call to action)\b/i
     };
     const templates = {home:'Homepage',shop:'Shop',cart:'Cart',checkout:'Checkout',myaccount:'My Account','search-results':'Search results',product:'Single Product','product-post':'Product description','product-archive':'Product archive',header:'Header',footer:'Footer','wp-page':'Page','wp-post':'Post',single:'Single',archive:'Archive','single-post':'Single Post','single-page':'Single Page',popup:'Popup','loop-item':'Loop item','error-404':'404',section:'Section',container:'Container'};
-    const templateTypes=['header','footer','single','single-post','single-page','archive','search-results','product-archive','error-404','loop-item','popup','cart','checkout','myaccount'];
+    const templateTypes=['footer','single','single-post','single-page','archive','search-results','product-archive','error-404','loop-item','popup','cart','checkout','myaccount'];
     function documentType() {
         const doc=current();
         const type=doc.config?.type;
@@ -221,15 +221,6 @@
     }
 
 
-    const headerPrompts = [
-        ['AppSathi','AppSathi style header with the site logo on the left, centered WordPress menu, account links and orange Get started button. Use a compact mobile menu.'],
-        ['Minimal','Minimal white header with brand on the left, navigation on the right and a mobile menu. No extra buttons.'],
-        ['Shop','Sticky shop header with logo, menu, product search, account and shopping cart. Keep the mobile menu compact.']
-    ];
-    function showHeaderPrompts() {
-        const box=get('presets');
-        box.hidden=!config.configured || documentType()!=='header' || !!current().container.children.length || !!get('prompt').value.trim();
-    }
     function setScope(item) {
         controller?.abort(); reset();
         scope = item;
@@ -239,7 +230,6 @@
             try { context=contextFor('', 'selection', item).label; }
             catch { context='Select an editable widget'; }
         } else if (context==='Page' && !current().container.children.length) context='New page';
-        showHeaderPrompts();
         field.readOnly = !config.configured;
         if (field.readOnly) {
             field.placeholder = context + ' · Connect OpenAI to use PageSathi AI.\nPress Enter to open settings.';
@@ -265,7 +255,6 @@
             setScope(target);
             if (config.configured && items.length && !target) status('Select one widget, or use the current page.');
         }
-        showHeaderPrompts();
         if (pending && pending.marker!==position()) {
             reset(); status('The page changed. Preview again.');
         }
@@ -292,23 +281,6 @@
             if (!item.settings.get('__dynamic__')?.[k] && !item.settings.get('__globals__')?.[k] && JSON.stringify(item.settings.get(k))!==JSON.stringify(v)) fields[k]=v;
         }
         return Object.keys(fields).length ? {item,fields} : null;
-    }
-    function mobileHeader(scope) {
-        const rows=scopeItems(scope).filter(i=>kind(i)==='container' && (
-            (i.settings.get('css_classes')||'').split(/\s+/).includes('ps-ai-header-row') ||
-            (i.settings.get('_title')==='Header columns' && i.children?.[0]?.settings.get('_title')==='Brand')
-        ));
-        if(rows.length!==1) throw new Error('Select the row of a generated header. Existing custom navigation is preserved.');
-        const row=rows[0], changes=[];
-        const classes=new Set((row.settings.get('css_classes')||'').split(/\s+/).filter(Boolean));
-        classes.add('ps-ai-header-row');
-        changes.push(change(row,{css_classes:[...classes].join(' '),flex_direction_mobile:'row',flex_wrap_mobile:'wrap'}));
-        for(const child of row.children||[]) {
-            if(kind(child)!=='container')continue;
-            changes.push(change(child,{flex_direction_mobile:'row',padding_mobile:{unit:'px',top:'0',bottom:'0',left:'0',right:'0',isLinked:true}}));
-        }
-        for(const child of collect(row)) if(kind(child)==='nav-menu') changes.push(change(child,{dropdown:'tablet',toggle:'burger',toggle_align:'right'}));
-        return changes.filter(Boolean);
     }
     function mobile(scope) {
         return scopeItems(scope).map(i=>{
@@ -400,7 +372,7 @@
             } else if (plan.image) {
                 for (const url of [plan.oldImage,plan.image]) if (url) add(box,'img','').src=url;
             } else if (plan.mobile) {
-                add(box,'p',plan.header?'Keep the brand and menu together, with controls below when space is limited.':'Mobile only · 16px container padding and stacked rows. Check the phone view after applying.');
+                add(box,'p','Mobile only · 16px container padding and stacked rows. Check the phone view after applying.');
             } else {
                 get('compare').hidden=false;
                 get('compare').textContent='Show before';
@@ -465,7 +437,7 @@
         }
         let id=detect(input,scope);
         const type=documentType();
-        if (type==='header' && current().container.children.length && /appsathi/i.test(input)) return status('This header has content. Open a new empty Header template to try the AppSathi preset.');
+        if (type==='header' || areas.Header.test(input)) return status('Edit headers manually in Theme Builder.');
         if (id==='template') {
             if (scope || current().container.children.length) return status('Open an empty template to build a layout.');
             if ((type==='header' && areas.Footer.test(input)) || (type==='footer' && areas.Header.test(input))) return status('Open the matching Header or Footer template first.');
@@ -488,6 +460,7 @@
         try { ctx=contextFor(input,id,scope); }
         catch(error) {return status(error.message);}
         const target=ctx.target;
+        if (ctx.summary.target.includes('Header')) return status('Edit headers manually in Theme Builder.');
         const group=ctx.template || !!target && ['container','section','column'].includes(kind(target));
         if (id==='page' && target) return status('Clear the selection to create a page layout.');
         if (id==='section' && target && kind(target)!=='container') return status('Choose an editable container for the new section.');
@@ -521,10 +494,7 @@
                 const value=escapeText(text);
                 plan={text,oldText:t.text,changes:[change(t.item,{[t.key]:t.key==='editor'?'<p>'+value+'</p>':value})].filter(Boolean)};
             } else if (id==='mobile') {
-                const header=type==='header' || ctx.summary.target.includes('Header');
-                const changes=header ? mobileHeader(target) : mobile(target);
-                if(header && !changes.length) return status('Responsive header layout is already active. Check the tablet and phone previews.');
-                plan={mobile:true,header,changes};
+            plan={mobile:true,changes:mobile(target)};
             }
             else if (id==='style') plan={changes:style(input,target,group)};
             else {
@@ -563,7 +533,6 @@
             const items=selection();
             setScope(items.length===1?collect(current().container).find(c=>c.id===items[0].id):null);
             get('prompt').value='';
-            showHeaderPrompts();
             get('notice').hidden=true;
             status('Applied in the editor. Review before publishing.');
         } catch(e){status(e.message);}
@@ -591,24 +560,11 @@
         dialog.className='ps-assistant';
         dialog.setAttribute('aria-label','PageSathi AI');
         dialog.innerHTML='<textarea data-prompt rows="3" maxlength="2400" enterkeyhint="send" aria-keyshortcuts="Enter Shift+Enter Escape"></textarea>'+
-            '<div data-presets hidden aria-label="Header examples" role="group"></div>'+
             '<small data-notice hidden>AI previews send your prompt, layout types, widget types, counts and any text for rewriting to OpenAI. Usage charges may apply.</small>'+
             '<p data-status role="status"></p><div data-review hidden><div data-preview></div><button data-compare hidden>Show before</button>'+
             '<div class="ps-decide"><button data-cancel>Cancel</button><button data-apply>Apply</button></div></div>';
         document.body.append(dialog);
         const field=get('prompt');
-        for (const [name,prompt] of headerPrompts) {
-            const button=add(get('presets'),'button',name);
-            button.type='button';
-            button.title=prompt;
-            button.onclick=()=>{
-                if(controller||applying||field.value.trim()) return;
-                field.value=prompt;
-                field.dispatchEvent(new Event('input'));
-                field.focus();
-                field.setSelectionRange(prompt.length,prompt.length);
-            };
-        }
         get('cancel').onclick=()=>{reset();field.focus();};
         get('apply').onclick=apply;
         get('compare').onclick=()=>{
@@ -616,7 +572,6 @@
             get('compare').textContent=overlay?'Show before':'Show after';
         };
         field.oninput=()=>{
-            showHeaderPrompts();
             reset();
             controller?.abort();
             get('notice').hidden=!config.configured || !field.value.trim();
@@ -638,6 +593,7 @@
     }
     function open() {
         if (!current()?.container||applying) return;
+        if (documentType()==='header') return;
         if (!dialog) mount();
         if (active!==current().id) checkpoint=lastAction=null;
         active=current().id;
