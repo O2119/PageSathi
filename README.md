@@ -1,10 +1,10 @@
-# PageSathi 4.5.40 with Lucide
+# PageSathi 4.5.41 with Lucide
 
 This is the development source for the independent PageSathi distribution. It uses the public Elementor 4.4.1 distribution as a base. AppSathi maintains these modifications. No affiliation or endorsement is implied. This checkout contains no prebuilt PageSathi ZIP, paid extension or hosted service.
 
 [Migration checks and rollback](MIGRATION.md) explain the preview workflow and known limits. Back up the site and compare layouts before switching a published page.
 
-## Canvas asset loading in 4.5.40
+## Canvas asset loading in 4.5.41
 
 Simple Canvas documents use a smaller frontend stylesheet. Forms keep the column rules needed for responsive fields. Static documents can omit shared frontend scripts when no interactive widget or dependent script requires them. Editor previews, unknown widgets and older section layouts keep the normal assets.
 
@@ -130,18 +130,18 @@ Run these commands from the checkout root.
     npm ci --ignore-scripts
     npm run build
 
-Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.5.40.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
+Alternatively run `python assemble.py PATH_TO_ELEMENTOR_ZIP PATH_TO_MOTION_TGZ` after npm ci. No network access is needed during assembly. The output folder is pagesathi. The installable file is pagesathi-4.5.41.zip. A clean checkout is required for another build so that a previous output cannot conceal missing sources.
 
 ## What the build does
 
-- Reads 678 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
+- Reads 679 local files in src, including PHP, JavaScript, CSS, markup, images and notices. No .min.js or .min.css files are stored there.
 - Restores 2,027 files directly from the official upstream distribution using the source names and hashes in manifest.csv. Where indicated, the builder substitutes three product name spellings.
 - Copies Motion's development file, production file and license from its original archive.
 - Rebuilds the two Canvas stylesheets from the frontend-canvas files in widget-overrides.
 - Generates 26 modified widget styles from widget-overrides, compacts 117 JS and CSS pairs with syntax checks, and uses pinned Terser for the two custom tools.
-- Checks every output SHA-256 against manifest.csv, then packages only the 2,856 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.
+- Checks every output SHA-256 against manifest.csv, then packages only the 2,857 files inside pagesathi. Compression libraries can affect the ZIP digest across machines. The file digests are the cross-platform check.
 
-The manifest pins the 4.5.40 release. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
+The manifest pins the 4.5.41 release. For development, edit the corresponding source file and review the resulting digest changes before updating the manifest. Use a clean output path. Do not deploy this repository directly to WordPress.
 
 ## R19 changes
 
@@ -201,8 +201,14 @@ The generator expands round strokes to paths. The stylesheet in the minified loc
 
 The default package targets the WordPress directory and keeps its update channel. For downloads from AppSathi run the following after building the default ZIP.
 
-    python distribution/direct.py pagesathi-4.5.40.zip pagesathi-direct-4.5.40.zip
+    python distribution/direct.py pagesathi-4.5.41.zip pagesathi-direct-4.5.41.zip
 
 Use the direct ZIP as the public release asset. Sign its exact digest in the AppSathi release manifest. Only offer a previous build that has been reviewed for rollback. The plugin checks signatures using PHP Sodium and leaves automatic installation under WordPress administrator control.
 
 For AppSathi Free versions before 4.5.29, upload the direct ZIP once via Plugins, Add Plugin, Upload Plugin, and replace the installed copy. Use Plugins, PageSathi updates for release notes and rollback. Take a full backup before reverting. Restoring plugin files leaves database changes in place and disables automatic installation for that plugin. A rollback to 4.5.28 requires another manual upload.
+
+## Performance settings
+
+Open PageSathi > Settings > Performance. Automatic mode selects CSS and scripts for supported Canvas layouts. Simple layouts can use smaller Google Fonts requests and inline small local widget styles. Compatibility mode restores full Canvas assets. Check the existing Optimized Markup status before changing selectors on older sites.
+
+For supported JPEG and PNG files, choose Optimize for PageSathi in the Media Library list view. The original stays available. WebP generation requires server support. Layout decisions use the WordPress object cache. Reuse across requests depends on a persistent cache.

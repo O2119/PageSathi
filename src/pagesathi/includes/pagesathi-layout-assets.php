@@ -71,10 +71,14 @@ function setup() {
     if ( ! apply_filters( 'pagesathi/layout_assets/enabled', true, $id ) ) {
         return;
     }
-    $profile = classify( get_post_meta( $id, '_pagesathi_data', true ) );
+    if ( 'auto' !== get_option( 'pagesathi_speed_mode', 'auto' ) ) {
+        return;
+    }
+    $profile = \PageSathi\Performance\layout( get_post_meta( $id, '_pagesathi_data', true ) );
     if ( ! $profile ) {
         return;
     }
+    do_action( 'pagesathi/speed/profile', $profile );
     $seen = 0;
     $dynamic = false;
     add_filter( 'pagesathi/frontend/the_content', static function ( $html ) use ( &$seen, &$dynamic ) {
@@ -85,6 +89,9 @@ function setup() {
         return $html;
     }, 99 );
     add_filter( 'style_loader_src', static function ( $src, $handle ) use ( $profile ) {
+        if ( ! \PageSathi\Performance\enabled( 'css' ) ) {
+            return $src;
+        }
         if ( ! $profile['heading'] && ! $profile['js'] && in_array( $handle, [ 'widget-heading', 'pagesathi-widget-heading' ], true )
             && is_string( $src ) && ! did_action( 'pagesathi/preview/enqueue_styles' )
             && wp_parse_url( $src, PHP_URL_PATH ) === wp_parse_url( PAGESATHI_URL . 'assets/css/widget-heading.min.css', PHP_URL_PATH ) ) {
@@ -102,7 +109,7 @@ function setup() {
         return str_replace( '/frontend.min.css', '/' . $name, $src );
     }, 25, 2 );
     add_action( 'wp_print_footer_scripts', static function () use ( &$seen, &$dynamic, $profile, $id ) {
-        if ( 1 !== $seen || $dynamic || did_action( 'pagesathi/preview/enqueue_scripts' ) ) {
+        if ( ! \PageSathi\Performance\enabled( 'js' ) || 1 !== $seen || $dynamic || did_action( 'pagesathi/preview/enqueue_scripts' ) ) {
             return;
         }
         if ( $profile['js'] || ! apply_filters( 'pagesathi/layout_assets/static_scripts', true, $id ) ) {

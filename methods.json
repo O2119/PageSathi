@@ -1653,6 +1653,7 @@
   "pagesathi/includes/pagesathi-layout-assets.php": "local",
   "pagesathi/includes/pagesathi-mcp.php": "local",
   "pagesathi/includes/pagesathi-openai.php": "local",
+  "pagesathi/includes/pagesathi-performance.php": "local",
   "pagesathi/includes/pagesathi-theme-class-adapter.php": "local",
   "pagesathi/includes/pagesathi-unified-elements.php": "local",
   "pagesathi/includes/plugin.php": "local",
