@@ -23,7 +23,7 @@ function requires_builder( $type ) {
 }
 
 add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
-    wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], PAGESATHI_VERSION, true );
+    wp_enqueue_script( 'pagesathi-cloud', plugins_url( 'assets/js/pagesathi-cloud.js', PAGESATHI__FILE__ ), [ 'pagesathi-v2-editor-app-bar' ], PAGESATHI_VERSION . '-float1', true );
     wp_enqueue_style( 'pagesathi-cloud', plugins_url( 'assets/css/pagesathi-cloud.css', PAGESATHI__FILE__ ), [], PAGESATHI_VERSION );
     wp_localize_script( 'pagesathi-cloud', 'PageSathiCloud', [
         'endpoint' => admin_url( 'admin-ajax.php' ),
@@ -118,6 +118,30 @@ function portable( $node, &$budget, $depth = 0 ) {
     if ( 'heading' === $widget && ! empty( $raw['psh_items'] ) ) {
         $out['psh_items'] = dropdown_links( $raw['psh_items'] );
     }
+    if ( 'button' === $widget ) {
+        $icon = $raw['selected_icon']['value'] ?? '';
+        if ( in_array( $icon, [ 'fab fa-whatsapp', 'fas fa-phone-alt', 'fas fa-calendar-check', 'fas fa-arrow-up' ], true ) ) {
+            $out['selected_icon'] = [ 'value' => $icon, 'library' => ( 'fab fa-whatsapp' === $icon ? 'fa-brands' : 'fa-solid' ) ];
+            $out['icon_indent'] = [ 'unit' => 'px', 'size' => 9 ];
+        }
+    }
+    if ( ! $depth && ! $widget && 'fixed' === ( $raw['position'] ?? '' ) && 1 === count( $children ) && 'button' === ( $children[0]['widgetType'] ?? '' ) ) {
+        $out['position'] = 'fixed';
+        $out['z_index'] = min( 100, max( 1, (int) ( $raw['z_index'] ?? 30 ) ) );
+        $out['_offset_orientation_v'] = 'end';
+        $right = 'start' !== ( $raw['_offset_orientation_h'] ?? '' );
+        $out['_offset_orientation_h'] = $right ? 'end' : 'start';
+        foreach ( [ $right ? '_offset_x_end' : '_offset_x', '_offset_y_end' ] as $offset ) {
+            foreach ( [ '', '_tablet', '_mobile' ] as $device ) {
+                $key = $offset . $device;
+                $value = $raw[ $key ]['size'] ?? ( '_mobile' === $device ? 16 : 24 );
+                $out[ $key ] = [ 'unit' => 'px', 'size' => min( 96, max( 8, (int) $value ) ) ];
+            }
+        }
+    }
+    if ( 'button' === $widget && in_array( $raw['_css_classes'] ?? '', [ 'psh-fx-pulse', 'psh-fx-ring', 'psh-fx-glint', 'psh-fx-lift' ], true ) ) {
+        $out['_css_classes'] = $raw['_css_classes'];
+    }
     $class_key = $widget ? '_css_classes' : 'css_classes';
     $classes = $raw[ $class_key ] ?? '';
     if ( is_string( $classes ) && preg_match( '/^psh-(?:root|summit|olive|phase|terrace|pine|bar|extra|brand|action|link|aux|nav)(?: psh-(?:summit|olive|phase|terrace|pine|bar|aux)){0,2}$/D', $classes ) ) {
@@ -175,19 +199,89 @@ function portable( $node, &$budget, $depth = 0 ) {
     }
     if ( in_array( $widget, [ 'button', 'heading' ], true ) && ! empty( $raw['link']['url'] ) ) {
         $url = plain( $raw['link']['url'] );
-        if ( ! preg_match( '~^(?:https://|/(?!/)|#)~i', $url ) || false !== strpos( $url, '\\' ) ) {
+        $phone = 'button' === $widget && preg_match( '~^tel:\+?[0-9]{7,15}$~D', $url );
+        if ( ! $phone && ! preg_match( '~^(?:https://|/(?!/)|#)~i', $url ) || false !== strpos( $url, '\\' ) ) {
             return null;
         }
-        $out['link'] = [ 'url' => esc_url_raw( $url, [ 'https' ] ) ];
+        $out['link'] = [ 'url' => esc_url_raw( $url, $phone ? [ 'tel' ] : [ 'https' ] ) ];
     }
     return element( $out, $children, $widget );
+}
+
+
+// Resolve site resources only after validating the portable tree.
+function header_menu_slug() {
+    $locations = get_nav_menu_locations();
+    $choice = apply_filters( 'pagesathi_cloud_header_menu', $locations['primary'] ?? $locations['header'] ?? $locations['menu-1'] ?? 0 );
+    if ( ! $choice ) {
+        $menus = wp_get_nav_menus( [ 'hide_empty' => true ] );
+        if ( ! is_array( $menus ) || 1 !== count( $menus ) ) {
+            return '';
+        }
+        $choice = reset( $menus );
+    }
+    $menu = wp_get_nav_menu_object( $choice );
+    return $menu && wp_get_nav_menu_items( $menu->term_id ) ? $menu->slug : '';
+}
+
+function local_header( $root ) {
+    $widgets = \PageSathi\Plugin::$instance->widgets_manager->get_widget_types();
+    $slug = isset( $widgets['nav-menu'] ) ? header_menu_slug() : '';
+    $logo = isset( $widgets['theme-site-logo'] ) && has_custom_logo();
+    foreach ( $root['elements'] as &$child ) {
+        if ( 'psh-extra' === ( $child['settings']['css_classes'] ?? '' ) ) {
+            foreach ( $child['elements'] as &$note ) {
+                if ( 'h6' === ( $note['settings']['header_size'] ?? '' ) ) {
+                    $note['settings']['header_size'] = 'span';
+                }
+            }
+            unset( $note );
+        }
+        if ( 'psh-bar' === ( $child['settings']['css_classes'] ?? '' ) ) {
+            $child = header_bar( $child, $logo, $slug );
+        }
+    }
+    unset( $child );
+    return header_bar( $root, $logo, $slug );
+}
+
+function header_bar( $bar, $logo, $slug ) {
+    foreach ( $bar['elements'] as &$node ) {
+        $s = $node['settings'];
+        if ( $logo && 'psh-brand' === ( $s['_css_classes'] ?? '' ) && 'heading' === ( $node['widgetType'] ?? '' ) ) {
+            $node = element( [
+                '_css_classes' => 'psh-brand psh-logo', 'link_to' => 'site_url',
+                'width' => [ 'unit' => 'px', 'size' => 152 ], 'align' => 'left',
+            ], [], 'theme-site-logo' );
+        }
+        if ( ! $slug || 'psh-nav' !== ( $s['css_classes'] ?? '' ) || ! $node['elements'] ) {
+            continue;
+        }
+        foreach ( $node['elements'] as $link ) {
+            if ( 'psh-link' !== ( $link['settings']['_css_classes'] ?? '' ) || ! empty( $link['settings']['psh_items'] ) ) {
+                continue 2;
+            }
+        }
+        $node['elements'] = [ element( [
+            '_css_classes' => 'psh-wp', 'menu' => $slug, 'menu_name' => __( 'Main navigation', 'pagesathi' ),
+            'layout' => 'horizontal', 'dropdown' => 'none', 'pointer' => 'none',
+        ], [], 'nav-menu' ) ];
+    }
+    return $bar;
 }
 
 
 function model( $page, $group ) {
     if ( isset( $page['visual'] ) ) {
         $budget = 160;
-        return portable( $page['visual'], $budget );
+        $tree = portable( $page['visual'], $budget );
+        if ( 'Floating Buttons' === $group && ( ! $tree || 'fixed' !== ( $tree['settings']['position'] ?? '' ) ) ) {
+            return null;
+        }
+        if ( 'Header' === $group && $tree && str_starts_with( $tree['settings']['css_classes'] ?? '', 'psh-root ' ) && pro_active() ) {
+            return local_header( $tree );
+        }
+        return $tree;
     }
     if ( ! is_array( $page ) || empty( $page['sections'] ) || ! is_array( $page['sections'] ) || count( $page['sections'] ) > 24 ) {
         return null;
@@ -377,6 +471,10 @@ add_filter( 'pagesathi/widget/print_template', static function ( $html, $widget 
 
 
 function header_css() {
+    return navigation_css() . "\n" . floating_css();
+}
+
+function navigation_css() {
     return <<<'CSS'
 .psh-root{--psh-ink:#101d35;--psh-accent:#2546c6;--psh-line:#18243b22;--psh-hover:#2546c60c;--psh-pad:clamp(18px,4vw,74px);position:relative;isolation:isolate;box-shadow:0 1px 0 var(--psh-line);font-family:system-ui,sans-serif;box-sizing:border-box}
 .psh-phase{--psh-ink:#fff;--psh-accent:#cefa77;--psh-line:#ffffff40;--psh-hover:#cefa7715}
@@ -452,6 +550,45 @@ function header_css() {
 .psh-small .psh-nav .psh-holder{flex-direction:column}
 .psh-small .psh-nav .psh-sub{position:static;width:100%;margin:4px 0 10px;box-shadow:none}
 
+.psh-root .psh-logo::before{display:none}
+.psh-root .psh-logo img{display:block;max-width:min(42vw,190px);max-height:54px;object-fit:contain}
+.psh-phase .psh-logo img{background:white;border-radius:8px;padding:5px}
+.psh-root .psh-wp{width:auto!important;max-width:100%}
+.psh-root .psh-wp .pagesathi-menu-toggle,.psh-root .psh-wp nav.pagesathi-nav-menu--dropdown{display:none!important}
+.psh-root .psh-wp nav.pagesathi-nav-menu--main{display:flex!important;width:100%}
+.psh-root .psh-wp nav>ul{display:flex;flex-wrap:wrap;justify-content:center;margin:0;padding:0;list-style:none}
+.psh-root .psh-wp nav>ul>li>a{display:flex;justify-content:center;align-items:center;min-height:44px;padding:9px 12px;color:var(--psh-ink);font:600 15px/1.4 system-ui;overflow-wrap:anywhere;white-space:normal}
+.psh-terrace .psh-wp nav>ul>li>a{color:#fff}
+.psh-root .psh-wp nav>ul>li>a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:5px;background:var(--psh-hover)}
+.psh-root.psh-small .psh-wp nav>ul{width:100%;flex-direction:column}
+.psh-root.psh-small .psh-wp nav>ul>li{width:100%}
+.psh-root.psh-small .psh-wp nav ul.sub-menu{position:static!important;width:100%!important;max-width:100%!important;margin:0!important}
+.psh-root.psh-expanded{z-index:100}
+CSS;
+}
+
+function floating_css() {
+    return <<<'CSS'
+[class*="psh-fx-"].as-widget,[class*="psh-fx-"] .pagesathi-button{position:relative;isolation:isolate;box-shadow:0 5px 15px #13223e24}
+[class*="psh-fx-"].as-widget{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+[class*="psh-fx-"].as-widget svg{width:1em;height:1em;fill:currentColor}
+[class*="psh-fx-"] .pagesathi-button:focus-visible{outline:3px solid #1460cc;outline-offset:4px}
+@media (prefers-reduced-motion:no-preference){
+@keyframes ps-mint{0%,100%{box-shadow:0 5px 15px #13223e24,0 0 0 0 #079c7600}12%{box-shadow:0 5px 15px #13223e24,0 0 0 1px #079c764d}85%{box-shadow:0 5px 15px #13223e24,0 0 0 11px #079c7600}}
+@keyframes ps-ring{0%,46%,100%{transform:rotate(0)}9%,27%{transform:rotate(-12deg)}18%,36%{transform:rotate(10deg)}}
+@keyframes ps-glint{from{background-position:120% 0}to{background-position:-20% 0}}
+@keyframes ps-lift{0%,52%,100%{transform:translateY(0)}25%{transform:translateY(-3px)}}
+.psh-fx-pulse.as-widget,.psh-fx-pulse .pagesathi-button{animation:ps-mint 1.8s ease-out .25s 2}
+.psh-fx-ring .pagesathi-button-icon{animation:ps-ring 1.9s ease .3s 2}
+.psh-fx-lift .pagesathi-button-icon{animation:ps-lift 1.9s ease .3s 2}
+.psh-fx-glint.as-widget::after,.psh-fx-glint .pagesathi-button::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 43%,#ffffff55 50%,transparent 57%) 120% 0/300% 100% no-repeat;animation:ps-glint 1.85s ease-in-out .2s 2}
+[class*="psh-fx-"] .pagesathi-button:is(:hover,:focus-visible),[class*="psh-fx-"].as-widget:hover{filter:brightness(1.06);box-shadow:0 6px 20px #13223e36}
+.psh-fx-ring:is(:hover,:focus-within) .pagesathi-button-icon{rotate:-10deg}
+.psh-fx-lift:is(:hover,:focus-within) .pagesathi-button-icon{translate:0 -3px}
+[class*="psh-fx-"] .pagesathi-button-icon{transition:rotate .22s,translate .22s}
+}
+@media (prefers-reduced-motion:reduce){[class*="psh-fx-"] .pagesathi-button,[class*="psh-fx-"] .pagesathi-button-icon{transition:none!important}}
+
 CSS;
 }
 
@@ -473,8 +610,12 @@ function header_js() {
         toggle.type='button';
         if(!menu.id)menu.id='psh-menu-'+(++serial);
         toggle.setAttribute('aria-controls',menu.id);
+        const logo=brand.querySelector('img');
+        if(logo&&!logo.alt)logo.alt=document.querySelector('meta[property="og:site_name"]')?.content||'Home';
+        if(!menu.querySelector('.psh-wp')){
         menu.setAttribute('role','navigation');
         menu.setAttribute('aria-label','Main navigation');
+        }
         const edit=document.body.classList.contains('pagesathi-editor-active')||document.body.classList.contains('pagesathi-editor-preview');
         const set=open=>{
             if(!open&&active&&root.contains(active.host))closeSub();
@@ -484,7 +625,7 @@ function header_js() {
         };
         const sync=()=>{
             const w=root.getBoundingClientRect().width;
-            const small=w<940,compact=w<420;
+            const small=w<1025,compact=w<420;
             if(root.classList.contains('psh-small')===small&&root.classList.contains('psh-compact')===compact&&toggle.isConnected)return;
             root.classList.toggle('psh-small',small);
             root.classList.toggle('psh-compact',compact);
@@ -514,7 +655,7 @@ function header_js() {
         });
         if(!edit){
             root.addEventListener('focusout',e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))set(false);});
-            root.addEventListener('click',e=>{if(e.target.closest('a')&&!e.target.closest('.psh-trigger'))set(false);});
+            root.addEventListener('click',e=>{if(e.target.closest('a')&&!e.target.closest('.psh-trigger,.has-submenu,.sub-arrow'))set(false);});
         }
         sync();
         if(window.ResizeObserver)new ResizeObserver(sync).observe(root);
@@ -625,7 +766,23 @@ function header_script() {
         $added = wp_add_inline_script( 'pagesathi-frontend', header_js() );
     }
 }
-add_action( 'pagesathi/frontend/after_enqueue_styles', __NAMESPACE__ . '\\header_styles' );
 add_action( 'pagesathi/preview/enqueue_styles', __NAMESPACE__ . '\\header_styles' );
-add_action( 'pagesathi/frontend/after_enqueue_scripts', __NAMESPACE__ . '\\header_script' );
 add_action( 'pagesathi/preview/enqueue_scripts', __NAMESPACE__ . '\\header_script' );
+// Use rendered markup, including cached elements and Theme Builder documents.
+// The editor preview keeps the full bundle for widgets inserted after page load.
+add_filter( 'pagesathi/frontend/the_content', static function ( $html ) {
+    static $nav = false, $motion = false;
+    if ( ! is_string( $html ) || did_action( 'pagesathi/preview/enqueue_styles' ) || false === strpos( $html, 'psh-' ) ) {
+        return $html;
+    }
+    if ( ! $nav && preg_match( '~\bclass=["\x27][^"\x27<>]*\bpsh-(?:root|data)\b~', $html ) ) {
+        $nav = true;
+        $html = '<style id="ps-cloud-navigation">' . navigation_css() . '</style>' . $html
+            . wp_get_inline_script_tag( header_js(), [ 'id' => 'ps-cloud-menu' ] );
+    }
+    if ( ! $motion && preg_match( '~\bclass=["\x27][^"\x27<>]*\bpsh-fx-(?:ring|glint|pulse|lift)\b~', $html ) ) {
+        $motion = true;
+        $html = '<style id="ps-cloud-motion">' . floating_css() . '</style>' . $html;
+    }
+    return $html;
+}, 20 );

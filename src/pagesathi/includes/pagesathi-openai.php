@@ -202,10 +202,8 @@ add_action( 'pagesathi/frontend/container/before_render', static function ( $ele
 	$element->add_render_attribute( '_wrapper', 'class', 'ps-ai-header-row' );
 } );
 
-function pagesathi_ai_header_styles() {
-	static $added = false;
-	if ( $added || ! wp_style_is( 'pagesathi-frontend', 'registered' ) ) return;
-	$added = wp_add_inline_style( 'pagesathi-frontend', <<<'CSS'
+function pagesathi_ai_header_css() {
+	return <<<'CSS'
 .pagesathi .e-con.ps-ai-header-row {
  display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;
  width:100%;max-width:100%;min-width:0;gap:12px 22px;padding:0;position:relative;overflow:visible
@@ -268,10 +266,22 @@ function pagesathi_ai_header_styles() {
  .pagesathi .ps-ai-header-row .pagesathi-widget-search{flex:1 1 145px}
  .pagesathi .ps-ai-header-row a.pagesathi-button{padding:10px;font-size:14px}
 }
-CSS
-	);
+CSS;
 }
-add_action( 'pagesathi/frontend/after_enqueue_styles', 'pagesathi_ai_header_styles' );
+
+function pagesathi_ai_header_styles() {
+    wp_add_inline_style( 'pagesathi-frontend', pagesathi_ai_header_css() );
+}
+add_filter( 'pagesathi/frontend/the_content', static function ( $html ) {
+    static $printed = false;
+    if ( ! $printed && is_string( $html ) && ! did_action( 'pagesathi/preview/enqueue_styles' )
+        && false !== strpos( $html, 'ps-ai-header-row' )
+        && preg_match( '~\bclass=["\x27][^"\x27<>]*\bps-ai-header-row\b~', $html ) ) {
+        $printed = true;
+        return '<style id="ps-ai-header-style">' . pagesathi_ai_header_css() . '</style>' . $html;
+    }
+    return $html;
+}, 20 );
 add_action( 'pagesathi/preview/enqueue_styles', 'pagesathi_ai_header_styles' );
 
 function pagesathi_openai_styles() {

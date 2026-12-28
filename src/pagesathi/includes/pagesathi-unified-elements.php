@@ -127,7 +127,37 @@ add_action( 'pagesathi/editor/after_enqueue_scripts', static function () {
         [ 'pagesathi-unified-types' ], (string) filemtime( PAGESATHI_PATH . $inheritance ), true );
 } );
 
-add_action( 'pagesathi/frontend/after_enqueue_styles', static function () {
+// Keep inspector styles in the editor. Only native unified roots need these layout rules.
+add_filter( 'pagesathi/frontend/the_content', static function ( $html ) {
+    static $printed = false;
+    if ( $printed || ! is_string( $html ) || did_action( 'pagesathi/preview/enqueue_styles' )
+        || ! preg_match( '~\bdata-e-type=["\x27]ps-(?:heading|button|image|container)["\x27]|\bps-(?:heading|button)-base\b~', $html ) ) {
+        return $html;
+    }
+    $printed = true;
+    $css = <<<'CSS'
+/* Only new unified roots: legacy documents retain their existing CSS cascade. */
+.pagesathi .ps-heading-base { color: var(--pagesathi-global-color-primary, var(--e-global-color-primary, #E66A2C)); }
+.pagesathi .ps-button-base { color: #fff; font-size: 15px; }
+.pagesathi :where([data-e-type="ps-heading"], [data-e-type="ps-button"], [data-e-type="ps-image"], [data-e-type="ps-container"]) > .pagesathi-element {
+    max-width: 100%;
+}
+.pagesathi :is([data-e-type="ps-heading"], [data-e-type="ps-button"]):where([data-ps-inherit-color]) > :where([data-widget_type]) :is(.pagesathi-heading-title, .pagesathi-button),
+.pagesathi [data-e-type="ps-heading"]:where([data-ps-inherit-color]) > .pagesathi-heading-title {
+    color: inherit;
+}
+.pagesathi :is([data-e-type="ps-heading"], [data-e-type="ps-button"]):where([data-ps-inherit-typography]) > :where([data-widget_type]) :is(.pagesathi-heading-title, .pagesathi-button),
+.pagesathi [data-e-type="ps-heading"]:where([data-ps-inherit-typography]) > .pagesathi-heading-title {
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+}
+CSS;
+    return '<style id="ps-unified-layout">' . $css . '</style>' . $html;
+}, 20 );
+
+add_action( 'pagesathi/preview/enqueue_styles', static function () {
     $file = 'assets/css/pagesathi-unified-elements.css';
     wp_enqueue_style( 'pagesathi-unified-elements', plugins_url( $file, PAGESATHI__FILE__ ), [],
         (string) filemtime( PAGESATHI_PATH . $file ) );

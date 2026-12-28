@@ -52,6 +52,7 @@
         if (String(current()?.id)!==documentId) return status('Reopen the library on your current page.');
         const session = generation;
         const kit = d.group==='Website Kit';
+        if(d.group==='Floating Buttons' && !window.confirm('Insert one fixed button? Edit its link before publishing. Use only one button in each corner.'))return;
         if (kit && !cfg.canKit) return status('Only an administrator can import a website kit.');
         if (d.tier==='Pro' && !cfg.hasPro) return status('Activate PageSathi Pro on this website, then reload the editor.');
         if (kit && !window.confirm('Create '+d.count+' draft pages or reopen the existing kit? Nothing will be published.')) return;
@@ -76,7 +77,7 @@
         finally {busy=false;}
     }
     const names=['Cloud Templates','Website Kits','My Templates','Favorites'];
-    const groups={Homepage:'Pages',Page:'Pages',Header:'Headers',Footer:'Footers',Section:'Sections',Product:'Products',Blog:'Blog',Popup:'Popups','404':'404 Pages'};
+    const groups={'Floating Buttons':'Floating Buttons',Homepage:'Pages',Page:'Pages',Header:'Headers',Footer:'Footers',Section:'Sections',Product:'Products',Blog:'Blog',Popup:'Popups','404':'404 Pages'};
     let root, tabs, view, saving=false, favorites=new Set(cfg.favorites || []);
     let generation=0, pending=false, active=false;
     // Draw a compact first-section image using only plain text and known palettes.
@@ -102,6 +103,13 @@
             c.font=weight+' '+size+'px system-ui';
             c.fillText(String(value||'').slice(0,90),x,y,width);
         };
+        if(d.group==='Floating Buttons'){
+            c.fillStyle='#f0f3f8';c.fillRect(0,0,360,180);
+            c.fillStyle='#d7dfe9';for(const y of [26,48,70])c.fillRect(22,y,y===70?145:262,10);
+            c.fillStyle=paper;c.beginPath();c.roundRect(173,110,167,48,24);c.fill();
+            text(button||d.headline,193,139,15,ink,700,134);
+            return image;
+        }
         c.fillStyle=compact?'#f1efec':paper;
         c.fillRect(0,0,360,180);
         if (compact) {
