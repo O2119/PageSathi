@@ -7,7 +7,15 @@ defined( 'ABSPATH' ) || exit;
 #ps-preferences .ps-head{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#152c49;padding:22px 24px;border-radius:14px 14px 0 0}
 #ps-preferences .ps-head>div:first-child{flex:1 1 270px;min-width:0}
 #ps-preferences .ps-head h1{font-size:23px;color:#fff;line-height:1.4;padding:0;margin:0;font-weight:650}
-#ps-preferences .ps-head p{margin:4px 0 0;color:#dae6f4;font-size:14px}
+#ps-preferences .ps-head>div:first-child>p{margin:4px 0 0;color:#dae6f4;font-size:14px}
+#ps-preferences :is(.notice,.updated,.error){background-color:#fff;color:#182b43;overflow-wrap:anywhere}
+#ps-preferences .notice-warning{background-color:#fff8ef}
+#ps-preferences :is(.notice-success,.updated){background-color:#effbf3}
+#ps-preferences :is(.notice-error,.error){background-color:#fff3f3}
+#ps-preferences .notice-info{background-color:#eff7ff}
+#ps-preferences :is(.notice,.updated,.error) p{color:#182b43}
+#ps-preferences :is(.notice,.updated,.error) a:not(.button,.button-primary,.button-secondary){color:#064e93;text-decoration:underline}
+#ps-preferences :is(.notice,.updated,.error) a:not(.button,.button-primary,.button-secondary):is(:hover,:focus){color:#073763}
 #ps-preferences .ps-find{width:min(100%,320px);position:relative}
 #ps-preferences #ps-search{width:100%;min-height:42px;padding-inline:13px;border-radius:8px;border:1px solid #c3cfdc;font-size:15px}
 #ps-hits:not(:empty){box-sizing:border-box;position:absolute;top:100%;margin-top:4px;background:#fff;box-shadow:0 10px 25px #10284a25;z-index:15;width:100%;border-radius:8px;max-height:42vh;overflow:auto;border:1px solid #bfccdb}
@@ -48,6 +56,7 @@ defined( 'ABSPATH' ) || exit;
 		<div id="ps-hits"></div>
 	</div>
 </div>
+<hr class="wp-header-end">
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 	const root = document.getElementById('ps-preferences');
