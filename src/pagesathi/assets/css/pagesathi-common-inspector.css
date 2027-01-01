@@ -46,3 +46,24 @@
 #pagesathi-panel [data-ps-choice-header] h3 { margin: 0; font-size: 14px; }
 #pagesathi-panel [data-ps-choice-back] { padding: 8px; border: 1px solid var(--e-a-border-color); border-radius: 4px; background: transparent; color: inherit; font-size: 12px; }
 #pagesathi-panel [data-ps-choice-items] > .pagesathi-responsive-panel { padding: 0 12px; }
+
+/* Read-only computed values. Native controls remain the only setting writers. */
+.ps-inspector-context { flex-wrap: wrap; }
+.ps-inspector-context .ps-applied { flex: 0 0 100%; min-width:0; max-width:100%; color:var(--e-a-color-txt,#243448); font:12px/1.45 system-ui,sans-serif; }
+.ps-applied[hidden] { display:none!important; }
+.ps-applied summary { display:flex; align-items:center; cursor:pointer; gap:7px; padding:7px 9px; border:1px solid #8596ab65; border-radius:6px; list-style:none; }
+.ps-applied summary::-webkit-details-marker { display:none; }
+.ps-applied summary span:first-child { margin-inline-end:auto; }
+.ps-applied summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 2px 3px 3px; }
+.ps-applied[open] summary::after { transform:rotate(225deg); margin-top:5px; }
+.ps-applied strong { font:600 12px/1.4 ui-monospace,monospace; overflow-wrap:anywhere; }
+.ps-applied-chip { display:inline-block; width:17px; height:17px; flex:none; border-radius:4px; border:1px solid #8888; }
+.ps-applied-body { max-height:min(33vh,285px); overflow:auto; padding:4px 2px; }
+.ps-applied-caption,.ps-applied dl>div { display:flex; align-items:baseline; justify-content:space-between; gap:6px; padding:6px 0; }
+.ps-applied-caption button { border-radius:4px; padding:4px 6px; font:inherit; color:#713311; background:#ffebde; cursor:pointer; }
+.ps-applied-caption button[aria-pressed=true] { background:#923500; color:white; }
+.ps-applied dl,.ps-applied dd { margin:0; }
+.ps-applied dl>div { border-top:1px solid #8596ab40; }
+.ps-applied dt { flex:0 0 40%; }
+.ps-applied dd { text-align:end; overflow-wrap:anywhere; font:12px/1.5 ui-monospace,monospace; user-select:text; }
+.ps-inspector-field[data-ps-applied]::after { content:attr(data-ps-applied); display:block; margin-top:5px; padding-inline-start:6px; border-inline-start:9px solid var(--ps-current-color,#879bb455); font:11px/1.5 system-ui,sans-serif; color:var(--e-a-color-txt,#35475d); overflow-wrap:anywhere; pointer-events:none; }

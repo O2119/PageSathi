@@ -73,3 +73,97 @@ body.ps-code-open.pagesathi-navigator-docked #pagesathi-navigator{inset-inline-e
     .ps-code-badge{display:none}
 }
 @media(prefers-reduced-motion:reduce){#ps-code-view *{scroll-behavior:auto}}
+
+
+#ps-code-view button[hidden]{display:none}
+#ps-code-view .CodeMirror{height:100%;font:13px/1.65 Consolas,monospace;text-align:left;color:#172f48}
+#ps-code-view .CodeMirror *{box-sizing:content-box}
+#ps-code-view .CodeMirror pre{font:inherit}
+#ps-code-view .CodeMirror-gutters{background:#f8fafc;border-color:#e4eaf1}
+#ps-code-view .ps-picked{background:#fff0e1}
+#ps-code-view .ps-find{background:#ffe081;color:#232323}
+#ps-code-view .ps-code-footer{flex-wrap:wrap;gap:5px}
+#ps-code-view .ps-code-status{margin-right:auto}
+#ps-code-view .ps-code-footer button{border:1px solid #cbd5e1;color:#203554;font-weight:600}
+#ps-code-view .ps-code-footer .ps-apply{background:#ab3906;color:white;border-color:#ab3906}
+#ps-code-view button:disabled{opacity:.58;cursor:default}
+
+#ps-element-controls{position:fixed;left:0;bottom:0;z-index:105;background:white;display:flex;flex-direction:column;box-shadow:1px 1px 9px #10264122;color:#182c43;font:14px/1.5 system-ui}
+#ps-element-controls header,#ps-element-controls label,#ps-element-controls nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#ps-element-controls header{padding:13px 16px;font-size:16px;border-bottom:1px solid #e4e9ef}
+#ps-element-controls button{background:white;color:#243850;padding:10px 8px;cursor:pointer;border:1px solid transparent;border-radius:6px;font:600 13px system-ui}
+#ps-element-controls header button{font-size:22px;padding:0 6px}
+#ps-element-controls nav{padding:10px;border-bottom:1px solid #e4e9ef}
+#ps-element-controls nav button{flex:1}
+#ps-element-controls button[aria-pressed=true]{color:#9b3506;background:#fff2e7;border-color:#ffad78}
+#ps-element-controls main{padding:16px;overflow:auto;flex:1}
+#ps-element-controls label{margin:0 0 16px;font-size:13px}
+#ps-element-controls section label:has(input[type=text]){display:block}
+#ps-element-controls section[hidden]{display:none}
+#ps-element-controls input,#ps-element-controls select{padding:7px;border-radius:5px;border:1px solid #c7d0da;height:36px;width:49%;font:14px system-ui;color:#18354a;background:white}
+#ps-element-controls input[type=text]{width:100%;margin-top:6px;box-sizing:border-box}
+#ps-element-controls input[type=color]{cursor:pointer;padding:3px}
+#ps-element-controls main>label{border-bottom:1px solid #e4e9ef;padding-bottom:16px}
+#ps-element-controls main>label select{width:69%}
+#ps-element-controls footer{font-size:13px;padding:16px;background:#f6f8fc;color:#43566d}
+
+#ps-element-controls label[hidden]{display:none}
+
+#ps-element-controls footer .ps-widget-copy,#ps-element-controls footer a{display:block;box-sizing:border-box;width:100%;padding:10px;margin-top:10px;border-radius:7px;background:#15304c;color:#fff;font-weight:600;text-align:center}
+#ps-element-controls footer .ps-widget-copy:hover{background:#963808}
+
+.ps-source-panel .ps-source-tools {padding:12px 16px;border-top:1px solid #e5e7eb;font-size:12px;color:#465465}
+.ps-source-panel .ps-source-tools button,.ps-source-panel #pagesathi-controls button[aria-label="Set CSS property"],.ps-source-panel #pagesathi-controls button[aria-label="Choose from Media Library"] {padding:8px 5px;background:#f6f8fb;border:1px solid #d8dee6;border-radius:6px;color:#23334b;cursor:pointer;font-size:12px}
+.ps-source-panel .ps-source-tools button:disabled {opacity:.5;cursor:default}
+.ps-source-panel .ps-source-tools button:enabled:hover {background:#fff1e8;color:#863506}
+.ps-source-panel .ps-source-tools>button {margin:0 6px 10px 0;padding:5px 12px}
+.ps-source-panel .ps-source-tools button[aria-label="Delete"] {color:#a42020}
+.ps-source-panel [aria-label="Background gradient"] {margin:10px 20px!important}
+.ps-source-panel #pagesathi-controls button:is([aria-label="Set CSS property"],[aria-label="Choose from Media Library"],[aria-label="Find behavior in JavaScript"]) {margin:8px 20px;width:calc(100% - 40px)}
+
+.ps-source-panel #pagesathi-controls button[aria-label="Find behavior in JavaScript"] {padding:8px;background:#eef3fa;border-radius:6px;color:#193458;cursor:pointer}
+.ps-source-panel #pagesathi-controls p {padding:12px 20px;line-height:1.55}
+
+body.ps-canvas-preview #ps-element-controls,
+body.ps-canvas-preview #pagesathi-navigator,
+body.ps-canvas-preview #pagesathi-mode-switcher{display:none!important}
+body.ps-canvas-preview.e-is-device-mode #pagesathi-preview-responsive-wrapper{margin-inline:auto}
+
+/* Interpolate the desktop width floor as well as the viewport. Keep manual resize immediate. */
+body.ps-canvas-preview:not(.pagesathi-device-desktop) #pagesathi-preview-responsive-wrapper {
+    min-width: 0;
+}
+body.ps-canvas-preview.pagesathi-device-desktop #pagesathi-preview-responsive-wrapper {
+    max-height: 100vh;
+}
+body.ps-canvas-preview #pagesathi-preview-responsive-wrapper:not(.ui-resizable-resizing) {
+    transition-property: width, min-width, height, max-height, margin-top, margin-bottom, transform;
+    transition-duration: 380ms;
+    transition-timing-function: cubic-bezier(.32, 0, .18, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    body.ps-canvas-preview #pagesathi-preview-responsive-wrapper:not(.ui-resizable-resizing) {
+        transition: none;
+    }
+}
+
+.ps-source-panel .ps-code-actions[popover] {
+    position:fixed;inset:auto;margin:0;padding:6px;width:200px;max-height:calc(100vh - 20px);
+    border:1px solid #d5dfe9;border-radius:12px;background:var(--e-a-bg-default,#fff);
+    box-shadow:0 10px 36px #10213a26;color:var(--e-a-color-txt,#20334a);
+}
+.ps-source-panel .ps-code-actions[popover] button,.ps-source-panel #pagesathi-controls .ps-edit-nav-link {
+    display:block;text-align:left;width:100%;padding:9px 12px;color:inherit;border:none;background:transparent;
+    border-radius:6px;font:inherit;cursor:pointer;overflow-wrap:anywhere;
+}
+.ps-source-panel .ps-code-actions button:focus-visible,.ps-source-panel #pagesathi-controls .ps-edit-nav-link:hover {
+    background:#fff1e8;color:#863506;outline:1px solid #e66a2c;
+}
+.ps-source-panel .ps-code-actions [role=status]{font-size:11px;padding:8px;border-top:1px solid #d5dfe9}
+.ps-source-panel .ps-source-tools{display:flex;flex-wrap:wrap;gap:5px;padding:10px}
+.ps-source-panel .ps-source-tools>button{margin:0;padding:6px 8px}
+.ps-source-panel .ps-source-tools>button[aria-label="Element actions"]{margin-left:auto}
+
+.ps-source-panel .ps-source-tools footer.ps-code-actions[popover]:not(:popover-open){display:none!important}
+.ps-source-panel .ps-source-tools footer.ps-code-actions[popover]:popover-open{display:block!important;position:fixed!important;bottom:auto!important;right:auto!important;margin:0!important;overflow:auto;box-sizing:border-box;font-size:13px}
+.ps-source-panel .ps-code-actions[popover]>div:first-child{display:block;width:100%}

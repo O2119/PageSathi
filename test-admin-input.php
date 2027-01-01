@@ -105,19 +105,14 @@ check70(true===$send(['reason_key'=>'other','reason_other'=>'My feedback'])&&end
 
 $_GET=$_REQUEST=$_POST=[];
 $one=wp_insert_post(['post_type'=>'page','post_title'=>'First page','post_status'=>'draft']);
-$two=wp_insert_post(['post_type'=>'page','post_title'=>'Second page','post_status'=>'draft']);
 $doc=\PageSathi\Plugin::$instance->documents->get($one);
-function preview70($doc,$initial,$token){
- $_POST=['initial_document_id'=>$initial];
+foreach ( [ 'wrong', $nonce ] as $token ) {
+ $_POST=['initial_document_id'=>$one];
  $_REQUEST=['_nonce'=>$token]+$_POST;
- $url=$doc->get_wp_preview_url();
- parse_str(wp_parse_url($url,PHP_URL_QUERY),$parts);
- return $parts['page_id']??($parts['p']??null);
+ parse_str(wp_parse_url($doc->get_wp_preview_url(),PHP_URL_QUERY),$parts);
+ check70(isset($parts['pagesathi-preview']) && !array_intersect(['preview','preview_nonce','preview_id','theme_template_id'],array_keys($parts)),'legacy callers only receive the editor canvas');
 }
-check70($one==preview70($doc,$two,'wrong'),'ignore unsigned preview override');
-check70($one==preview70($doc,[$two],$nonce),'ignore malformed preview ID');
-check70($one==preview70($doc,999999999,$nonce),'ignore missing document');
-check70($two==preview70($doc,(string)$two,$nonce),'signed editable document preview');
+$_GET=$_REQUEST=$_POST=[];
 $admin=(new ReflectionClass(\PageSathi\Core\Common\Modules\Connect\Admin::class))->newInstanceWithoutConstructor();
 $manager70=\PageSathi\Plugin::$instance->common->get_component('connect');
 $app70=new class{public $calls=0;function action_qa_noop(){$this->calls++;}};

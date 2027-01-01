@@ -449,7 +449,7 @@ final class Editor_Loader {
 				'react',
 				'react-dom',
 			],
-			PAGESATHI_VERSION,
+			PAGESATHI_VERSION . '-' . filemtime( PAGESATHI_PATH . "assets/js/editor{$min_suffix}.js" ),
 			true
 		);
 

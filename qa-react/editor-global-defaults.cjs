@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const file=process.argv[2]||'assets/js/editor.js',src=fs.readFileSync(file,'utf8');
+const method=src.slice(src.indexOf('getStyleControlValue: function'),src.indexOf('getSelectorGlobalValue: function'));
+const parser=Function('_','return ({'+method+'})')({isNumber:n=>typeof n==='number',isEmpty:n=>!n});
+parser.getSettings=()=>({context:{container:{isGlobalApplied:()=>true}}});
+parser.getSelectorGlobalValue=(control,key)=>key;
+const value=(key,local)=>parser.getStyleControlValue({name:'background_color',global:{default:'#61ce70'}},{background_color:local,__globals__:{background_color:key}});
+assert.equal(value('custom',''),'custom');
+assert.equal(value('',0),0);
+assert.equal(value('','#112233'),'#112233');
+assert.equal(value('',''),undefined);
+assert.equal(value(undefined,''),undefined);
+console.log('PASS explicit bindings, custom colors, zero values and inherited defaults');

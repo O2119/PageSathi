@@ -1,4 +1,4 @@
-# PageSathi 4.5.42 with Lucide
+# PageSathi 4.5.43 with Lucide
 
 This is the development source for the independent PageSathi distribution. It uses the public Elementor 4.4.1 distribution as a base. AppSathi maintains these modifications. No affiliation or endorsement is implied. This checkout contains no prebuilt PageSathi ZIP, paid extension or hosted service.
 
@@ -212,3 +212,11 @@ For AppSathi Free versions before 4.5.29, upload the direct ZIP once via Plugins
 Open PageSathi > Settings > Performance. Automatic mode selects CSS and scripts for supported Canvas layouts. Simple layouts can use smaller Google Fonts requests and inline small local widget styles. Compatibility mode restores full Canvas assets. Check the existing Optimized Markup status before changing selectors on older sites.
 
 For supported JPEG and PNG files, choose Optimize for PageSathi in the Media Library list view. The original stays available. WebP generation requires server support. Layout decisions use the WordPress object cache. Reuse across requests depends on a persistent cache.
+
+## Custom code editing in 4.5.43
+
+Choose Code and then Page layout to select Default, Full Width or Canvas. Canvas is selected once when you enter custom code on an empty page draft with the default template. Save with the document toolbar. A code autosave does not publish a design.
+
+Click an element to edit its supported fields. Use Actions or right-click to move, copy or duplicate it. HTML and native widgets share compatible controls. Complex HTML stays in the source document. Inserted native widgets retain their own settings. Script-generated children may require editing the source or JavaScript directly.
+
+For the Chrome regression tests, install playwright-core in your test environment and run the qa-react/code-*.cjs files from src/pagesathi. Set WP_CM to a WordPress wp-includes/js/codemirror/ directory with a trailing slash. PS_WIDGETS can point to a JSON array of registered widget keys for the optional drag routing test. This exercises placement and event handling with a simulated editor. It does not verify each third-party widget's saved output.

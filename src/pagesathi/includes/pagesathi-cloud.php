@@ -147,12 +147,16 @@ function portable( $node, &$budget, $depth = 0 ) {
     if ( is_string( $classes ) && preg_match( '/^psh-(?:root|summit|olive|phase|terrace|pine|bar|extra|brand|action|link|aux|nav)(?: psh-(?:summit|olive|phase|terrace|pine|bar|aux)){0,2}$/D', $classes ) ) {
         $out[ $class_key ] = $classes;
     }
+    if ( in_array( $classes, [ 'psh-launch', 'psh-row', 'psh-tools', 'psh-account', 'psh-start', 'psh-local-logo', 'psh-local-menu' ], true ) ) {
+        $out[ $class_key ] = $classes;
+    }
     foreach ( [ 'background_color', 'title_color', 'button_text_color', 'text_color', 'hover_color', 'button_background_hover_color', 'border_color', 'color' ] as $key ) {
         if ( isset( $raw[ $key ] ) && is_string( $raw[ $key ] ) && preg_match( '/^#(?:[a-f0-9]{3}|[a-f0-9]{6}|[a-f0-9]{8})$/iD', $raw[ $key ] ) ) {
             $out[ $key ] = $raw[ $key ];
         }
     }
     $options = [
+        '_element_width' => [ 'auto' ],
         'background_background' => [ 'classic' ], 'content_width' => [ 'boxed', 'full' ],
         'flex_direction' => [ 'row', 'column', 'row-reverse', 'column-reverse' ],
         'flex_wrap' => [ 'wrap', 'nowrap' ], 'flex_align_items' => [ 'flex-start', 'center', 'flex-end', 'stretch' ],
@@ -224,10 +228,39 @@ function header_menu_slug() {
     return $menu && wp_get_nav_menu_items( $menu->term_id ) ? $menu->slug : '';
 }
 
+// Only reconstruct native widgets from local resources after portable() validation.
+function resolve_header_slots( &$node, $logo, $slug ) {
+    $s = $node['settings'];
+    $role = $s['_css_classes'] ?? '';
+    if ( 'heading' === ( $node['widgetType'] ?? '' ) && in_array( $role, [ 'psh-local-logo', 'psh-local-menu' ], true ) ) {
+        unset( $s['title'], $s['header_size'], $s['link'], $s['psh_items'] );
+        if ( 'psh-local-logo' === $role && $logo ) {
+            $node = element( $s + [ 'link_to' => 'site_url', 'align' => 'left' ], [], 'theme-site-logo' );
+        } elseif ( 'psh-local-menu' === $role && $slug ) {
+            $node = element( $s + [
+                'menu' => $slug, 'menu_name' => __( 'Main navigation', 'pagesathi' ),
+                'layout' => 'horizontal', 'dropdown' => 'tablet', 'toggle' => 'burger',
+                'toggle_align' => 'right', 'pointer' => 'none', 'align_items' => 'center',
+            ], [], 'nav-menu' );
+        } else {
+            $title = 'psh-local-logo' === $role ? plain( get_bloginfo( 'name' ) ) : __( 'Home', 'pagesathi' );
+            $node = element( $s + [
+                'title' => esc_html( $title ?: __( 'Home', 'pagesathi' ) ),
+                'header_size' => 'span', 'link' => [ 'url' => home_url( '/' ) ],
+            ], [], 'heading' );
+        }
+    }
+    foreach ( $node['elements'] as &$child ) {
+        resolve_header_slots( $child, $logo, $slug );
+    }
+    unset( $child );
+}
+
 function local_header( $root ) {
     $widgets = \PageSathi\Plugin::$instance->widgets_manager->get_widget_types();
     $slug = isset( $widgets['nav-menu'] ) ? header_menu_slug() : '';
     $logo = isset( $widgets['theme-site-logo'] ) && has_custom_logo();
+    resolve_header_slots( $root, $logo, $slug );
     foreach ( $root['elements'] as &$child ) {
         if ( 'psh-extra' === ( $child['settings']['css_classes'] ?? '' ) ) {
             foreach ( $child['elements'] as &$note ) {
@@ -278,7 +311,7 @@ function model( $page, $group ) {
         if ( 'Floating Buttons' === $group && ( ! $tree || 'fixed' !== ( $tree['settings']['position'] ?? '' ) ) ) {
             return null;
         }
-        if ( 'Header' === $group && $tree && str_starts_with( $tree['settings']['css_classes'] ?? '', 'psh-root ' ) && pro_active() ) {
+        if ( 'Header' === $group && $tree && pro_active() ) {
             return local_header( $tree );
         }
         return $tree;
@@ -471,7 +504,27 @@ add_filter( 'pagesathi/widget/print_template', static function ( $html, $widget 
 
 
 function header_css() {
-    return navigation_css() . "\n" . floating_css();
+    return launch_css() . navigation_css() . "\n" . floating_css();
+}
+
+function launch_css() {
+    return <<<'CSS'
+.psh-launch .psh-row:is(.e-con,.as-container){width:min(89%,1240px)!important;margin-inline:auto;justify-content:space-between!important;flex-flow:row nowrap!important;align-items:center;gap:22px!important;min-height:84px}
+.psh-launch .psh-row :is(.psh-local-logo,.psh-local-menu,.psh-tools,.psh-account,.psh-start){width:auto;flex:0 0 auto}
+.psh-launch .psh-tools:is(.e-con,.as-container){flex-direction:row;align-items:center;gap:24px!important}
+.psh-launch .psh-local-logo img{max-width:min(175px,48vw);height:auto;display:block}
+.psh-launch .psh-local-menu .pagesathi-nav-menu--main ul.pagesathi-nav-menu{gap:clamp(8px,2vw,36px)}
+.psh-launch .psh-local-menu a.pagesathi-item{color:#172438;padding:12px 0}
+.psh-launch .psh-local-menu .pagesathi-menu-toggle{padding:10px;border:1px solid #d8dbde;border-radius:10px;background:white;color:#172438}
+.psh-launch .psh-local-menu nav.pagesathi-nav-menu--dropdown{position:absolute;right:0;width:min(88vw,380px);background:white;z-index:10}
+.psh-launch .psh-local-menu nav.pagesathi-nav-menu--dropdown a{padding:14px 20px}
+@media(max-width:1024px){
+.psh-launch .psh-row:is(.e-con,.as-container){min-height:72px;gap:16px!important;width:89%!important;padding:0!important}
+.psh-launch .psh-tools:is(.e-con,.as-container){display:none!important}
+.psh-launch .psh-local-menu.as-widget{font-size:0!important}
+.psh-launch .psh-local-menu.as-widget:after{content:"\2630";font-size:22px}
+}
+CSS;
 }
 
 function navigation_css() {
@@ -774,6 +827,11 @@ add_filter( 'pagesathi/frontend/the_content', static function ( $html ) {
     static $nav = false, $motion = false;
     if ( ! is_string( $html ) || did_action( 'pagesathi/preview/enqueue_styles' ) || false === strpos( $html, 'psh-' ) ) {
         return $html;
+    }
+    static $launch = false;
+    if ( ! $launch && false !== strpos( $html, 'psh-launch' ) ) {
+        $launch = true;
+        $html = '<style id="ps-cloud-launch">' . launch_css() . '</style>' . $html;
     }
     if ( ! $nav && preg_match( '~\bclass=["\x27][^"\x27<>]*\bpsh-(?:root|data)\b~', $html ) ) {
         $nav = true;

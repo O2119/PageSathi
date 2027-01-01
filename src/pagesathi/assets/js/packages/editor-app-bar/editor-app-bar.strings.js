@@ -26,7 +26,6 @@ __( 'Build with Angie', 'pagesathi' );
 __( 'Angie', 'pagesathi' );
 __( 'My Elementor', 'pagesathi' );
 __( 'Connect my account', 'pagesathi' );
-__( 'Preview Changes', 'pagesathi' );
 __( 'Save Options', 'pagesathi' );
 __( 'Save Options', 'pagesathi' );
 __( 'Publish', 'pagesathi' );

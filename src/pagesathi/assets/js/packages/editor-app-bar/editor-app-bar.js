@@ -685,42 +685,6 @@ react = __toESM(react);
 	__name(init$17, "init");
 
 //#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/documents-preview/hooks/use-action-props.ts
-	function useActionProps$10() {
-		const document = (0, _pagesathi_editor_documents.__useActiveDocument)();
-		return {
-			icon: _pagesathi_icons.EyeIcon,
-			title: (0, _wordpress_i18n.__)("Preview Changes", "pagesathi"),
-			onClick: () => {
-				const extendedWindow = window;
-				const config = extendedWindow?.pagesathiCommon?.eventsManager?.config;
-				if (config) extendedWindow.pagesathiCommon.eventsManager.dispatchEvent(config.names.topBar.previewPage, {
-					location: config.locations.topBar,
-					secondaryLocation: config.secondaryLocations["preview-page"],
-					trigger: config.triggers.click,
-					element: config.elements.buttonIcon
-				});
-				if (document) (0, _pagesathi_editor_v1_adapters.__privateRunCommand)("editor/documents/preview", {
-					id: document.id,
-					force: true
-				});
-			}
-		};
-	}
-	__name(useActionProps$10, "useActionProps");
-
-//#endregion
-//#region packages/packages/core/editor-app-bar/src/extensions/documents-preview/index.ts
-	function init$16() {
-		utilitiesMenu.registerAction({
-			id: "document-preview-button",
-			priority: 30,
-			useProps: useActionProps$10
-		});
-	}
-	__name(init$16, "init");
-
-//#endregion
 //#region packages/packages/core/editor-app-bar/src/extensions/documents-save/components/primary-action-menu.tsx
 	var { useMenuItems } = documentOptionsMenu;
 	var StyledPopoverMenu = (0, _pagesathi_ui.styled)(PopoverMenu)`
@@ -912,6 +876,7 @@ react = __toESM(react);
 		return {
 			icon: _pagesathi_icons.EyeIcon,
 			title: (0, _wordpress_i18n.__)("View Page", "pagesathi"),
+			visible: !!window.pagesathi?.documents?.get(document?.id)?.config?.urls?.permalink,
 			onClick: () => {
 				const eventName = config?.names?.editorOne?.topBarPublishDropdown;
 				if (eventName) dispatchEvent?.(eventName, {
@@ -1562,7 +1527,6 @@ react = __toESM(react);
 //#endregion
 //#region packages/packages/core/editor-app-bar/src/extensions/index.ts
 	function init$1() {
-		init$16();
 		init$15();
 		init$14();
 		init$13();

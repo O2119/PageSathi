@@ -45,7 +45,7 @@ class Editor_Scripts_Settings {
 			'admin_settings_url' => admin_url( 'admin.php?page=' . Home_Module::get_pagesathi_settings_page_id() ),
 			'admin_tools_url' => admin_url( 'admin.php?page=' . Tools::PAGE_ID ),
 			'admin_apps_url' => admin_url( 'admin.php?page=' . AppsModule::PAGE_ID ),
-			'autosave_interval' => AUTOSAVE_INTERVAL,
+			'autosave_interval' => 3, // Seconds after the last editor change. Keep WordPress defaults elsewhere.
 			'tabs' => Plugin::$instance->controls_manager->get_tabs(),
 			'controls' => Plugin::$instance->controls_manager->get_controls_data(),
 			'elements' => Plugin::$instance->elements_manager->get_element_types_config(),

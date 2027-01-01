@@ -1,5 +1,5 @@
 <?php
-/** Read-only, in-memory HTML rendering for the editor Code View. */
+/** Visual rendering and administrator-managed full source templates. */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -76,6 +76,7 @@ final class PageSathi_Code_View {
 			'scope' => $scope,
 			'element_id' => $element_id,
 			'html' => $html,
+			'code_active' => current_user_can( 'manage_options' ) && PageSathi_Source::has_active( $id ),
 		];
 	}
 
@@ -236,3 +237,324 @@ final class PageSathi_Code_View {
 }
 
 add_action( 'pagesathi/ajax/register_actions', [ PageSathi_Code_View::class, 'register_ajax_actions' ] );
+
+/** Signed, site-local source overrides. Never accept code via imported widget settings. */
+final class PageSathi_Source {
+	private const KEY = '_pagesathi_source_v1';
+
+	public static function editor() {
+		if ( current_user_can( 'manage_options' ) && current_user_can( 'unfiltered_html' ) ) {
+			wp_enqueue_script( 'wp-codemirror' );
+			wp_enqueue_style( 'wp-codemirror' );
+			wp_localize_script( 'pagesathi-code-view', 'psSourceConfig', [
+				'url' => admin_url( 'admin-ajax.php' ),
+				'nonce' => wp_create_nonce( 'ps_source' ),
+			] );
+		}
+	}
+
+	private static function sign( $id, $value ) {
+		return hash_hmac( 'sha256', get_current_blog_id() . ':' . $id . ':' . wp_json_encode( $value ), wp_salt( 'auth' ) );
+	}
+
+	private static function read( $id ) {
+		$row = get_post_meta( $id, self::KEY, true );
+		if ( '' === $row ) {
+			return [ 'revision' => '', 'draft' => null, 'active' => null, 'previous' => null ];
+		}
+		if ( ! is_array( $row ) || ! is_string( $row['sig'] ?? null ) ) {
+			return false;
+		}
+		$sig = $row['sig'];
+		unset( $row['sig'] );
+		return hash_equals( self::sign( $id, $row ), $sig ) ? $row : false;
+	}
+
+	/** Accept a bounded description, never arbitrary editor settings or executable HTML. */
+	private static function widget_copy( $doc, $post ) {
+		$type = get_post_type_object( $post->post_type );
+		if ( ! in_array( $post->post_type, [ 'pagesathi_library', 'page', 'post' ], true ) || ! current_user_can( $type->cap->create_posts ) ) {
+			wp_send_json_error( 'Widget drafts are available for pages, posts and saved templates.', 403 );
+		}
+		$json = wp_unslash( $_POST['source'] ?? '' );
+		$tree = is_string( $json ) && strlen( $json ) < 524288 ? json_decode( $json, true, 48 ) : null;
+		$count = 0;
+		$selected = '';
+		$build = static function ( $node, $depth ) use ( &$build, &$selected, &$count ) {
+			$kind = $node['kind'] ?? '';
+			if ( ++$count > 300 || $depth > 14 || ! in_array( $kind, [ 'container','heading','text-editor','button','image','icon' ], true ) ) {
+				wp_send_json_error( 'Unsupported or oversized layout.', 400 );
+			}
+			$id = substr( str_replace( '-', '', wp_generate_uuid4() ), 0, 7 );
+			if ( ! empty( $node['selected'] ) ) {
+				$selected = $id;
+			}
+			$settings = [];
+			$children = [];
+			$text = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], esc_html( (string) ( $node['text'] ?? '' ) ) );
+			$url = esc_url_raw( (string) ( $node['url'] ?? '' ), [ 'https','http','mailto','tel' ] );
+			$size = static function ( $v ) {
+				return [ 'unit'=>'px', 'size'=>max( -3000, min( 3000, (float) $v ) ), 'sizes'=>[] ];
+			};
+			$link = [ 'url'=>$url, 'is_external'=>empty( $node['external'] ) ? '' : 'on' ];
+			if ( 'container' === $kind ) {
+				$settings = [ 'content_width'=>'full', 'flex_direction'=>'row' === ( $node['direction'] ?? '' ) ? 'row' : 'column' ];
+				if ( ! empty( $node['fixed'] ) ) {
+					$settings += [ 'position'=>'fixed', '_offset_orientation_h'=>'end', '_offset_orientation_v'=>'end',
+						'_offset_x_end'=>$size( $node['right'] ?? 30 ), '_offset_y_end'=>$size( $node['bottom'] ?? 30 ),
+						'width'=>$size( $node['width'] ?? 100 ), 'z_index'=>1000, 'flex_align_items'=>'center' ];
+				}
+				foreach ( $node['children'] ?? [] as $child ) {
+					$children[] = $build( $child, $depth + 1 );
+				}
+			} elseif ( 'heading' === $kind ) {
+				$settings = [ 'title'=>$text, 'header_size'=>in_array( $node['tag'] ?? '', [ 'h1','h2','h3','h4','h5','h6' ], true ) ? $node['tag'] : 'h2', 'link'=>$link ];
+			} elseif ( 'button' === $kind ) {
+				$settings = [ 'text'=>$text, 'link'=>$link ];
+			} elseif ( 'text-editor' === $kind ) {
+				$settings = [ 'editor'=>'<p>' . $text . '</p>' ];
+			} elseif ( 'image' === $kind ) {
+				$src = esc_url_raw( (string) ( $node['src'] ?? '' ), [ 'https','http' ] );
+				$settings = [ 'image'=>[ 'url'=>$src, 'id'=>attachment_url_to_postid( $src ), 'alt'=>$text ], 'image_size'=>'full' ];
+				if ( $url ) {
+					$settings += [ 'link_to'=>'custom', 'link'=>$link ];
+				}
+			} else {
+				$icon = in_array( $node['icon'] ?? '', [ 'phone','comment','comments','envelope','whatsapp' ], true ) ? $node['icon'] : 'comment';
+				$lib = 'whatsapp' === $icon ? 'fab' : 'fas';
+				$settings = [ 'selected_icon'=>[ 'value'=>$lib . ' fa-' . $icon, 'library'=>'fab' === $lib ? 'fa-brands' : 'fa-solid' ],
+					'link'=>$link, 'size'=>$size( $node['size'] ?? 30 ), 'view'=>'stacked', 'shape'=>'circle' ];
+			}
+			foreach ( [ 'color','background' ] as $attr ) {
+				$value = sanitize_hex_color( (string) ( $node[$attr] ?? '' ) );
+				if ( ! $value ) continue;
+				if ( 'icon' === $kind ) {
+					$settings[ 'color' === $attr ? 'secondary_color' : 'primary_color' ] = $value;
+				} elseif ( 'color' === $attr ) {
+					$settings[ [ 'heading'=>'title_color','button'=>'button_text_color' ][$kind] ?? 'text_color' ] = $value;
+				} elseif ( 'button' === $kind || 'container' === $kind ) {
+					$settings['background_background'] = 'classic';
+					$settings['background_color'] = $value;
+				}
+			}
+			if ( ! empty( $node['size'] ) && in_array( $kind, [ 'heading','button','text-editor' ], true ) ) {
+				$settings['typography_typography'] = 'custom';
+				$settings['typography_font_size'] = $size( $node['size'] );
+			}
+			if ( in_array( $node['align'] ?? '', [ 'left','center','right','justify' ], true ) ) {
+				$settings['align'] = $node['align'];
+			}
+
+			if ( 'image' === $kind ) {
+				foreach ( [ 'width','height' ] as $dimension ) {
+					if ( ! empty( $node[$dimension] ) ) $settings[$dimension] = $size( $node[$dimension] );
+				}
+			}
+			foreach ( [ 'padding','margin' ] as $key ) {
+				$edges = $node[$key] ?? null;
+				if ( ! is_array( $edges ) || count( $edges ) !== 4 || ! array_filter( $edges, 'is_numeric' ) ) continue;
+				$name = 'container' === $kind ? $key : '_' . $key;
+				if ( 'button' === $kind && 'padding' === $key ) $name = 'text_padding';
+				$settings[$name] = [ 'unit'=>'px','isLinked'=>false ];
+				foreach ( [ 'top','right','bottom','left' ] as $i=>$side ) {
+					$settings[$name][$side] = isset( $edges[$i] ) ? (string) $size( $edges[$i] )['size'] : '';
+				}
+			}
+			if ( ! empty( $node['identifier'] ) ) $settings['_element_id'] = sanitize_html_class( (string) $node['identifier'] );
+			if ( ! empty( $node['classes'] ) ) {
+				$names = preg_split( '/\s+/', (string) $node['classes'] );
+				$settings['_css_classes'] = implode( ' ', array_map( 'sanitize_html_class', $names ) );
+			}
+			$item = [ 'id'=>$id,'elType'=>'container','settings'=>$settings,'elements'=>$children ];
+			if ( 'container' !== $kind ) {
+				$item['elType'] = 'widget';
+				$item['widgetType'] = $kind;
+			}
+			return $item;
+		};
+		if ( 'container' !== ( $tree['kind'] ?? '' ) || empty( $tree['children'] ) ) {
+			wp_send_json_error( 'No convertible layout found.', 400 );
+		}
+		$root = $build( $tree, 0 );
+		$copy = \PageSathi\Plugin::$instance->documents->create( $doc->get_name(), [
+			'post_title'=>sanitize_text_field( $post->post_title ) . ' - Widgets',
+			'post_status'=>'draft', 'post_type'=>$post->post_type, 'post_author'=>get_current_user_id(),
+		] );
+		if ( is_wp_error( $copy ) || ! $copy ) {
+			wp_send_json_error( 'Could not create the widget draft.', 400 );
+		}
+		$copy_id = $copy->get_main_id();
+		$result = $copy->save( [ 'elements'=>[ $root ] ] );
+		if ( is_wp_error( $result ) || false === $result || ! $copy->get_elements_data() ) {
+			if ( EMPTY_TRASH_DAYS > 0 && 'draft' === get_post_status( $copy_id ) ) wp_trash_post( $copy_id );
+			wp_send_json_error( 'Widget draft could not be saved.', 400 );
+		}
+		update_post_meta( $copy_id, '_ps_widget_origin', $post->ID );
+		wp_send_json_success( [ 'url'=>$copy->get_edit_url() . '#ps-widget-' . ( $selected ?: $root['id'] ) ] );
+	}
+
+	public static function ajax() {
+		check_ajax_referer( 'ps_source', 'nonce' );
+		$id = absint( $_POST['id'] ?? 0 );
+		$post = get_post( $id );
+		if ( ! $id || ! $post || ! current_user_can( 'manage_options' ) || ! current_user_can( 'unfiltered_html' ) ||
+			! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ||
+			! current_user_can( get_post_type_object( $post->post_type )->cap->publish_posts ) ) {
+			wp_send_json_error( 'Administrator access and unfiltered HTML are required.', 403 );
+		}
+		$doc = \PageSathi\Plugin::$instance->documents->get( $id );
+		if ( ! $doc || ! $doc->is_built_with_pagesathi() ) {
+			wp_send_json_error( 'Save the visual document first.', 400 );
+		}
+		$row = self::read( $id );
+		if ( false === $row ) {
+			wp_send_json_error( 'Source signature mismatch. Visual mode is in use.', 409 );
+		}
+		$op = sanitize_key( $_POST['op'] ?? '' );
+		if ( 'read' !== $op ) {
+			if ( ( $_POST['revision'] ?? null ) !== $row['revision'] ) {
+				wp_send_json_error( 'Code changed elsewhere. Copy your edits and reopen Code.', 409 );
+			}
+			if ( 'widgets' === $op ) {
+				self::widget_copy( $doc, $post );
+			}
+			$old = $row;
+			$old['sig'] = self::sign( $id, $row );
+			if ( 'visual' === $op ) {
+				$row['previous'] = $row['active'] ?? $row['previous'];
+				$row['active'] = null;
+			} elseif ( in_array( $op, [ 'draft', 'apply' ], true ) ) {
+				$json = wp_unslash( $_POST['source'] ?? '' );
+				if ( ! is_string( $json ) || strlen( $json ) > 1048576 ) {
+					wp_send_json_error( 'Maximum source size is 1 MB.', 400 );
+				}
+				$code = json_decode( $json, true );
+				foreach ( [ 'html', 'css', 'js' ] as $key ) {
+					if ( ! is_string( $code[ $key ] ?? null ) ) {
+						wp_send_json_error( 'Invalid source.', 400 );
+					}
+				}
+				if ( 'apply' === $op ) {
+					if ( '' === trim( $code['html'] ) || stripos( $code['css'], '</style' ) !== false || stripos( $code['js'], '</script' ) !== false ) {
+						wp_send_json_error( 'Provide HTML and remove closing style/script tags from CSS and JS.', 400 );
+					}
+					if ( false !== strpos( $code['html'], 'data-ps-native-slot=' ) ) {
+						preg_match_all( self::SLOT, $code['html'], $matches );
+						$ids = $matches[1];
+						if ( count( $ids ) !== substr_count( $code['html'], 'data-ps-native-slot=' ) ||
+							count( $ids ) !== count( array_unique( $ids ) ) || array_diff( $ids, array_keys( self::slots( $doc ) ) ) ) {
+							wp_send_json_error( 'Check for missing or duplicate native widgets, then save with the top toolbar.', 409 );
+						}
+					}
+					$row['previous'] = $row['active'] ?? $row['previous'];
+					$row['active'] = $code;
+				}
+				$row['draft'] = $code;
+			} else {
+				wp_send_json_error( 'Unknown operation.', 400 );
+			}
+			$row['revision'] = wp_generate_uuid4();
+			$new = $row;
+			$new['sig'] = self::sign( $id, $row );
+			$ok = $old['revision'] ? update_post_meta( $id, self::KEY, wp_slash( $new ), $old ) :
+				add_post_meta( $id, self::KEY, wp_slash( $new ), true );
+			if ( ! $ok ) {
+				wp_send_json_error( 'Save failed. Reopen to check the latest version.', 409 );
+			}
+			if ( 'draft' !== $op ) {
+				clean_post_cache( $id );
+				do_action( 'litespeed_purge_post', $id );
+			}
+		}
+		$row['published'] = 'publish' === $post->post_status;
+		// Only suggest a new default on a blank, unpublished WordPress page.
+		if ( 'page' === $post->post_type ) {
+			$row['pageLayout'] = [
+				'blank' => in_array( $post->post_status, [ 'auto-draft', 'draft' ], true )
+					&& ! $row['revision'] && ! trim( $post->post_content )
+					&& ! get_page_template_slug( $id ) && ! $doc->get_elements_data(),
+			];
+		}
+		wp_send_json_success( $row );
+	}
+
+	private const SLOT = '~<div data-ps-native-slot="([a-f0-9]{7,12})"></div>~';
+
+	/** Resolve references only against the current document, never another post. */
+	private static function slots( $document ) {
+		$roots = [];
+		foreach ( $document->get_elements_data() as $node ) {
+			if ( 'container' === ( $node['elType'] ?? '' ) && 'ps-code-slot' === ( $node['settings']['css_classes'] ?? '' ) && ! empty( $node['elements'] ) ) {
+				$roots[ $node['id'] ] = $node;
+			}
+		}
+		return $roots;
+	}
+
+	private static function render_slots( $id, $html ) {
+		static $rendering = [];
+		if ( false === strpos( $html, 'data-ps-native-slot=' ) ) {
+			return $html;
+		}
+		if ( isset( $rendering[ $id ] ) ) {
+			return '';
+		}
+		$manager = \PageSathi\Plugin::$instance->documents;
+		$document = $manager->get( $id );
+		if ( ! $document ) {
+			return $html;
+		}
+		$rendering[ $id ] = true;
+		$switched = $manager->get_current() !== $document;
+		if ( $switched ) {
+			$manager->switch_to_document( $document );
+		}
+		try {
+			$roots = self::slots( $document );
+			\PageSathi\Core\Files\CSS\Post::create( $id )->enqueue();
+			$result = preg_replace_callback( self::SLOT, static function ( $match ) use ( $document, &$roots ) {
+				$key = $match[1];
+				if ( ! isset( $roots[ $key ] ) ) {
+					return '';
+				}
+				$node = $roots[ $key ];
+				unset( $roots[ $key ] );
+				$depth = ob_get_level();
+				$disable_cache = static function () { return false; };
+				add_filter( 'pagesathi/document/cache_enabled', $disable_cache, PHP_INT_MAX );
+				try {
+					ob_start();
+					$document->print_elements_with_wrapper( [ $node ] );
+					return ob_get_clean();
+				} finally {
+					while ( ob_get_level() > $depth ) {
+						ob_end_clean();
+					}
+					remove_filter( 'pagesathi/document/cache_enabled', $disable_cache, PHP_INT_MAX );
+				}
+			}, $html );
+			return $result ?? $html;
+		} finally {
+			if ( $switched ) {
+				$manager->restore_document();
+			}
+			unset( $rendering[ $id ] );
+		}
+	}
+
+	public static function has_active( $id ) {
+		return ! empty( self::read( $id )['active'] );
+	}
+
+	public static function output( $id ) {
+		$row = self::read( $id );
+		$code = $row['active'] ?? null;
+		if ( ! $code ) {
+			return null;
+		}
+		return ( $code['css'] ? '<style>' . $code['css'] . '</style>' : '' ) . self::render_slots( $id, $code['html'] ) .
+			( $code['js'] ? "<script>\n" . $code['js'] . "\n</script>" : '' );
+	}
+}
+add_action( 'wp_ajax_ps_source', [ PageSathi_Source::class, 'ajax' ] );
+add_action( 'pagesathi/editor/after_enqueue_scripts', [ PageSathi_Source::class, 'editor' ], 20 );

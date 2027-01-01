@@ -484,42 +484,8 @@ abstract class Document extends Controls_Stack {
 	 * @access public
 	 */
 	public function get_wp_preview_url() {
-		$main_post_id = $this->get_main_id();
-		$document = $this;
-
-		// Only a signed editor request may select another editable preview document.
-		if ( isset( $_POST['initial_document_id'] ) && is_string( $_REQUEST['_nonce'] ?? null )
-			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_nonce'] ) ), \PageSathi\Core\Common\Modules\Ajax\Module::NONCE_KEY ) ) {
-			$initial_id = filter_var( wp_unslash( $_POST['initial_document_id'] ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 1 ] ] );
-			if ( $initial_id && current_user_can( 'edit_post', $initial_id ) ) {
-				$candidate = Plugin::$instance->documents->get( $initial_id );
-				if ( $candidate && $candidate->is_editable_by_current_user() ) {
-					$document = $candidate;
-				}
-			}
-		}
-
-		$url = get_preview_post_link(
-			$document->get_main_id(),
-			[
-				'preview_id' => $main_post_id,
-				'preview_nonce' => wp_create_nonce( 'post_preview_' . $main_post_id ),
-			]
-		);
-
-		/**
-		 * Document "WordPress preview" URL.
-		 *
-		 * Filters the WordPress preview URL.
-		 *
-		 * @since 2.0.0
-		 *
-		 * @param string   $url  WordPress preview URL.
-		 * @param Document $this The document instance.
-		 */
-		$url = apply_filters( 'pagesathi/document/urls/wp_preview', $url, $this );
-
-		return $url;
+		// Legacy integrations (including cart links) now use the canvas URL.
+		return $this->get_preview_url();
 	}
 
 	/**
@@ -777,9 +743,8 @@ abstract class Document extends Controls_Stack {
 				'exit_to_dashboard' => $this->get_exit_to_dashboard_url(), // WP post type edit page
 				'all_post_type' => $this->get_all_post_type_url(),
 				'preview' => $this->get_preview_url(),
-				'wp_preview' => $this->get_wp_preview_url(),
-				'permalink' => $this->get_permalink(),
-				'have_a_look' => $this->get_have_a_look_url(),
+				'permalink' => 'pagesathi_library' === $post->post_type ? '' : $this->get_permalink(),
+				'have_a_look' => 'pagesathi_library' === $post->post_type ? '' : $this->get_have_a_look_url(),
 				'main_dashboard' => $this->get_main_dashboard_url(),
 			],
 		];

@@ -1152,6 +1152,16 @@ class Frontend extends App {
 			return '';
 		}
 
+		if ( ! $this->_is_excerpt && ! is_admin() && ! is_feed() && ! defined( 'REST_REQUEST' ) &&
+			! Plugin::$instance->editor->is_edit_mode() && ! Plugin::$instance->preview->is_preview_mode() &&
+			class_exists( '\PageSathi_Source' ) ) {
+			$source = \PageSathi_Source::output( $document->get_main_id() );
+			if ( null !== $source ) {
+				$this->_has_pagesathi_in_page = true;
+				return $source;
+			}
+		}
+
 		// Change the current post, so widgets can use `documents->get_current`.
 		Plugin::$instance->documents->switch_to_document( $document );
 

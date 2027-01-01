@@ -680,7 +680,7 @@ class Source_Local extends Source_Base {
 			'hasPageSettings' => ! empty( $page_settings ),
 			'tags' => [],
 			'export_link' => $this->get_export_link( $template_id ),
-			'url' => get_permalink( $post->ID ),
+			'url' => add_query_arg( 'ps-library-frame', wp_create_nonce( 'ps-library-frame-' . $post->ID ), get_permalink( $post->ID ) ),
 		];
 
 		/**
@@ -984,6 +984,10 @@ class Source_Local extends Source_Base {
 	 * @return array An updated array of row action links.
 	 */
 	public function post_row_actions( $actions, \WP_Post $post ) {
+		if ( self::CPT === $post->post_type ) {
+			unset( $actions['view'], $actions['preview'] );
+		}
+
 		if ( self::is_base_templates_screen() ) {
 			if ( $this->is_template_supports_export( $post->ID ) ) {
 				$template_labels = $this->get_template_labels_by_type( self::get_template_type( $post->ID ) );
@@ -1068,10 +1072,25 @@ class Source_Local extends Source_Base {
 	 * @access public
 	 */
 	public function block_template_frontend() {
-		if ( is_singular( self::CPT ) && ! current_user_can( Editor::EDITING_CAPABILITY ) ) {
-			wp_safe_redirect( site_url(), 301 );
-			die;
+		if ( ! is_singular( self::CPT ) ) {
+			return;
 		}
+
+		$id = get_queried_object_id();
+		if ( Plugin::$instance->preview && Plugin::$instance->preview->is_preview_mode( $id ) ) {
+			return;
+		}
+
+		// The saved-template picker embeds a user-bound preview, not a standalone page.
+		if ( isset( $_GET['ps-library-frame'] ) && is_string( $_GET['ps-library-frame'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['ps-library-frame'] ) ), 'ps-library-frame-' . $id )
+			&& current_user_can( Editor::EDITING_CAPABILITY ) && current_user_can( 'read_post', $id ) ) {
+			nocache_headers();
+			return;
+		}
+
+		nocache_headers();
+		wp_die( esc_html__( 'This template preview has been retired. Use Canvas Preview in PageSathi.', 'pagesathi' ), '', [ 'response' => 410 ] );
 	}
 
 	public function redirect_categories_page_to_saved_templates_page() {
@@ -1786,7 +1805,7 @@ class Source_Local extends Source_Base {
 
 		add_action( 'pagesathi/document/after_save', [ $this, 'on_template_update' ], 10, 2 );
 
-		add_action( 'template_redirect', [ $this, 'block_template_frontend' ] );
+		add_action( 'template_redirect', [ $this, 'block_template_frontend' ], -1 );
 
 		// Remove PageSathi library templates from the WordPress sitemap.
 		add_filter(

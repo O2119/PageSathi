@@ -129,7 +129,23 @@ class Documents_Manager {
 		add_filter( 'page_row_actions', [ $this, 'filter_post_row_actions' ], 11, 2 );
 		add_filter( 'user_has_cap', [ $this, 'remove_user_edit_cap' ], 10, 3 );
 		add_filter( 'pagesathi/editor/localize_settings', [ $this, 'localize_settings' ] );
+		add_action( 'parse_request', [ $this, 'retire_template_preview' ], 0 );
 		add_action( 'rest_api_init', [ $this, 'register_rest_routes' ] );
+	}
+
+	/** Reject retired template links before WordPress resolves drafts or redirects. */
+	public function retire_template_preview( $wp ) {
+		// Only inspect the route. No nonce or user data is consumed.
+		$query = $wp->query_vars;
+		if ( ! isset( $query['preview'] ) || ! in_array( $query['preview'], [ true, 1, '1', 'true' ], true ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Deny a retired URL regardless of authentication.
+		if ( ! isset( $_GET['theme_template_id'] ) && ! isset( $query['pagesathi_library'] ) && 'pagesathi_library' !== ( $query['post_type'] ?? '' ) ) {
+			return;
+		}
+		nocache_headers();
+		wp_die( esc_html__( 'This template preview has been retired. Use Canvas Preview in PageSathi.', 'pagesathi' ), '', [ 'response' => 410 ] );
 	}
 
 	/**
@@ -650,9 +666,6 @@ class Documents_Manager {
 			'config' => [
 				'document' => [
 					'last_edited' => $document->get_last_edited(),
-					'urls' => [
-						'wp_preview' => $document->get_wp_preview_url(),
-					],
 				],
 			],
 		];

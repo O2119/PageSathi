@@ -286,6 +286,11 @@ class Preview extends App {
 		);
 
 		wp_enqueue_style( 'editor-preview' );
+		// Empty divider placeholders must not consume flex gaps or grid cells in the canvas.
+		wp_add_inline_style(
+			'editor-preview',
+			'.e-con > .pagesathi-shape:empty { display: none; }'
+		);
 
 		// Handle the 'wp audio' in editor preview.
 		wp_enqueue_style( 'wp-mediaelement' );

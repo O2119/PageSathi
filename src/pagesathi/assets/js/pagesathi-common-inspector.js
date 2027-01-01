@@ -94,7 +94,136 @@
             onClick: () => onChange(tab.id), onKeyDown: event => keydown(event, tab)
         }, h(Icon, { name: tab.id }), h('span', null, labels[tab.id] || tab.label || tab.id))));
     }
-    function ContextControls({ device = 'desktop', devices = [], onDevice, state = null, states = [], onState, showState = true }) {
+    // One property catalogue for document widgets and source-backed controls.
+    // Binding names identify controls, never shared values.
+    const sharedStyles = Object.freeze({
+        'background-color': ['Background', 'bg', 'background_color', 'button_background_color'],
+        'background-image': ['Background', 'art'],
+        color: ['Typography', 'text', 'button_text_color', 'title_color', 'text_color'],
+        'font-size': ['Typography', 'font', 'typography_font_size'],
+        'font-family': ['Typography', 'family', 'typography_font_family'],
+        'font-weight': ['Typography', 'weight', 'typography_font_weight'],
+        'line-height': ['Typography', 'line', 'typography_line_height'],
+        'letter-spacing': ['Typography', 'spacing', 'typography_letter_spacing'],
+        padding: ['Spacing', 'padding', 'padding', 'text_padding'],
+        margin: ['Spacing', 'margin', 'margin', '_margin'],
+        'border-radius': ['Border', 'radius', 'border_radius'],
+        'box-shadow': ['Border', 'shadow', 'box_shadow_box_shadow'],
+        width: ['Layout', 'width'], height: ['Layout', 'height'],
+        'border-color': ['Border'], 'border-width': ['Border'], 'border-style': ['Border'],
+        'text-align': ['Typography'], 'text-transform': ['Typography'], 'font-style': ['Typography'],
+        'text-decoration-line': ['Typography'], 'animation-play-state': ['Motion Effects'],
+        'transition-duration': ['Motion Effects']
+    });
+    function sharedGroup(key) {
+        if (/^(padding|margin)-/.test(key)) return 'Spacing';
+        return sharedStyles[key]?.[0];
+    }
+    function appliedBindings(v) {
+        const hints = { _padding:v.outerPadding, _background_color:v.wrapper, _border_radius:v.outerRadius };
+        for (const [,key,...bindings] of Object.values(sharedStyles)) {
+            for (const name of bindings) hints[name] = v[key];
+        }
+        return hints;
+    }
+    function canvasColor(value) {
+        const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(value);
+        if (!match) return value;
+        if (match[4] === '0') return 'transparent';
+        const parts = match.slice(1, 4).map(Number);
+        if (match[4] && Number(match[4]) < 1) parts.push(Math.round(Number(match[4]) * 255));
+        return '#' + parts.map(n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+    function canvasValues(root) {
+        const win = root.ownerDocument.defaultView;
+        const style = node => win.getComputedStyle(node);
+        const widget = (root.dataset.widget_type || root.dataset.widgetType || '').split('.')[0];
+        const container = root.matches('.e-con,[data-e-type="container"],[data-element_type="container"]');
+        const owned = selector => Array.from(root.querySelectorAll(selector)).find(n => n.closest('[data-id]') === root);
+        const wrapper = container ? root : owned('.pagesathi-widget-container') || root;
+        const primary = container ? root : owned('.pagesathi-button,.pagesathi-heading-title,.pagesathi-icon-box-icon .pagesathi-icon,.pagesathi-image-box-img img,.pagesathi-icon,.e-button,.e-heading') ||
+            (widget === 'image' ? owned('img') : null) || (root.matches('button,a,img,h1,h2,h3,h4,h5,h6') ? root : owned('button,a[role="button"],img,h1,h2,h3,h4,h5,h6')) || wrapper;
+        const text = primary.querySelector('.pagesathi-button-text') || (primary === wrapper && !container && owned('p')) || primary;
+        const cs = style(primary), ts = style(text), outer = style(root);
+        const paint = [primary,wrapper,root].map(style).find(item => canvasColor(item.backgroundColor) !== 'transparent' || item.backgroundImage !== 'none') || cs;
+        const bg = canvasColor(paint.backgroundColor);
+        const image = paint.backgroundImage;
+        const art = image === 'none' ? '' : image.replace(/url\((?:"([^"]*)"|'([^']*)'|([^)]*))\)/gi, (_,a,b,c) => {
+            const url = (a || b || c || '').split(/[?#]/)[0];
+            return url.startsWith('data:') ? __('Embedded image') : url.split('/').pop().slice(0,100) || __('Image');
+        });
+        const edge = cs.borderTopStyle !== 'none' ? cs : paint;
+        return { bg, art, text: canvasColor(ts.color), font: ts.fontSize, family: ts.fontFamily,
+            weight: ts.fontWeight, line: ts.lineHeight, spacing: ts.letterSpacing,
+            padding: cs.padding, margin: outer.margin, radius: edge.borderRadius,
+            border: ['Top','Right','Bottom','Left'].map(side => edge['border' + side]).filter((v,i,all) => all.indexOf(v) === i).join(' / '),
+            shadow: cs.boxShadow !== 'none' ? cs.boxShadow : paint.boxShadow,
+            width: cs.width, height: cs.height, wrapper: canvasColor(outer.backgroundColor),
+            outerPadding: outer.padding, outerRadius: outer.borderRadius };
+    }
+    // Display computed values without assigning defaults, firing input events or breaking global bindings.
+    function AppliedStyles({ elementId, device, state, canPreview }) {
+        const ref = React.useRef(null);
+        const [values, setValues] = React.useState(null);
+        const [hover, setHover] = React.useState(false);
+        React.useEffect(() => {
+            const host = ref.current;
+            if (!host) return;
+            const panel = host.closest('.ps-inspector');
+            let last = '', previewId, previewDoc;
+            const marked = new Map();
+            const clear = () => {
+                for (const field of marked.keys()) {
+                    field.removeAttribute('data-ps-applied');
+                    field.style.removeProperty('--ps-current-color');
+                }
+                marked.clear();
+            };
+            const readCanvas = () => {
+                if (document.hidden || !host.isConnected) return;
+                const ed = window.pagesathi;
+                const id = elementId || ed?.selection?.getElements?.()?.[0]?.id;
+                const doc = ed?.$previewContents?.[0] || document.querySelector('#pagesathi-preview-iframe')?.contentDocument;
+                const root = id && doc?.querySelector('[data-id="' + CSS.escape(String(id)) + '"]');
+                if (!root) { if (last) { last = ''; setValues(null); clear(); } return; }
+                if (hover && canPreview && !state && elementId && !previewId) {
+                    previewId = 'ps-inspector-read-hover-' + id;
+                    previewDoc = doc;
+                    previewAtomicState(id, 'hover', previewId);
+                }
+                const v = canvasValues(root);
+                const key = JSON.stringify(v);
+                if (key !== last) { last = key; setValues(v); clear(); }
+                if (!panel || !elementId) return;
+                const hints = appliedBindings(v);
+                for (const field of panel.querySelectorAll('[data-ps-binding]')) {
+                    if (!field.offsetHeight) continue;
+                    const name = field.dataset.psBinding.replace(/_(mobile|tablet|mobile_extra|tablet_extra|widescreen|laptop)$/,'').replace(/_hover_|_hover$/g, m => m.endsWith('_') ? '_' : '');
+                    if (!Object.prototype.hasOwnProperty.call(hints,name)) continue;
+                    const val = hints[name];
+                    if (!val || marked.get(field) === val) continue;
+                    field.dataset.psApplied = __('Applied') + '  ' + val;
+                    if (name.endsWith('color')) field.style.setProperty('--ps-current-color', val);
+                    marked.set(field,val);
+                }
+            };
+            readCanvas();
+            const timer = setInterval(readCanvas, 420);
+            return () => { clearInterval(timer); clear(); if (previewId) previewDoc?.getElementById(previewId)?.remove(); };
+        }, [elementId, device, state, hover, canPreview]);
+        const v = values;
+        const rows = v ? [['Background color',v.bg],['Image / gradient',v.art],['Text color',v.text],
+            ['Font size',v.font],['Font family',v.family],['Weight',v.weight],['Line height',v.line],['Letter spacing',v.spacing],
+            ['Padding',v.padding],['Margin',v.margin],['Border',v.border],['Radius',v.radius],['Shadow',v.shadow],
+            ['Width',v.width],['Height',v.height]] : [];
+        return h('details', { className: 'ps-applied', ref, hidden: !v, onToggle: e => { if (!e.currentTarget.open) setHover(false); } },
+            h('summary', null, h('span',null,__('Background')), v && h('span',{className:'ps-applied-chip',style:{backgroundColor:v.bg}}),
+                h('strong',null, v && (v.art ? (/gradient\(/.test(v.art) ? __('Gradient') : __('Image')) : v.bg === 'transparent' ? __('Transparent') : v.bg))),
+            h('div',{className:'ps-applied-body'},
+                h('div',{className:'ps-applied-caption'},__('Applied on canvas'), canPreview && !state && elementId && h('button',{type:'button','aria-pressed':hover,onClick:()=>setHover(!hover)},hover?__('End hover'):__('Preview hover'))),
+                h('dl',null,rows.filter(([,value])=>value).map(([name,value])=>h('div',{key:name},h('dt',null,__(name)),h('dd',null,value))))));
+    }
+    function ContextControls({ elementId, device = 'desktop', devices = [], onDevice, state = null, states = [], onState, showState = true }) {
         const deviceLabels = { desktop: __('Desktop'), tablet: __('Tablet'), mobile: __('Mobile') };
         const choices = (devices.length ? devices : ['desktop', 'tablet', 'mobile'].map(id => ({ id }))).map(item => ({ ...item, label: deviceLabels[item.id] || item.label || item.id }));
         const stateOptions = states.length ? states : [{ value: null, label: __('Normal') }];
@@ -103,7 +232,8 @@
         showState && h('label', null, h('span', null, __('State')), h('select', {
             'aria-label': __('Styling state'), value: state || '', disabled: !onState || stateOptions.length < 2,
             onChange: event => onState?.(event.target.value || null)
-        }, stateOptions.map(item => h('option', { key: item.value || 'normal', value: item.value || '' }, item.label || (item.value ? item.value[0].toUpperCase() + item.value.slice(1) : __('Normal')))))));
+        }, stateOptions.map(item => h('option', { key: item.value || 'normal', value: item.value || '' }, item.label || (item.value ? item.value[0].toUpperCase() + item.value.slice(1) : __('Normal')))))),
+        h(AppliedStyles, { key: elementId || 'atomic', elementId, device, state, canPreview: showState && stateOptions.length < 2 }));
     }
     function GroupLabel({ title, open, end, name }) {
         return h(React.Fragment, null, h(Icon, { label: title }), h('span', { className: 'ps-inspector-group-title' }, title), end,
@@ -369,7 +499,7 @@
         const effectiveState = states.some(option => option.value === state) ? state : null;
         const devices = Object.entries(window.pagesathi.config.responsive?.breakpoints || {}).filter(([id, value]) => id === 'desktop' || value.is_enabled).map(([id, value]) => ({ id, label: value.label || id }));
         if (!devices.some(item => item.id === 'desktop')) devices.unshift({ id: 'desktop', label: __('Desktop') });
-        mount(context, h(ContextControls, { device: window.pagesathi.channels.deviceMode.request('currentMode'), devices,
+        mount(context, h(ContextControls, { elementId: view.model.id, device: window.pagesathi.channels.deviceMode.request('currentMode'), devices,
             onDevice: device => window.$e.run('panel/change-device-mode', { device }), state: effectiveState,
             states, showState: active !== 'content',
             onState: next => { write(classicStateKey(view), next); applyClassicState(view); mountClassic(view); }
@@ -501,11 +631,11 @@
         items.push(selector.slice(start).trim()); return items;
     }
     function clearAtomicPreview(id) { window.pagesathi.$previewContents?.[0]?.getElementById('ps-inspector-atomic-preview-' + id)?.remove(); }
-    function previewAtomicState(id, state) {
+    function previewAtomicState(id, state, customId) {
         const doc = window.pagesathi.$previewContents?.[0]; if (!doc?.head) return;
         if (!state) { clearAtomicPreview(id); return; }
         const root = doc.querySelector(`[data-id="${CSS.escape(id)}"]`); if (!root) { clearAtomicPreview(id); return; }
-        const styleId = 'ps-inspector-atomic-preview-' + id, previous = doc.getElementById(styleId);
+        const styleId = customId || 'ps-inspector-atomic-preview-' + id, previous = doc.getElementById(styleId);
         const token = state.startsWith('e--') ? '.' + state : ':' + state;
         const scope = `:where([data-id="${CSS.escape(id)}"],[data-id="${CSS.escape(id)}"] *)`;
         const collect = rules => [...rules].map(rule => {
@@ -580,7 +710,7 @@
         roots.get(view)?.forEach(root => root.unmount?.()); roots.delete(view);
     }
     window.PageSathiInspector = Object.freeze({
-        enabled, read, write, useSessionState, mainTab, initialTab, rememberTab, Icon, Navigation, ContextControls, GroupLabel, GroupHeader, DynamicIcon, dynamicLabel, useAtomicVisibility,
+        sharedGroup, canvasColor, enabled, read, write, useSessionState, mainTab, initialTab, rememberTab, Icon, Navigation, ContextControls, GroupLabel, GroupHeader, DynamicIcon, dynamicLabel, useAtomicVisibility,
         classicData, atomicControls, hasText, supportsStyleSection, initClassic, sectionChanged, preferredClassicTab, mountClassic, destroyClassic, classicInnerTabChanged, classicStateGroups,
         previewAtomicState, clearAtomicPreview, animateClassicSection
     });

@@ -72,7 +72,7 @@ add_filter( 'script_loader_src', static function ( $src, $handle ) {
             return add_query_arg( 'ps_unified', (string) filemtime( PAGESATHI_PATH . 'assets/js/' . $bundle . '.min.js' ), $src );
         }
     }
-    foreach ( [ 'editor-editing-panel', 'editor-elements' ] as $package ) {
+    foreach ( [ 'editor-editing-panel', 'editor-elements', 'editor-app-bar' ] as $package ) {
         if ( 'pagesathi-v2-' . $package === $handle ) {
             return add_query_arg( 'ps_unified', (string) filemtime( PAGESATHI_PATH . 'assets/js/packages/' . $package . '/' . $package . '.min.js' ), $src );
         }

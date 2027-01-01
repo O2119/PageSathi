@@ -5126,39 +5126,10 @@ init_component_base$1();
 		}
 		_inherits(Preview, _$e$modules$CommandBa);
 		return _createClass(Preview, [{
-			key: "validateArgs",
-			value: function validateArgs(args) {
-				this.requireArgument("id", args);
-			}
-		}, {
 			key: "apply",
-			value: function() {
-				var _apply = _asyncToGenerator(/*#__PURE__*/ import_regenerator$16.default.mark(function _callee(args) {
-					var id;
-					var _$e$components$get;
-					var footerSaver;
-					var document;
-					return import_regenerator$16.default.wrap(function(_context) {
-						while (1) switch (_context.prev = _context.next) {
-							case 0:
-								id = args.id, _$e$components$get = $e.components.get("document/save"), footerSaver = _$e$components$get.footerSaver, document = pagesathi.documents.get(id);
-								if (!document.editor.isChanged) {
-									_context.next = 1;
-									break;
-								}
-								_context.next = 1;
-								return $e.run("document/save/auto", { force: true });
-							case 1: footerSaver.previewWindow = open(document.config.urls.wp_preview, "wp-preview-".concat(document.id));
-							case 2:
-							case "end": return _context.stop();
-						}
-					}, _callee);
-				}));
-				function apply(_x) {
-					return _apply.apply(this, arguments);
-				}
-				return apply;
-			}()
+			value: function apply() {
+				pagesathi.changeEditMode("preview");
+			}
 		}]);
 	}($e.modules.CommandBase);
 
@@ -5204,7 +5175,7 @@ init_component_base$1();
 						while (1) switch (_context.prev = _context.next) {
 							case 0:
 								id = args.id, document = pagesathi.documents.get(id);
-								open(document.config.urls.permalink, "wp-view-".concat(document.id));
+								if (document.config.urls.permalink) open(document.config.urls.permalink, "wp-view-".concat(document.id));
 							case 1:
 							case "end": return _context.stop();
 						}
@@ -9402,10 +9373,11 @@ if (this.shouldAddPromotionLink(action)) action.$item.find("div.pagesathi-contex
 			getStyleControlValue: function getStyleControlValue(control, values) {
 				var _this$getSettings;
 				var _values$__globals__;
-				var _control$global;
 				var container = (_this$getSettings = this.getSettings()) === null || _this$getSettings === void 0 || (_this$getSettings = _this$getSettings.context) === null || _this$getSettings === void 0 ? void 0 : _this$getSettings.container;
 				var isGlobalApplied = container === null || container === void 0 ? void 0 : container.isGlobalApplied(control.name);
-				var globalKey = ((_values$__globals__ = values.__globals__) === null || _values$__globals__ === void 0 ? void 0 : _values$__globals__[control.name]) || ((_control$global = control.global) === null || _control$global === void 0 ? void 0 : _control$global.default);
+				// Widget defaults already come from renderGlobalsDefaultCSS, just as on the frontend.
+				// Only explicit bindings belong in the more specific per-element rule.
+				var globalKey = (_values$__globals__ = values.__globals__) === null || _values$__globals__ === void 0 ? void 0 : _values$__globals__[control.name];
 				if (isGlobalApplied && globalKey) return this.getSelectorGlobalValue(control, globalKey);
 				var value = values[control.name];
 				if (control.selectors_dictionary) value = control.selectors_dictionary[value] || value;
@@ -25950,7 +25922,7 @@ init_component_modal_base();
 		PanelMenu$1.groups.add({
 			name: "navigate_from_page",
 			title: (0, _wordpress_i18n.__)("Navigate From Page", "pagesathi"),
-			items: [{
+			items: !pagesathi.config.document.urls.permalink ? [] : [{
 				name: "view-page",
 				icon: "eicon-preview-thin",
 				title: (0, _wordpress_i18n.__)("View Page", "pagesathi"),
@@ -36392,9 +36364,7 @@ var import_preview = /* @__PURE__ */ __toESM(require_preview$2());
 				key: "apply",
 				value: function apply(args, result) {
 					var status = args.status;
-					var footerSaver = $e.components.get("document/save").footerSaver;
 					NProgress.done();
-					footerSaver.refreshWpPreview();
 					if (result.statusChanged && "publish" === status && pagesathi.config.document.urls.have_a_look) this.onPageStatusChange();
 				}
 			},
@@ -36585,73 +36555,11 @@ var import_preview = /* @__PURE__ */ __toESM(require_preview$2());
 	}(Catch);
 
 //#endregion
-//#region assets/dev/js/editor/document/save/hooks/ui/settings/index.js
-	init_classCallCheck();
-	init_createClass();
-	init_possibleConstructorReturn();
-	init_getPrototypeOf();
-	init_inherits();
-	init_after();
-	function _callSuper$65(t, o, e) {
-		return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct$65() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e));
-	}
-	__name(_callSuper$65, "_callSuper");
-	function _isNativeReflectConstruct$65() {
-		try {
-			var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		} catch (t) {}
-		return (_isNativeReflectConstruct$65 = function _isNativeReflectConstruct() {
-			return !!t;
-		})();
-	}
-	__name(_isNativeReflectConstruct$65, "_isNativeReflectConstruct");
-	var FooterSeverRefreshMenu = /*#__PURE__*/ function(_HookUIAfter) {
-		function FooterSeverRefreshMenu() {
-			_classCallCheck(this, FooterSeverRefreshMenu);
-			return _callSuper$65(this, FooterSeverRefreshMenu, arguments);
-		}
-		_inherits(FooterSeverRefreshMenu, _HookUIAfter);
-		return _createClass(FooterSeverRefreshMenu, [
-			{
-				key: "getCommand",
-				value: function getCommand() {
-					return "document/elements/settings";
-				}
-			},
-			{
-				key: "getId",
-				value: function getId() {
-					return "footer-saver-refresh-menu";
-				}
-			},
-			{
-				key: "getContainerType",
-				value: function getContainerType() {
-					return "document";
-				}
-			},
-			{
-				key: "getConditions",
-				value: function getConditions(args) {
-					return args.settings && "undefined" !== typeof args.settings.post_status;
-				}
-			},
-			{
-				key: "apply",
-				value: function apply() {
-					$e.components.get("document/save").footerSaver.refreshWpPreview();
-				}
-			}
-		]);
-	}(After);
-
-//#endregion
 //#region assets/dev/js/editor/document/save/hooks/index.js
 	var hooks_exports$1 = /* @__PURE__ */ __exportAll({
 		FooterSaverAfterSave: () => FooterSaverAfterSave,
 		FooterSaverBeforeSave: () => FooterSaverBeforeSave,
-		FooterSaverCatchSave: () => FooterSaverCatchSave,
-		FooterSeverRefreshMenu: () => FooterSeverRefreshMenu
+		FooterSaverCatchSave: () => FooterSaverCatchSave
 	});
 
 //#endregion
@@ -36663,17 +36571,8 @@ var import_preview = /* @__PURE__ */ __toESM(require_preview$2());
 		module.exports = /*#__PURE__*/ function() {
 			function FooterSaver() {
 				_classCallCheck(this, FooterSaver);
-				_defineProperty$1(this, "previewWindow", null);
 			}
-			return _createClass(FooterSaver, [{
-				key: "refreshWpPreview",
-				value: function refreshWpPreview() {
-					if (!this.previewWindow) return;
-					try {
-						this.previewWindow.location.href = pagesathi.config.document.urls.wp_preview;
-					} catch (e) {}
-				}
-			}]);
+			return _createClass(FooterSaver);
 		}();
 	}));
 
